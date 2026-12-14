@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "knowledge-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+      "database_id": "ec48c3d5-d45e-4474-88f7-7dbbfd129d34"
     }
   ]
 }
