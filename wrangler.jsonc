@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "knowledge-blog",
-  "main": "src/index.js",
+  "main": "./index.js",
   "compatibility_date": "2026-12-15",
   "assets": {
     "directory": "./public",
