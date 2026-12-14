@@ -101,7 +101,9 @@ async function handleApi(req, env, url) {
   }
   if(path==="/api/posts" && method==="POST") {
     const p=await body(req), id=randomId();
-    const slug=String(p.slug||p.title_en||p.title_bn||"post").toLowerCase().trim().replace(/[^a-z0-9-বাংলা-৯০-৯৯-০-৯]+/g,"-").replace(/^-|-$/g,"").slice(0,100)||id.slice(0,8);
+    
+const slug=String(p.slug||p.title_bn||p.title_en||"post").toLowerCase().trim().replace(/[^\p{L}\p{N}-]+/gu,"-").replace(/^-+|-+$/g,"");
+
     try {
       await env.DB.prepare(`INSERT INTO posts(id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,category,tags,status)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,p.title_bn||"নতুন পোস্ট",p.title_en||"",slug,p.excerpt_bn||"",p.excerpt_en||"",p.body_bn||"",p.body_en||"",p.image||"",p.category||"সাধারণ",p.tags||"",p.status==="published"?"published":"draft").run();
