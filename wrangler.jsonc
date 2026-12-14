@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "knowledge-blog",
   "main": "./index.js",
-  "compatibility_date": "2025-12-01"
+  "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
