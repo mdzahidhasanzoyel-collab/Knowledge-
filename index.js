@@ -80,12 +80,81 @@ function getCookie(req, name) {
   return item ? item.slice(name.length + 1) : "";
 }
 
+// Permission keys that Main Admin can grant individually.
+const PERMISSION_KEYS = [
+  "dashboard_view",
+  "article_write",
+  "article_view_all",
+  "article_edit_all",
+  "article_publish",
+  "article_delete",
+  "comments_view",
+  "comments_moderate",
+  "comments_delete",
+  "reviews_view",
+  "reviews_delete",
+  "users_manage",
+  "footer_manage",
+  "settings_manage"
+];
+
+function getPermissions(value) {
+  try {
+    const parsed = typeof value === "string"
+      ? JSON.parse(value || "{}")
+      : value || {};
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+
+    const result = {};
+
+    for (const key of PERMISSION_KEYS) {
+      if (parsed[key] === true) {
+        result[key] = true;
+      }
+    }
+
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function isMainAdmin(user, env) {
+  const mainEmail = String(env.ADMIN_EMAIL || "")
+    .trim()
+    .toLowerCase();
+
+  return Boolean(
+    user &&
+    mainEmail &&
+    String(user.email || "").trim().toLowerCase() === mainEmail
+  );
+}
+
+function can(user, env, permission) {
+  if (!user) return false;
+  if (isMainAdmin(user, env)) return true;
+
+  return getPermissions(user.permissions)[permission] === true;
+}
+
+function forbidden(message = "আপনার এই কাজের অনুমতি নেই।") {
+  return json({ error: message }, 403);
+}
+
 async function auth(req, env) {
   const token = getCookie(req, "knowledge_session");
   if (!token) return null;
 
   const row = await env.DB.prepare(`
-    SELECT users.id, users.email, users.role
+    SELECT
+      users.id,
+      users.email,
+      users.role,
+      users.permissions
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
@@ -94,7 +163,13 @@ async function auth(req, env) {
     .bind(await digest(token), Date.now())
     .first();
 
-  return row || null;
+  if (!row) return null;
+
+  return {
+    ...row,
+    permissions: getPermissions(row.permissions),
+    is_main_admin: isMainAdmin(row, env)
+  };
 }
 
 const cleanPost = p => ({
@@ -256,7 +331,9 @@ async function handleApi(req, env, url) {
     return json({
       ok: true,
       email: user.email,
-      role: user.role
+      role: user.role,
+      permissions: getPermissions(user.permissions),
+      is_main_admin: isMainAdmin(user, env)
     }, 200, {
       "set-cookie": cookie("knowledge_session", token, 604800)
     });
@@ -282,33 +359,74 @@ async function handleApi(req, env, url) {
   // Current user
   if (path === "/api/me" && method === "GET") {
     const user = await auth(req, env);
-    return user ? json({ user }) : json({ user: null });
+
+    if (!user) return json({ user: null });
+
+    return json({
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        permissions: user.permissions,
+        is_main_admin: user.is_main_admin
+      }
+    });
   }
 
-  // Public posts list
+  // Public posts list / authorized private article list
   if (path === "/api/posts" && method === "GET") {
-    const admin = await auth(req, env);
+    const user = await auth(req, env);
     const status = url.searchParams.get("status");
 
     let rows;
 
-    if (admin && status === "all") {
-      rows = await env.DB.prepare(`
-        SELECT
-          p.*,
-          COALESCE((
-            SELECT ROUND(AVG(r.rating), 1)
-            FROM reviews r
-            WHERE r.post_id = p.id
-          ), 0) AS rating_average,
-          (
-            SELECT COUNT(*)
-            FROM reviews r
-            WHERE r.post_id = p.id
-          ) AS review_count
-        FROM posts p
-        ORDER BY p.created_at DESC
-      `).all();
+    if (user && status === "all") {
+      if (
+        can(user, env, "article_view_all") ||
+        can(user, env, "article_edit_all")
+      ) {
+        rows = await env.DB.prepare(`
+          SELECT
+            p.*,
+            COALESCE((
+              SELECT ROUND(AVG(r.rating), 1)
+              FROM reviews r
+              WHERE r.post_id = p.id
+            ), 0) AS rating_average,
+            (
+              SELECT COUNT(*)
+              FROM reviews r
+              WHERE r.post_id = p.id
+            ) AS review_count
+          FROM posts p
+          ORDER BY p.created_at DESC
+        `).all();
+
+      } else if (can(user, env, "article_write")) {
+        rows = await env.DB.prepare(`
+          SELECT
+            p.*,
+            COALESCE((
+              SELECT ROUND(AVG(r.rating), 1)
+              FROM reviews r
+              WHERE r.post_id = p.id
+            ), 0) AS rating_average,
+            (
+              SELECT COUNT(*)
+              FROM reviews r
+              WHERE r.post_id = p.id
+            ) AS review_count
+          FROM posts p
+          WHERE p.author_id = ?
+          ORDER BY p.created_at DESC
+        `)
+          .bind(user.id)
+          .all();
+
+      } else {
+        return forbidden();
+      }
+
     } else {
       rows = await env.DB.prepare(`
         SELECT
@@ -469,7 +587,7 @@ async function handleApi(req, env, url) {
     );
   }
 
-  // Submit a public comment (supports both article and legacy URLs)
+  // Submit a public comment
   const commentSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
 
   if (
@@ -510,7 +628,6 @@ async function handleApi(req, env, url) {
 
     const id = randomId();
 
-    // NEW COMMENTS ARE PUBLISHED AUTOMATICALLY
     await env.DB.prepare(`
       INSERT INTO comments (id, post_id, name, comment, status)
       VALUES (?, ?, ?, ?, 'approved')
@@ -525,7 +642,7 @@ async function handleApi(req, env, url) {
     }, 201);
   }
 
-  // Submit a public review and rating (supports both article and legacy URLs)
+  // Submit a public review and rating
   const reviewSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
 
   if (
@@ -598,7 +715,7 @@ async function handleApi(req, env, url) {
     }, 201);
   }
 
-  // Remaining API routes require authentication
+  // All remaining management API routes require authentication.
   const admin = await auth(req, env);
 
   if (!admin) {
@@ -607,6 +724,10 @@ async function handleApi(req, env, url) {
 
   // Dashboard statistics
   if (path === "/api/stats" && method === "GET") {
+    if (!can(admin, env, "dashboard_view")) {
+      return forbidden();
+    }
+
     const [
       posts,
       published,
@@ -659,8 +780,12 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Admin: list comments
+  // List comments
   if (path === "/api/comments" && method === "GET") {
+    if (!can(admin, env, "comments_view")) {
+      return forbidden();
+    }
+
     const status = url.searchParams.get("status") || "pending";
 
     let rows;
@@ -697,10 +822,14 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Admin: approve or reject a comment
+  // Approve or reject a comment
   const commentActionMatch = path.match(/^\/api\/comments\/([^/]+)\/(approve|reject)$/);
 
   if (commentActionMatch && method === "POST") {
+    if (!can(admin, env, "comments_moderate")) {
+      return forbidden();
+    }
+
     const id = decodeURIComponent(commentActionMatch[1]);
     const action = commentActionMatch[2];
     const status = action === "approve" ? "approved" : "rejected";
@@ -716,10 +845,14 @@ async function handleApi(req, env, url) {
     return json({ ok: true, status });
   }
 
-  // Admin: delete a comment
+  // Delete a comment
   const commentDeleteMatch = path.match(/^\/api\/comments\/([^/]+)$/);
 
   if (commentDeleteMatch && method === "DELETE") {
+    if (!can(admin, env, "comments_delete")) {
+      return forbidden();
+    }
+
     const id = decodeURIComponent(commentDeleteMatch[1]);
 
     await env.DB.prepare(
@@ -731,8 +864,12 @@ async function handleApi(req, env, url) {
     return json({ ok: true });
   }
 
-  // Admin: list reviews
+  // List reviews
   if (path === "/api/reviews" && method === "GET") {
+    if (!can(admin, env, "reviews_view")) {
+      return forbidden();
+    }
+
     const rows = await env.DB.prepare(`
       SELECT
         reviews.*,
@@ -749,10 +886,14 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Admin: delete a review
+  // Delete a review
   const reviewDeleteMatch = path.match(/^\/api\/reviews\/([^/]+)$/);
 
   if (reviewDeleteMatch && method === "DELETE") {
+    if (!can(admin, env, "reviews_delete")) {
+      return forbidden();
+    }
+
     const id = decodeURIComponent(reviewDeleteMatch[1]);
 
     await env.DB.prepare(
@@ -766,6 +907,10 @@ async function handleApi(req, env, url) {
 
   // Create post
   if (path === "/api/posts" && method === "POST") {
+    if (!can(admin, env, "article_write")) {
+      return forbidden();
+    }
+
     const p = await body(req);
     const id = randomId();
 
@@ -777,15 +922,21 @@ async function handleApi(req, env, url) {
       .replace(/[^\p{L}\p{N}-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || id.slice(0, 8);
 
+    // Only Main Admin or users with article_publish can publish.
+    const status =
+      p.status === "published" && can(admin, env, "article_publish")
+        ? "published"
+        : "draft";
+
     try {
       await env.DB.prepare(`
         INSERT INTO posts (
           id, title_bn, title_en, slug,
           excerpt_bn, excerpt_en,
           body_bn, body_en, image,
-          author_name, category, tags, status
+          author_name, category, tags, status, author_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
         .bind(
           id,
@@ -800,11 +951,12 @@ async function handleApi(req, env, url) {
           String(p.author_name || "").trim().slice(0, 100),
           p.category || "সাধারণ",
           p.tags || "",
-          p.status === "published" ? "published" : "draft"
+          status,
+          admin.id
         )
         .run();
 
-      return json({ ok: true, id, slug });
+      return json({ ok: true, id, slug, status });
 
     } catch (error) {
       console.error("CREATE POST ERROR", String(error));
@@ -821,43 +973,82 @@ async function handleApi(req, env, url) {
     method === "PUT"
   ) {
     const id = decodeURIComponent(path.split("/").pop());
+
+    const existing = await env.DB.prepare(
+      "SELECT id, author_id, status FROM posts WHERE id = ?"
+    )
+      .bind(id)
+      .first();
+
+    if (!existing) {
+      return json({ error: "Post not found" }, 404);
+    }
+
+    const ownsPost = existing.author_id === admin.id;
+    const canEdit =
+      can(admin, env, "article_edit_all") ||
+      (ownsPost && can(admin, env, "article_write"));
+
+    if (!canEdit) {
+      return forbidden("আপনি শুধু নিজের আর্টিকেল সম্পাদনা করতে পারবেন।");
+    }
+
     const p = await body(req);
 
-    await env.DB.prepare(`
-      UPDATE posts SET
-        title_bn = ?,
-        title_en = ?,
-        slug = ?,
-        excerpt_bn = ?,
-        excerpt_en = ?,
-        body_bn = ?,
-        body_en = ?,
-        image = ?,
-        author_name = ?,
-        category = ?,
-        tags = ?,
-        status = ?,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
-      .bind(
-        p.title_bn || "",
-        p.title_en || "",
-        p.slug || "",
-        p.excerpt_bn || "",
-        p.excerpt_en || "",
-        p.body_bn || "",
-        p.body_en || "",
-        p.image || "",
-        String(p.author_name || "").trim().slice(0, 100),
-        p.category || "সাধারণ",
-        p.tags || "",
-        p.status === "published" ? "published" : "draft",
-        id
-      )
-      .run();
+    let status = existing.status;
 
-    return json({ ok: true });
+    if (p.status === "published") {
+      if (can(admin, env, "article_publish")) {
+        status = "published";
+      }
+    } else if (p.status === "draft") {
+      status = "draft";
+    }
+
+    try {
+      await env.DB.prepare(`
+        UPDATE posts SET
+          title_bn = ?,
+          title_en = ?,
+          slug = ?,
+          excerpt_bn = ?,
+          excerpt_en = ?,
+          body_bn = ?,
+          body_en = ?,
+          image = ?,
+          author_name = ?,
+          category = ?,
+          tags = ?,
+          status = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `)
+        .bind(
+          p.title_bn || "",
+          p.title_en || "",
+          p.slug || "",
+          p.excerpt_bn || "",
+          p.excerpt_en || "",
+          p.body_bn || "",
+          p.body_en || "",
+          p.image || "",
+          String(p.author_name || "").trim().slice(0, 100),
+          p.category || "সাধারণ",
+          p.tags || "",
+          status,
+          id
+        )
+        .run();
+
+      return json({ ok: true, status });
+
+    } catch (error) {
+      console.error("UPDATE POST ERROR", String(error));
+
+      return json({
+        error: "আর্টিকেল আপডেট করা যায়নি। Slug আগে থেকেই থাকতে পারে।"
+      }, 400);
+    }
   }
 
   // Delete post
@@ -865,6 +1056,10 @@ async function handleApi(req, env, url) {
     path.startsWith("/api/posts/") &&
     method === "DELETE"
   ) {
+    if (!can(admin, env, "article_delete")) {
+      return forbidden();
+    }
+
     const id = decodeURIComponent(path.split("/").pop());
 
     await env.DB.prepare(
@@ -878,19 +1073,31 @@ async function handleApi(req, env, url) {
 
   // List users
   if (path === "/api/users" && method === "GET") {
+    if (!can(admin, env, "users_manage")) {
+      return forbidden();
+    }
+
     const rows = await env.DB.prepare(`
-      SELECT id, email, role, created_at
+      SELECT id, email, role, permissions, created_at
       FROM users
       ORDER BY created_at
     `).all();
 
     return json({
-      users: rows.results || []
+      users: (rows.results || []).map(user => ({
+        ...user,
+        permissions: getPermissions(user.permissions),
+        is_main_admin: isMainAdmin(user, env)
+      }))
     });
   }
 
   // Create user
   if (path === "/api/users" && method === "POST") {
+    if (!can(admin, env, "users_manage")) {
+      return forbidden();
+    }
+
     const p = await body(req);
     const email = String(p.email || "").trim().toLowerCase();
     const password = String(p.password || "");
@@ -900,6 +1107,12 @@ async function handleApi(req, env, url) {
         error: "ইমেইল ও কমপক্ষে ১০ অক্ষরের পাসওয়ার্ড দিন।"
       }, 400);
     }
+
+    // Only Main Admin can create another admin account.
+    const role =
+      isMainAdmin(admin, env) && p.role === "admin"
+        ? "admin"
+        : "editor";
 
     try {
       const stored = await passwordHash(password, randomId());
@@ -912,7 +1125,7 @@ async function handleApi(req, env, url) {
           randomId(),
           email,
           stored,
-          p.role === "editor" ? "editor" : "admin"
+          role
         )
         .run();
 
@@ -925,6 +1138,62 @@ async function handleApi(req, env, url) {
         error: "এই ইমেইলটি আগে থেকেই আছে অথবা User তৈরি করা যায়নি।"
       }, 400);
     }
+  }
+
+  // Main Admin only: grant or revoke individual permissions.
+  const permissionMatch = path.match(/^\/api\/users\/([^/]+)\/permissions$/);
+
+  if (permissionMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Permission পরিবর্তন করতে পারবেন।");
+    }
+
+    const targetId = decodeURIComponent(permissionMatch[1]);
+
+    const target = await env.DB.prepare(
+      "SELECT id, email FROM users WHERE id = ?"
+    )
+      .bind(targetId)
+      .first();
+
+    if (!target) {
+      return json({ error: "User not found" }, 404);
+    }
+
+    // Main Admin's own permissions cannot be changed through this endpoint.
+    if (isMainAdmin(target, env)) {
+      return forbidden("Main Admin-এর Permission পরিবর্তন করা যাবে না।");
+    }
+
+    const data = await body(req);
+    const supplied = data.permissions;
+
+    if (
+      !supplied ||
+      typeof supplied !== "object" ||
+      Array.isArray(supplied)
+    ) {
+      return json({ error: "Invalid permissions data." }, 400);
+    }
+
+    const clean = {};
+
+    for (const key of PERMISSION_KEYS) {
+      if (supplied[key] === true) {
+        clean[key] = true;
+      }
+    }
+
+    await env.DB.prepare(
+      "UPDATE users SET permissions = ? WHERE id = ?"
+    )
+      .bind(JSON.stringify(clean), targetId)
+      .run();
+
+    return json({
+      ok: true,
+      permissions: clean
+    });
   }
 
   return json({ error: "Not found" }, 404);
