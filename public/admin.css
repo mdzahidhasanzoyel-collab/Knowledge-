@@ -222,3 +222,128 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* =========================================
+   READON — MOBILE HORIZONTAL SCROLL FIX
+   Preserve all existing admin styles
+========================================= */
+
+/* Keep admin content inside viewport */
+.app,
+.main,
+.page,
+.panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Dedicated horizontal scroll areas */
+#allPosts,
+#recentList,
+#commentsList,
+#reviewsList,
+#usersList {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #b8d9c5 #f1f6f2;
+}
+
+/* Tables must retain enough width to scroll */
+#allPosts .table,
+#recentList .table,
+#commentsList .table,
+#reviewsList .table,
+#usersList .table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+}
+
+/* Keep table actions readable */
+.table .actions {
+  min-width: max-content;
+  flex-wrap: nowrap;
+}
+
+/* Prevent long text from stretching the whole page */
+#allPosts *,
+#recentList *,
+#commentsList *,
+#reviewsList *,
+#usersList * {
+  max-width: 100%;
+}
+
+#allPosts .table,
+#recentList .table,
+#commentsList .table,
+#reviewsList .table,
+#usersList .table {
+  max-width: none;
+}
+
+/* Horizontal scrollbar visibility */
+#allPosts::-webkit-scrollbar,
+#recentList::-webkit-scrollbar,
+#commentsList::-webkit-scrollbar,
+#reviewsList::-webkit-scrollbar,
+#usersList::-webkit-scrollbar {
+  height: 6px;
+}
+
+#allPosts::-webkit-scrollbar-thumb,
+#recentList::-webkit-scrollbar-thumb,
+#commentsList::-webkit-scrollbar-thumb,
+#reviewsList::-webkit-scrollbar-thumb,
+#usersList::-webkit-scrollbar-thumb {
+  background: #b8d9c5;
+  border-radius: 20px;
+}
+
+#allPosts::-webkit-scrollbar-track,
+#recentList::-webkit-scrollbar-track,
+#commentsList::-webkit-scrollbar-track,
+#reviewsList::-webkit-scrollbar-track,
+#usersList::-webkit-scrollbar-track {
+  background: #f1f6f2;
+}
+
+/* Mobile-specific scrolling */
+@media(max-width:700px) {
+  #allPosts,
+  #recentList,
+  #commentsList,
+  #reviewsList,
+  #usersList {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #allPosts .table,
+  #recentList .table,
+  #commentsList .table,
+  #reviewsList .table,
+  #usersList .table {
+    min-width: 680px;
+  }
+
+  .panel,
+  .panel-head {
+    min-width: 0;
+  }
+
+  .panel-head {
+    flex-wrap: wrap;
+  }
+}
