@@ -4,6 +4,7 @@ const json = (data, status = 200, headers = {}) =>
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
       ...headers
     }
   });
@@ -13,16 +14,21 @@ const cookie = (name, value, maxAge = 86400) =>
 
 const randomId = () => crypto.randomUUID();
 
-const hex = b =>
-  [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const hex = buffer =>
+  [...new Uint8Array(buffer)]
+    .map(x => x.toString(16).padStart(2, "0"))
+    .join("");
 
-async function digest(text) {
-  return hex(await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(text)
-  ));
+async function digest(value) {
+  return hex(
+    await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(value)
+    )
+  );
 }
 
+// Password hashing
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -32,25 +38,33 @@ async function passwordHash(password, salt) {
     ["deriveBits"]
   );
 
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt: new TextEncoder().encode(salt),
-    iterations: 210000,
-    hash: "SHA-256"
-  }, key, 256);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: new TextEncoder().encode(salt),
+      iterations: 210000,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
 
   return `${salt}:${hex(bits)}`;
 }
 
 async function verifyPassword(password, stored) {
   if (!stored || !stored.includes(":")) return false;
-  const [salt] = stored.split(":");
+
+  const separator = stored.indexOf(":");
+  const salt = stored.slice(0, separator);
+
   return (await passwordHash(password, salt)) === stored;
 }
 
 async function body(req) {
   try {
-    return await req.json();
+    const data = await req.json();
+    return data && typeof data === "object" ? data : {};
   } catch {
     return {};
   }
@@ -58,7 +72,9 @@ async function body(req) {
 
 function getCookie(req, name) {
   const raw = req.headers.get("Cookie") || "";
-  const item = raw.split(";")
+
+  const item = raw
+    .split(";")
     .map(x => x.trim())
     .find(x => x.startsWith(name + "="));
 
@@ -69,11 +85,15 @@ async function auth(req, env) {
   const token = getCookie(req, "knowledge_session");
   if (!token) return null;
 
-  const row = await env.DB.prepare(
-    `SELECT users.id, users.email, users.role
-     FROM sessions JOIN users ON users.id=sessions.user_id
-     WHERE sessions.token_hash=? AND sessions.expires_at>?`
-  ).bind(await digest(token), Date.now()).first();
+  const row = await env.DB.prepare(`
+    SELECT users.id, users.email, users.role
+    FROM sessions
+    JOIN users ON users.id = sessions.user_id
+    WHERE sessions.token_hash = ?
+      AND sessions.expires_at > ?
+  `)
+    .bind(await digest(token), Date.now())
+    .first();
 
   return row || null;
 }
@@ -99,9 +119,10 @@ async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
 
-  // API and database health check
+  // Health check
   if (path === "/api/health" && method === "GET") {
     await env.DB.prepare("SELECT 1 AS ok").first();
+
     return json({
       ok: true,
       service: "Knowledge API",
@@ -109,72 +130,103 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // First-time admin setup
+  // First-time Admin Setup
   if (path === "/api/setup" && method === "POST") {
-    const count = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM users"
-    ).first();
+    let setupStage = "checking_database";
 
-    if (count.n > 0) {
-      return json({
-        error: "Admin setup has already been completed."
-      }, 403);
-    }
+    try {
+      if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+        return json({
+          error: "Admin secrets are not configured."
+        }, 500);
+      }
 
-    if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM users"
+      ).first();
+
+      if (Number(count?.n || 0) > 0) {
+        return json({
+          error: "Admin setup has already been completed."
+        }, 403);
+      }
+
+      setupStage = "checking_credentials";
+
+      const data = await body(req);
+      const email = String(data.email || "").trim().toLowerCase();
+      const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
+      const submittedPassword = String(data.password || "");
+
+      // Never log actual passwords or secrets
+      console.log("ADMIN CHECK", {
+        emailExists: !!env.ADMIN_EMAIL,
+        passwordExists: !!env.ADMIN_PASSWORD,
+        emailMatches: email === configuredEmail,
+        passwordMatches:
+          submittedPassword === String(env.ADMIN_PASSWORD)
+      });
+
+      if (
+        !email ||
+        email !== configuredEmail ||
+        submittedPassword !== String(env.ADMIN_PASSWORD)
+      ) {
+        return json({
+          error: "Credentials do not match the configured admin credentials."
+        }, 401);
+      }
+
+      setupStage = "generating_password_hash";
+
+      const id = randomId();
+      const stored = await passwordHash(
+        submittedPassword,
+        randomId()
+      );
+
+      setupStage = "creating_admin";
+
+      await env.DB.prepare(`
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES (?, ?, ?, 'admin')
+      `)
+        .bind(id, email, stored)
+        .run();
+
+      console.log("ADMIN SETUP SUCCESS");
+
       return json({
-        error: "Admin secrets are not configured."
+        ok: true,
+        message: "Admin account created. You can now sign in."
+      });
+
+    } catch (error) {
+      console.error("ADMIN SETUP ERROR", {
+        stage: setupStage,
+        message: String(error),
+        stack: error?.stack
+      });
+
+      return json({
+        error: "Admin setup failed. Check Worker logs for the exact error."
       }, 500);
     }
-
-    const data = await body(req);
-    const email = String(data.email || "").trim().toLowerCase();
-    const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
-    const submittedPassword = String(data.password || "");
-
-    // Safe diagnostic: never logs actual credentials
-    console.log("ADMIN CHECK", {
-      emailExists: !!env.ADMIN_EMAIL,
-      passwordExists: !!env.ADMIN_PASSWORD,
-      emailMatches: email === configuredEmail,
-      passwordMatches: submittedPassword === String(env.ADMIN_PASSWORD)
-    });
-
-    if (
-      email !== configuredEmail ||
-      submittedPassword !== String(env.ADMIN_PASSWORD)
-    ) {
-      return json({
-        error: "Credentials do not match the configured admin credentials."
-      }, 401);
-    }
-
-    const id = randomId();
-    const stored = await passwordHash(submittedPassword, randomId());
-
-    await env.DB.prepare(
-      "INSERT INTO users(id,email,password_hash,role) VALUES(?,?,?,'admin')"
-    ).bind(id, email, stored).run();
-
-    return json({
-      ok: true,
-      message: "Admin account created. You can now sign in."
-    });
   }
 
   // Login
   if (path === "/api/login" && method === "POST") {
     const data = await body(req);
     const email = String(data.email || "").trim().toLowerCase();
+    const password = String(data.password || "");
 
     const user = await env.DB.prepare(
-      "SELECT * FROM users WHERE lower(email)=?"
-    ).bind(email).first();
+      "SELECT * FROM users WHERE lower(email) = ?"
+    )
+      .bind(email)
+      .first();
 
-    if (
-      !user ||
-      !(await verifyPassword(String(data.password || ""), user.password_hash))
-    ) {
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
       return json({
         error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।"
       }, 401);
@@ -183,9 +235,12 @@ async function handleApi(req, env, url) {
     const token = randomId() + randomId();
     const expires = Date.now() + 7 * 86400000;
 
-    await env.DB.prepare(
-      "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)"
-    ).bind(await digest(token), user.id, expires).run();
+    await env.DB.prepare(`
+      INSERT INTO sessions (token_hash, user_id, expires_at)
+      VALUES (?, ?, ?)
+    `)
+      .bind(await digest(token), user.id, expires)
+      .run();
 
     return json({
       ok: true,
@@ -202,8 +257,10 @@ async function handleApi(req, env, url) {
 
     if (token) {
       await env.DB.prepare(
-        "DELETE FROM sessions WHERE token_hash=?"
-      ).bind(await digest(token)).run();
+        "DELETE FROM sessions WHERE token_hash = ?"
+      )
+        .bind(await digest(token))
+        .run();
     }
 
     return json({ ok: true }, 200, {
@@ -212,12 +269,12 @@ async function handleApi(req, env, url) {
   }
 
   // Current user
-  if (path === "/api/me") {
+  if (path === "/api/me" && method === "GET") {
     const user = await auth(req, env);
     return user ? json({ user }) : json({ user: null });
   }
 
-  // Public and admin posts list
+  // Posts list
   if (path === "/api/posts" && method === "GET") {
     const admin = await auth(req, env);
     const status = url.searchParams.get("status");
@@ -229,30 +286,47 @@ async function handleApi(req, env, url) {
         "SELECT * FROM posts ORDER BY created_at DESC"
       ).all();
     } else {
-      rows = await env.DB.prepare(
-        "SELECT * FROM posts WHERE status='published' ORDER BY created_at DESC"
-      ).all();
+      rows = await env.DB.prepare(`
+        SELECT * FROM posts
+        WHERE status = 'published'
+        ORDER BY created_at DESC
+      `).all();
     }
 
-    return json({ posts: rows.results.map(cleanPost) });
+    return json({
+      posts: (rows.results || []).map(cleanPost)
+    });
   }
 
   // Single published post
-  if (path.startsWith("/api/posts/") && method === "GET") {
+  if (
+    path.startsWith("/api/posts/") &&
+    method === "GET"
+  ) {
     const slug = decodeURIComponent(path.split("/").pop());
 
-    const row = await env.DB.prepare(
-      "SELECT * FROM posts WHERE slug=? AND status='published'"
-    ).bind(slug).first();
+    const row = await env.DB.prepare(`
+      SELECT * FROM posts
+      WHERE slug = ? AND status = 'published'
+    `)
+      .bind(slug)
+      .first();
 
-    if (!row) return json({ error: "Post not found" }, 404);
+    if (!row) {
+      return json({ error: "Post not found" }, 404);
+    }
 
     await env.DB.prepare(
-      "UPDATE posts SET views=views+1 WHERE id=?"
-    ).bind(row.id).run();
+      "UPDATE posts SET views = views + 1 WHERE id = ?"
+    )
+      .bind(row.id)
+      .run();
 
     return json({
-      post: cleanPost({ ...row, views: row.views + 1 })
+      post: cleanPost({
+        ...row,
+        views: Number(row.views || 0) + 1
+      })
     });
   }
 
@@ -265,29 +339,66 @@ async function handleApi(req, env, url) {
 
     const data = await body(req);
 
-    await env.DB.prepare(
-      "INSERT INTO page_views(visitor_id,path) VALUES(?,?)"
-    ).bind(visitor, String(data.path || "/").slice(0, 300)).run();
+    await env.DB.prepare(`
+      INSERT INTO page_views (visitor_id, path)
+      VALUES (?, ?)
+    `)
+      .bind(
+        visitor,
+        String(data.path || "/").slice(0, 300)
+      )
+      .run();
 
-    return json({ ok: true }, 200, fresh ? {
-      "set-cookie": `knowledge_visitor=${visitor}; Secure; SameSite=Lax; Path=/; Max-Age=31536000`
-    } : {});
+    return json(
+      { ok: true },
+      200,
+      fresh
+        ? {
+            "set-cookie":
+              `knowledge_visitor=${visitor}; Secure; SameSite=Lax; Path=/; Max-Age=31536000`
+          }
+        : {}
+    );
   }
 
-  // All remaining routes require login
+  // Remaining API routes require authentication
   const admin = await auth(req, env);
-  if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  if (!admin) {
+    return json({ error: "Unauthorized" }, 401);
+  }
 
   // Dashboard statistics
-  if (path === "/api/stats") {
-    const [posts, published, views, visitors, recent] = await Promise.all([
-      env.DB.prepare("SELECT COUNT(*) n FROM posts").first(),
-      env.DB.prepare("SELECT COUNT(*) n FROM posts WHERE status='published'").first(),
-      env.DB.prepare("SELECT COUNT(*) n FROM page_views").first(),
-      env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) n FROM page_views").first(),
+  if (path === "/api/stats" && method === "GET") {
+    const [
+      posts,
+      published,
+      views,
+      visitors,
+      recent
+    ] = await Promise.all([
       env.DB.prepare(
-        "SELECT id,title_bn,slug,views,status,created_at FROM posts ORDER BY created_at DESC LIMIT 5"
-      ).all()
+        "SELECT COUNT(*) AS n FROM posts"
+      ).first(),
+
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM posts WHERE status = 'published'"
+      ).first(),
+
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM page_views"
+      ).first(),
+
+      env.DB.prepare(
+        "SELECT COUNT(DISTINCT visitor_id) AS n FROM page_views"
+      ).first(),
+
+      env.DB.prepare(`
+        SELECT id, title_bn, slug, views, status, created_at
+        FROM posts
+        ORDER BY created_at DESC
+        LIMIT 5
+      `).all()
     ]);
 
     return json({
@@ -295,7 +406,7 @@ async function handleApi(req, env, url) {
       published: published.n,
       views: views.n,
       visitors: visitors.n,
-      recent: recent.results
+      recent: recent.results || []
     });
   }
 
@@ -306,33 +417,43 @@ async function handleApi(req, env, url) {
 
     const slug = String(
       p.slug || p.title_bn || p.title_en || id
-    ).toLowerCase().trim()
+    )
+      .toLowerCase()
+      .trim()
       .replace(/[^\p{L}\p{N}-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || id.slice(0, 8);
 
     try {
       await env.DB.prepare(`
-        INSERT INTO posts(
-          id,title_bn,title_en,slug,excerpt_bn,excerpt_en,
-          body_bn,body_en,image,category,tags,status
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-      `).bind(
-        id,
-        p.title_bn || "নতুন পোস্ট",
-        p.title_en || "",
-        slug,
-        p.excerpt_bn || "",
-        p.excerpt_en || "",
-        p.body_bn || "",
-        p.body_en || "",
-        p.image || "",
-        p.category || "সাধারণ",
-        p.tags || "",
-        p.status === "published" ? "published" : "draft"
-      ).run();
+        INSERT INTO posts (
+          id, title_bn, title_en, slug,
+          excerpt_bn, excerpt_en,
+          body_bn, body_en, image,
+          category, tags, status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+        .bind(
+          id,
+          p.title_bn || "নতুন পোস্ট",
+          p.title_en || "",
+          slug,
+          p.excerpt_bn || "",
+          p.excerpt_en || "",
+          p.body_bn || "",
+          p.body_en || "",
+          p.image || "",
+          p.category || "সাধারণ",
+          p.tags || "",
+          p.status === "published" ? "published" : "draft"
+        )
+        .run();
 
       return json({ ok: true, id, slug });
-    } catch (e) {
+
+    } catch (error) {
+      console.error("CREATE POST ERROR", String(error));
+
       return json({
         error: "এই slug আগে থেকেই আছে অথবা তথ্য অসম্পূর্ণ।"
       }, 400);
@@ -340,50 +461,75 @@ async function handleApi(req, env, url) {
   }
 
   // Update post
-  if (path.startsWith("/api/posts/") && method === "PUT") {
-    const id = path.split("/").pop();
+  if (
+    path.startsWith("/api/posts/") &&
+    method === "PUT"
+  ) {
+    const id = decodeURIComponent(path.split("/").pop());
     const p = await body(req);
 
     await env.DB.prepare(`
       UPDATE posts SET
-        title_bn=?,title_en=?,slug=?,excerpt_bn=?,excerpt_en=?,
-        body_bn=?,body_en=?,image=?,category=?,tags=?,status=?,
-        updated_at=CURRENT_TIMESTAMP
-      WHERE id=?
-    `).bind(
-      p.title_bn || "",
-      p.title_en || "",
-      p.slug || "",
-      p.excerpt_bn || "",
-      p.excerpt_en || "",
-      p.body_bn || "",
-      p.body_en || "",
-      p.image || "",
-      p.category || "সাধারণ",
-      p.tags || "",
-      p.status === "published" ? "published" : "draft",
-      id
-    ).run();
+        title_bn = ?,
+        title_en = ?,
+        slug = ?,
+        excerpt_bn = ?,
+        excerpt_en = ?,
+        body_bn = ?,
+        body_en = ?,
+        image = ?,
+        category = ?,
+        tags = ?,
+        status = ?,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+      .bind(
+        p.title_bn || "",
+        p.title_en || "",
+        p.slug || "",
+        p.excerpt_bn || "",
+        p.excerpt_en || "",
+        p.body_bn || "",
+        p.body_en || "",
+        p.image || "",
+        p.category || "সাধারণ",
+        p.tags || "",
+        p.status === "published" ? "published" : "draft",
+        id
+      )
+      .run();
 
     return json({ ok: true });
   }
 
   // Delete post
-  if (path.startsWith("/api/posts/") && method === "DELETE") {
+  if (
+    path.startsWith("/api/posts/") &&
+    method === "DELETE"
+  ) {
+    const id = decodeURIComponent(path.split("/").pop());
+
     await env.DB.prepare(
-      "DELETE FROM posts WHERE id=?"
-    ).bind(path.split("/").pop()).run();
+      "DELETE FROM posts WHERE id = ?"
+    )
+      .bind(id)
+      .run();
 
     return json({ ok: true });
   }
 
   // List users
   if (path === "/api/users" && method === "GET") {
-    const rows = await env.DB.prepare(
-      "SELECT id,email,role,created_at FROM users ORDER BY created_at"
-    ).all();
+    const rows = await env.DB.prepare(`
+      SELECT id, email, role, created_at
+      FROM users
+      ORDER BY created_at
+    `).all();
 
-    return json({ users: rows.results });
+    return json({
+      users: rows.results || []
+    });
   }
 
   // Create user
@@ -399,18 +545,28 @@ async function handleApi(req, env, url) {
     }
 
     try {
-      await env.DB.prepare(
-        "INSERT INTO users(id,email,password_hash,role) VALUES(?,?,?,?)"
-      ).bind(
-        randomId(),
-        email,
-        await passwordHash(password, randomId()),
-        p.role === "editor" ? "editor" : "admin"
-      ).run();
+      const stored = await passwordHash(password, randomId());
+
+      await env.DB.prepare(`
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES (?, ?, ?, ?)
+      `)
+        .bind(
+          randomId(),
+          email,
+          stored,
+          p.role === "editor" ? "editor" : "admin"
+        )
+        .run();
 
       return json({ ok: true });
-    } catch {
-      return json({ error: "এই ইমেইলটি আগে থেকেই আছে।" }, 400);
+
+    } catch (error) {
+      console.error("CREATE USER ERROR", String(error));
+
+      return json({
+        error: "এই ইমেইলটি আগে থেকেই আছে অথবা User তৈরি করা যায়নি।"
+      }, 400);
     }
   }
 
@@ -424,10 +580,18 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         return await handleApi(req, env, url);
-      } catch (e) {
+
+      } catch (error) {
+        // Diagnostic logging without exposing secrets to visitors
+        console.error("API ERROR", {
+          path: url.pathname,
+          method: req.method,
+          message: String(error),
+          stack: error?.stack
+        });
+
         return json({
-          error: "Server error",
-          detail: env.ENVIRONMENT === "development" ? String(e) : undefined
+          error: "Server error"
         }, 500);
       }
     }
