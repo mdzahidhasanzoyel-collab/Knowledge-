@@ -73,6 +73,47 @@ function dateFormat(value) {
   return isNaN(d) ? esc(value) : d.toLocaleString();
 }
 
+/* MOBILE SIDEBAR */
+
+function closeMobileMenu() {
+  const sidebar = $("#adminSidebar");
+  const backdrop = $("#sidebarBackdrop");
+  const button = $("#mobileMenuBtn");
+
+  sidebar?.classList.remove("open");
+  backdrop?.classList.remove("show");
+  button?.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("menu-open");
+}
+
+function toggleMobileMenu() {
+  const sidebar = $("#adminSidebar");
+  const backdrop = $("#sidebarBackdrop");
+  const button = $("#mobileMenuBtn");
+
+  if (!sidebar) return;
+
+  const isOpen = !sidebar.classList.contains("open");
+
+  sidebar.classList.toggle("open", isOpen);
+  backdrop?.classList.toggle("show", isOpen);
+  button?.setAttribute("aria-expanded", String(isOpen));
+  document.body.classList.toggle("menu-open", isOpen);
+}
+
+$("#mobileMenuBtn")?.addEventListener("click", toggleMobileMenu);
+$("#sidebarBackdrop")?.addEventListener("click", closeMobileMenu);
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeMobileMenu();
+});
+
+window.addEventListener("resize", () => {
+  if (window.innerWidth > 700) closeMobileMenu();
+});
+
+/* AUTH */
+
 async function check() {
   try {
     const d = await api("/api/me");
@@ -92,23 +133,23 @@ function showApp() {
 
   applyPermissions();
 
-  if (has("dashboard_view")) {
-    loadDashboard();
-  }
-
-  if (has("article_write") || has("article_view_all")) {
-    loadPosts();
-  }
-
   const firstPage = has("dashboard_view")
     ? "dashboard"
     : has("article_write") || has("article_view_all")
       ? "posts"
       : has("comments_view")
         ? "comments"
-        : "reviews";
+        : has("reviews_view")
+          ? "reviews"
+          : has("users_manage")
+            ? "users"
+            : null;
 
-  go(firstPage);
+  if (firstPage) {
+    go(firstPage);
+  } else {
+    alert("আপনার কোনো Admin Page ব্যবহারের অনুমতি নেই।");
+  }
 
   if (window.lucide) lucide.createIcons();
 }
@@ -182,42 +223,38 @@ const pagePermissions = {
   users: "users_manage"
 };
 
+function canAccessPage(page) {
+  if (page === "posts") {
+    return has("article_write") || has("article_view_all");
+  }
+
+  const permission = pagePermissions[page];
+
+  if (permission) return has(permission);
+
+  return isMainAdmin();
+}
+
 function applyPermissions() {
   document.querySelectorAll(".nav[data-page]").forEach(item => {
     const page = item.dataset.page;
-    const permission = pagePermissions[page];
-
-    item.classList.toggle(
-      "hidden",
-      permission ? !has(permission) : !isMainAdmin()
-    );
+    item.classList.toggle("hidden", !canAccessPage(page));
   });
 
   document.querySelectorAll("[data-goto]").forEach(item => {
     const page = item.dataset.goto;
-    const permission = pagePermissions[page];
-
-    item.classList.toggle(
-      "hidden",
-      permission ? !has(permission) : !isMainAdmin()
-    );
+    item.classList.toggle("hidden", !canAccessPage(page));
   });
 
   const userForm = $("#userForm");
+
   if (userForm) {
     userForm.classList.toggle("hidden", !has("users_manage"));
   }
 }
 
 function go(page) {
-  const permission = pagePermissions[page];
-
-  if (permission && !has(permission)) {
-    alert("এই Page ব্যবহারের অনুমতি আপনার নেই।");
-    return;
-  }
-
-  if (!permission && !isMainAdmin()) {
+  if (!canAccessPage(page)) {
     alert("এই Page ব্যবহারের অনুমতি আপনার নেই।");
     return;
   }
@@ -237,6 +274,8 @@ function go(page) {
   });
 
   $("#pageTitle").textContent = pageTitles[page] || page;
+
+  closeMobileMenu();
 
   if (page === "dashboard") loadDashboard();
   if (page === "posts") loadPosts();
@@ -419,7 +458,8 @@ window.deletePost = async id => {
     });
 
     await loadPosts();
-    loadDashboard();
+
+    if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
   }
@@ -483,6 +523,7 @@ async function savePost(status) {
     resetForm();
 
     await loadPosts();
+
     if (has("dashboard_view")) loadDashboard();
 
     go("posts");
@@ -582,6 +623,7 @@ window.approveComment = async id => {
     });
 
     await loadComments();
+
     if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
@@ -597,6 +639,7 @@ window.rejectComment = async id => {
     });
 
     await loadComments();
+
     if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
@@ -614,6 +657,7 @@ window.deleteComment = async id => {
     });
 
     await loadComments();
+
     if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
@@ -692,6 +736,7 @@ window.deleteReview = async id => {
     });
 
     await loadReviews();
+
     if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
@@ -722,6 +767,7 @@ async function loadUsers() {
         <tbody>
           ${users.map((u, index) => {
             let perms = {};
+
             try {
               perms = typeof u.permissions === "string"
                 ? JSON.parse(u.permissions || "{}")
@@ -806,6 +852,7 @@ window.saveUserPermissions = async index => {
     });
 
     msg("#userMsg", "Permissions সফলভাবে আপডেট হয়েছে।");
+
     await loadUsers();
   } catch (e) {
     msg("#userMsg", e.message);
@@ -834,7 +881,7 @@ $("#userForm").onsubmit = async e => {
 
     $("#userForm").reset();
 
-    loadUsers();
+    await loadUsers();
   } catch (e) {
     msg("#userMsg", e.message);
   }
