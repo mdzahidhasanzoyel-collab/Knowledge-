@@ -3,13 +3,17 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
+
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>ReadOn Article</title>
 
 <link rel="stylesheet" href="/style.css">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lucide@latest"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -31,7 +35,7 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
 }
 .brand-mark{
   display:flex;align-items:center;justify-content:center;
-  width:30px;height:30px;color:#16845b;
+  width:30px;height:30px;color:#16845b;flex-shrink:0;
 }
 .brand-mark svg{width:28px;height:28px;stroke-width:2.2}
 .brand small{
@@ -150,7 +154,16 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
 
 <header class="topbar">
   <a class="brand" href="/">
-    <span class="brand-mark"><i data-lucide="book-open"></i></span>
+    <span class="brand-mark">
+      <svg xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true">
+        <path d="M12 7v14"/>
+        <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
+      </svg>
+    </span>
     <span>Read<span class="green">On</span>
       <small>জ্ঞান • গল্প • অনুপ্রেরণা</small>
     </span>
@@ -180,7 +193,7 @@ let currentSlug = "";
 const esc = value =>
   String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[char]);
+  })[char] || char);
 
 function validImageUrl(value){
   if(!value)return "";
@@ -317,8 +330,6 @@ function render(){
       ${lang === "bn" ? "ReadOn — জ্ঞান ও তথ্যের বিশ্ব" : "ReadOn — A World of Knowledge"}
     </div>
   `;
-
-  if(window.lucide) lucide.createIcons();
 
   setupRatingPicker();
   setupReviewForm();
@@ -575,3 +586,4 @@ loadArticle();
 
 </body>
 </html>
+
