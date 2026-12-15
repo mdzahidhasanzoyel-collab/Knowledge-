@@ -130,10 +130,19 @@ async function handleApi(req, env, url) {
     const data = await body(req);
     const email = String(data.email || "").trim().toLowerCase();
     const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
+    const submittedPassword = String(data.password || "");
+
+    // Safe diagnostic: never logs actual credentials
+    console.log("ADMIN CHECK", {
+      emailExists: !!env.ADMIN_EMAIL,
+      passwordExists: !!env.ADMIN_PASSWORD,
+      emailMatches: email === configuredEmail,
+      passwordMatches: submittedPassword === String(env.ADMIN_PASSWORD)
+    });
 
     if (
       email !== configuredEmail ||
-      String(data.password || "") !== String(env.ADMIN_PASSWORD)
+      submittedPassword !== String(env.ADMIN_PASSWORD)
     ) {
       return json({
         error: "Credentials do not match the configured admin credentials."
@@ -141,7 +150,7 @@ async function handleApi(req, env, url) {
     }
 
     const id = randomId();
-    const stored = await passwordHash(data.password, randomId());
+    const stored = await passwordHash(submittedPassword, randomId());
 
     await env.DB.prepare(
       "INSERT INTO users(id,email,password_hash,role) VALUES(?,?,?,'admin')"
