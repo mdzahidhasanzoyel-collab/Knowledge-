@@ -3,7 +3,8 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5faf7">
 <title>Knowledge Admin</title>
 <link rel="stylesheet" href="/admin.css">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,73 +14,143 @@
 
 <div id="loginView" class="login-wrap">
   <div class="login-card">
-    <a href="/" class="brand">📗 Read<span>On</span></a>
+    <a href="/" class="brand">📗 Knowledge</a>
     <p>Secure administration portal</p>
-    <div id="setupNote" class="notice">প্রথমবার হলে Cloudflare Worker secrets সেট করে নিচের Admin credentials দিয়ে একবার Setup করুন।</div>
-    <label>Admin Email</label>
-    <input id="email" type="email" placeholder="admin@example.com">
-    <label>Password</label>
-    <input id="password" type="password" placeholder="Your password">
+
+    <div id="setupNote" class="notice">
+      প্রথমবার হলে Cloudflare Worker secrets সেট করে নিচের Admin credentials দিয়ে একবার Setup করুন।
+    </div>
+
+    <label for="email">Admin Email</label>
+    <input id="email" type="email" placeholder="admin@example.com" autocomplete="username">
+
+    <label for="password">Password</label>
+    <input id="password" type="password" placeholder="Your password" autocomplete="current-password">
+
     <div class="login-actions">
       <button id="loginBtn" class="btn">Sign in</button>
       <button id="setupBtn" class="btn light">First-time setup</button>
     </div>
-    <div id="loginMsg" class="msg"></div>
+
+    <div id="loginMsg" class="msg" aria-live="polite"></div>
     <a href="/" class="back">← Website-এ ফিরে যান</a>
   </div>
 </div>
 
 <div id="appView" class="app hidden">
-  <aside class="sidebar">
-    <a href="/" class="side-brand">📗 Knowledge <small>ADMIN STUDIO</small></a>
+
+  <!-- Mobile Header -->
+  <header class="mobile-header">
+    <button
+      type="button"
+      id="mobileMenuBtn"
+      class="mobile-menu-btn"
+      aria-label="Open navigation menu"
+      aria-expanded="false"
+      aria-controls="adminSidebar"
+    >
+      <i data-lucide="menu"></i>
+    </button>
+
+    <a href="/" class="mobile-brand">
+      <span class="brand-mark">K</span>
+      <span>Knowledge</span>
+    </a>
+
+    <span class="mobile-status" title="System online">
+      <b></b>
+    </span>
+  </header>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <aside class="sidebar" id="adminSidebar">
+
+    <a href="/" class="side-brand">
+      <span class="brand-mark">K</span>
+      <span>
+        Knowledge
+        <small>ADMIN STUDIO</small>
+      </span>
+    </a>
 
     <div class="side-label">WORKSPACE</div>
 
-    <button class="nav active" data-page="dashboard">
-      <i data-lucide="layout-dashboard"></i> Dashboard
-    </button>
+    <nav class="sidebar-nav" aria-label="Admin navigation">
 
-    <button class="nav" data-page="posts">
-      <i data-lucide="files"></i> All Posts
-    </button>
+      <button class="nav active" data-page="dashboard">
+        <i data-lucide="layout-dashboard"></i>
+        <span>Dashboard</span>
+      </button>
 
-    <button class="nav" data-page="editor">
-      <i data-lucide="square-pen"></i> Write Article
-    </button>
+      <button class="nav" data-page="posts">
+        <i data-lucide="files"></i>
+        <span>All Posts</span>
+      </button>
 
-    <button class="nav" data-page="comments">
-      <i data-lucide="message-square"></i> Comments
-    </button>
+      <button class="nav" data-page="editor">
+        <i data-lucide="square-pen"></i>
+        <span>Write Article</span>
+      </button>
 
-    <button class="nav" data-page="reviews">
-      <i data-lucide="star"></i> Reviews
-    </button>
+      <button class="nav" data-page="comments">
+        <i data-lucide="message-square"></i>
+        <span>Comments</span>
+      </button>
 
-    <button class="nav" data-page="users">
-      <i data-lucide="users"></i> Users & Roles
-    </button>
+      <button class="nav" data-page="reviews">
+        <i data-lucide="star"></i>
+        <span>Reviews</span>
+      </button>
 
-    <a class="nav" href="/" target="_blank">
-      <i data-lucide="external-link"></i> View Website
-    </a>
+      <button class="nav" data-page="users">
+        <i data-lucide="users"></i>
+        <span>Users & Roles</span>
+      </button>
+
+      <a class="nav" href="/" target="_blank" rel="noopener">
+        <i data-lucide="external-link"></i>
+        <span>View Website</span>
+      </a>
+
+    </nav>
 
     <div class="side-bottom">
-      <span id="adminEmail"></span>
-      <button id="logoutBtn"><i data-lucide="log-out"></i> Logout</button>
+      <div class="account-info">
+        <span class="account-avatar">
+          <i data-lucide="user-round"></i>
+        </span>
+        <span id="adminEmail"></span>
+      </div>
+
+      <button id="logoutBtn">
+        <i data-lucide="log-out"></i>
+        <span>Logout</span>
+      </button>
     </div>
+
   </aside>
 
   <main class="main">
+
     <header class="dash-head">
       <div>
         <span class="eyebrow">KNOWLEDGE CONTROL CENTER</span>
         <h1 id="pageTitle">Dashboard</h1>
       </div>
-      <span class="online"><b></b> System online</span>
+
+      <span class="online">
+        <b></b>
+        System online
+      </span>
     </header>
 
+    <!-- DASHBOARD -->
     <section id="dashboardPage" class="page">
+
       <div class="metric-grid">
+
         <div class="metric">
           <span>Total page views</span>
           <strong id="mViews">0</strong>
@@ -115,6 +186,7 @@
           <strong id="mReviews">0</strong>
           <i data-lucide="star"></i>
         </div>
+
       </div>
 
       <div class="panel">
@@ -124,8 +196,10 @@
         </div>
         <div id="recentList"></div>
       </div>
+
     </section>
 
+    <!-- POSTS -->
     <section id="postsPage" class="page hidden">
       <div class="panel">
         <div class="panel-head">
@@ -136,8 +210,10 @@
       </div>
     </section>
 
+    <!-- ARTICLE EDITOR -->
     <section id="editorPage" class="page hidden">
       <div class="panel">
+
         <div class="panel-head">
           <h2 id="editorTitle">Write a new article</h2>
         </div>
@@ -147,112 +223,130 @@
 
           <div class="two">
             <div>
-              <label>Title (বাংলা)</label>
+              <label for="titleBn">Title (বাংলা)</label>
               <input id="titleBn" required>
             </div>
             <div>
-              <label>Title (English)</label>
+              <label for="titleEn">Title (English)</label>
               <input id="titleEn">
             </div>
           </div>
 
           <div class="two">
             <div>
-              <label>Slug (URL)</label>
+              <label for="slug">Slug (URL)</label>
               <input id="slug" placeholder="my-article">
             </div>
             <div>
-              <label>Category</label>
+              <label for="category">Category</label>
               <input id="category" value="সাধারণ">
             </div>
           </div>
 
           <div class="two">
             <div>
-              <label>Author / Writer Name</label>
+              <label for="authorName">Author / Writer Name</label>
               <input id="authorName" placeholder="লেখকের নাম">
             </div>
             <div>
-              <label>Thumbnail image URL</label>
-              <input id="image" placeholder="https://...">
+              <label for="image">Thumbnail image URL</label>
+              <input id="image" type="url" placeholder="https://...">
             </div>
           </div>
 
           <div class="two">
             <div>
-              <label>Excerpt (বাংলা)</label>
+              <label for="excerptBn">Excerpt (বাংলা)</label>
               <textarea id="excerptBn" rows="3"></textarea>
             </div>
             <div>
-              <label>Excerpt (English)</label>
+              <label for="excerptEn">Excerpt (English)</label>
               <textarea id="excerptEn" rows="3"></textarea>
             </div>
           </div>
 
           <div class="two">
             <div>
-              <label>Article body (বাংলা)</label>
+              <label for="bodyBn">Article body (বাংলা)</label>
               <textarea id="bodyBn" rows="10" required></textarea>
             </div>
             <div>
-              <label>Article body (English)</label>
+              <label for="bodyEn">Article body (English)</label>
               <textarea id="bodyEn" rows="10"></textarea>
             </div>
           </div>
 
-          <label>Tags (comma separated)</label>
+          <label for="tags">Tags (comma separated)</label>
           <input id="tags">
 
           <div class="form-actions">
-            <button type="button" class="btn light" id="draftBtn">Save draft</button>
-            <button type="submit" class="btn">Publish article</button>
+            <button type="button" class="btn light" id="draftBtn">
+              Save draft
+            </button>
+            <button type="submit" class="btn">
+              Publish article
+            </button>
           </div>
 
-          <div id="editorMsg" class="msg"></div>
+          <div id="editorMsg" class="msg" aria-live="polite"></div>
         </form>
+
       </div>
     </section>
 
+    <!-- COMMENTS -->
     <section id="commentsPage" class="page hidden">
       <div class="panel">
         <div class="panel-head">
           <h2>Comments Moderation</h2>
         </div>
-        <p class="muted">পাঠকদের মন্তব্য যাচাই করে Approve অথবা Reject করুন।</p>
+        <p class="muted">
+          পাঠকদের মন্তব্য যাচাই করে Approve অথবা Reject করুন।
+        </p>
         <div id="commentsList"></div>
       </div>
     </section>
 
+    <!-- REVIEWS -->
     <section id="reviewsPage" class="page hidden">
       <div class="panel">
         <div class="panel-head">
           <h2>Reader Reviews & Ratings</h2>
         </div>
-        <p class="muted">পাঠকদের দেওয়া Review এবং Star Rating দেখুন ও প্রয়োজন হলে মুছে ফেলুন।</p>
+        <p class="muted">
+          পাঠকদের দেওয়া Review এবং Star Rating দেখুন ও প্রয়োজন হলে মুছে ফেলুন।
+        </p>
         <div id="reviewsList"></div>
       </div>
     </section>
 
+    <!-- USERS & PERMISSIONS -->
     <section id="usersPage" class="page hidden">
       <div class="panel">
+
         <div class="panel-head">
-          <h2>Users & roles</h2>
+          <h2>Users & Roles</h2>
         </div>
 
-        <p class="muted">শুধু Admin নতুন Admin বা Editor account তৈরি করতে পারবেন।</p>
+        <p class="muted">
+          Main Admin অনুমতি অনুযায়ী User তৈরি ও Permission নিয়ন্ত্রণ করতে পারবেন।
+        </p>
 
         <form id="userForm" class="user-form">
           <input id="newEmail" type="email" placeholder="Email" required>
           <input id="newPass" type="password" placeholder="Password (10+ characters)" required>
+
           <select id="newRole">
             <option value="editor">Editor</option>
             <option value="admin">Admin</option>
           </select>
-          <button class="btn">Add user</button>
+
+          <button class="btn" type="submit">Add user</button>
         </form>
 
         <div id="usersList"></div>
-        <div id="userMsg" class="msg"></div>
+        <div id="userMsg" class="msg" aria-live="polite"></div>
+
       </div>
     </section>
 
