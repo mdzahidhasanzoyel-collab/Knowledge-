@@ -3,6 +3,38 @@ const $ = s => document.querySelector(s);
 
 let currentUser = null;
 let posts = [];
+let users = [];
+
+const permissionLabels = {
+  dashboard_view: "Dashboard দেখা",
+  article_write: "Article লেখা ও নিজের Article সম্পাদনা",
+  article_view_all: "সবার Article দেখা",
+  article_edit_all: "সবার Article সম্পাদনা",
+  article_publish: "Article Publish করা",
+  article_delete: "Article Delete করা",
+  comments_view: "Comments দেখা",
+  comments_moderate: "Comments Approve / Reject করা",
+  comments_delete: "Comments Delete করা",
+  reviews_view: "Reviews দেখা",
+  reviews_delete: "Reviews Delete করা",
+  users_manage: "Users দেখা ও তৈরি করা",
+  footer_manage: "Footer Management",
+  settings_manage: "Settings Management"
+};
+
+const defaultPermissions = {
+  article_write: true,
+  comments_view: true,
+  reviews_view: true
+};
+
+function isMainAdmin() {
+  return currentUser?.is_main_admin === true;
+}
+
+function has(permission) {
+  return isMainAdmin() || currentUser?.permissions?.[permission] === true;
+}
 
 async function api(path, opts = {}) {
   const r = await fetch(path, {
@@ -21,7 +53,8 @@ async function api(path, opts = {}) {
 }
 
 function msg(el, t) {
-  $(el).textContent = t;
+  const node = $(el);
+  if (node) node.textContent = t;
 }
 
 function esc(s = "") {
@@ -57,8 +90,25 @@ function showApp() {
 
   $("#adminEmail").textContent = currentUser.email;
 
-  loadDashboard();
-  loadPosts();
+  applyPermissions();
+
+  if (has("dashboard_view")) {
+    loadDashboard();
+  }
+
+  if (has("article_write") || has("article_view_all")) {
+    loadPosts();
+  }
+
+  const firstPage = has("dashboard_view")
+    ? "dashboard"
+    : has("article_write") || has("article_view_all")
+      ? "posts"
+      : has("comments_view")
+        ? "comments"
+        : "reviews";
+
+  go(firstPage);
 
   if (window.lucide) lucide.createIcons();
 }
@@ -77,7 +127,9 @@ $("#loginBtn").onclick = async () => {
 
     currentUser = {
       email: d.email,
-      role: d.role
+      role: d.role,
+      permissions: d.permissions || {},
+      is_main_admin: d.is_main_admin === true
     };
 
     showApp();
@@ -110,18 +162,66 @@ $("#logoutBtn").onclick = async () => {
   }
 };
 
-/* NAVIGATION */
+/* PERMISSION-BASED MENU */
 
 const pageTitles = {
   dashboard: "Dashboard",
-  posts: "All Posts",
+  posts: "My Articles / All Posts",
   editor: "Article Editor",
-  comments: "Comments Moderation",
+  comments: "Comments",
   reviews: "Reviews & Ratings",
-  users: "Users & Roles"
+  users: "Users & Permissions"
 };
 
+const pagePermissions = {
+  dashboard: "dashboard_view",
+  posts: "article_write",
+  editor: "article_write",
+  comments: "comments_view",
+  reviews: "reviews_view",
+  users: "users_manage"
+};
+
+function applyPermissions() {
+  document.querySelectorAll(".nav[data-page]").forEach(item => {
+    const page = item.dataset.page;
+    const permission = pagePermissions[page];
+
+    item.classList.toggle(
+      "hidden",
+      permission ? !has(permission) : !isMainAdmin()
+    );
+  });
+
+  document.querySelectorAll("[data-goto]").forEach(item => {
+    const page = item.dataset.goto;
+    const permission = pagePermissions[page];
+
+    item.classList.toggle(
+      "hidden",
+      permission ? !has(permission) : !isMainAdmin()
+    );
+  });
+
+  const userForm = $("#userForm");
+  if (userForm) {
+    userForm.classList.toggle("hidden", !has("users_manage"));
+  }
+}
+
 function go(page) {
+  const permission = pagePermissions[page];
+
+  if (permission && !has(permission)) {
+    alert("এই Page ব্যবহারের অনুমতি আপনার নেই।");
+    return;
+  }
+
+  if (!permission && !isMainAdmin()) {
+    alert("এই Page ব্যবহারের অনুমতি আপনার নেই।");
+    return;
+  }
+
   document.querySelectorAll(".page").forEach(x => {
     x.classList.add("hidden");
   });
@@ -153,7 +253,7 @@ document.querySelectorAll(".nav[data-page]").forEach(b => {
 
 document.querySelectorAll("[data-goto]").forEach(b => {
   b.onclick = () => {
-    resetForm();
+    if (b.dataset.goto === "editor") resetForm();
     go(b.dataset.goto);
   };
 });
@@ -161,6 +261,8 @@ document.querySelectorAll("[data-goto]").forEach(b => {
 /* DASHBOARD */
 
 async function loadDashboard() {
+  if (!has("dashboard_view")) return;
+
   try {
     const d = await api("/api/stats");
 
@@ -174,8 +276,7 @@ async function loadDashboard() {
 
     $("#mReviews").textContent = d.reviews ?? 0;
 
-    $("#recentList").innerHTML = table(d.recent);
-
+    $("#recentList").innerHTML = table(d.recent || []);
   } catch (e) {
     console.error(e);
   }
@@ -184,13 +285,15 @@ async function loadDashboard() {
 /* POSTS */
 
 async function loadPosts() {
+  if (!has("article_write") && !has("article_view_all")) return;
+
   try {
     const d = await api("/api/posts?status=all");
 
     posts = d.posts || [];
 
-    $("#allPosts").innerHTML = table(posts);
-
+    const target = $("#allPosts");
+    if (target) target.innerHTML = table(posts);
   } catch (e) {
     console.error(e);
   }
@@ -213,31 +316,41 @@ function table(rows) {
         </tr>
       </thead>
       <tbody>
-        ${rows.map(p => `
-          <tr>
-            <td>
-              <b>${esc(p.title_bn)}</b><br>
-              <small>${esc(p.slug)}</small>
-            </td>
-            <td>${esc(p.author_name || "—")}</td>
-            <td>
-              <span class="status ${p.status === "draft" ? "draft" : ""}">
-                ${esc(p.status)}
-              </span>
-            </td>
-            <td>${p.views || 0}</td>
-            <td>
-              <div class="actions">
-                <button class="mini" onclick="editPost('${esc(p.id)}')">
-                  Edit
-                </button>
-                <button class="mini delete" onclick="deletePost('${esc(p.id)}')">
-                  Delete
-                </button>
-              </div>
-            </td>
-          </tr>
-        `).join("")}
+        ${rows.map(p => {
+          const canEdit = has("article_edit_all") ||
+            (has("article_write") &&
+             (isMainAdmin() || p.author_id === currentUser?.id));
+
+          return `
+            <tr>
+              <td>
+                <b>${esc(p.title_bn)}</b><br>
+                <small>${esc(p.slug)}</small>
+              </td>
+              <td>${esc(p.author_name || "—")}</td>
+              <td>
+                <span class="status ${p.status === "draft" ? "draft" : ""}">
+                  ${esc(p.status)}
+                </span>
+              </td>
+              <td>${p.views || 0}</td>
+              <td>
+                <div class="actions">
+                  ${canEdit ? `
+                    <button class="mini" onclick="editPost('${esc(p.id)}')">
+                      Edit
+                    </button>
+                  ` : ""}
+                  ${has("article_delete") ? `
+                    <button class="mini delete" onclick="deletePost('${esc(p.id)}')">
+                      Delete
+                    </button>
+                  ` : ""}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("")}
       </tbody>
     </table>
   `;
@@ -257,6 +370,15 @@ window.editPost = id => {
   const p = posts.find(x => x.id === id);
 
   if (!p) return;
+
+  const canEdit = has("article_edit_all") ||
+    (has("article_write") &&
+     (isMainAdmin() || p.author_id === currentUser?.id));
+
+  if (!canEdit) {
+    alert("এই Article সম্পাদনার অনুমতি আপনার নেই।");
+    return;
+  }
 
   go("editor");
 
@@ -284,6 +406,11 @@ window.editPost = id => {
 };
 
 window.deletePost = async id => {
+  if (!has("article_delete")) {
+    alert("Article Delete করার অনুমতি আপনার নেই।");
+    return;
+  }
+
   if (!confirm("এই পোস্টটি স্থায়ীভাবে Delete করবেন?")) return;
 
   try {
@@ -293,7 +420,6 @@ window.deletePost = async id => {
 
     await loadPosts();
     loadDashboard();
-
   } catch (e) {
     alert(e.message);
   }
@@ -320,7 +446,17 @@ function formData(status) {
 }
 
 async function savePost(status) {
-  const p = formData(status);
+  if (!has("article_write")) {
+    msg("#editorMsg", "Article লেখার অনুমতি আপনার নেই।");
+    return;
+  }
+
+  const canPublish = has("article_publish");
+  const requestedStatus = status === "published" && !canPublish
+    ? "draft"
+    : status;
+
+  const p = formData(requestedStatus);
 
   try {
     const id = $("#postId").value;
@@ -339,18 +475,17 @@ async function savePost(status) {
 
     msg(
       "#editorMsg",
-      status === "published"
+      requestedStatus === "published"
         ? "পোস্ট প্রকাশিত হয়েছে।"
-        : "Draft সংরক্ষিত হয়েছে।"
+        : "Draft সংরক্ষিত হয়েছে। Publish করার অনুমতি আপনার নেই।"
     );
 
     resetForm();
 
     await loadPosts();
-    loadDashboard();
+    if (has("dashboard_view")) loadDashboard();
 
     go("posts");
-
   } catch (e) {
     msg("#editorMsg", e.message);
   }
@@ -363,9 +498,11 @@ $("#postForm").onsubmit = e => {
 
 $("#draftBtn").onclick = () => savePost("draft");
 
-/* COMMENTS MODERATION */
+/* COMMENTS */
 
 async function loadComments() {
+  if (!has("comments_view")) return;
+
   try {
     const d = await api("/api/comments?status=all");
     const comments = d.comments || [];
@@ -405,19 +542,24 @@ async function loadComments() {
               <td>${dateFormat(c.created_at)}</td>
               <td>
                 <div class="actions">
-                  ${c.status !== "approved" ? `
+                  ${has("comments_moderate") && c.status !== "approved" ? `
                     <button class="mini" onclick="approveComment('${esc(c.id)}')">
                       Approve
                     </button>
                   ` : ""}
-                  ${c.status !== "rejected" ? `
+                  ${has("comments_moderate") && c.status !== "rejected" ? `
                     <button class="mini" onclick="rejectComment('${esc(c.id)}')">
                       Reject
                     </button>
                   ` : ""}
-                  <button class="mini delete" onclick="deleteComment('${esc(c.id)}')">
-                    Delete
-                  </button>
+                  ${has("comments_delete") ? `
+                    <button class="mini delete" onclick="deleteComment('${esc(c.id)}')">
+                      Delete
+                    </button>
+                  ` : ""}
+                  ${!has("comments_moderate") && !has("comments_delete")
+                    ? '<span class="muted">শুধু দেখার অনুমতি</span>'
+                    : ""}
                 </div>
               </td>
             </tr>
@@ -425,7 +567,6 @@ async function loadComments() {
         </tbody>
       </table>
     `;
-
   } catch (e) {
     $("#commentsList").innerHTML =
       `<p class="msg">${esc(e.message)}</p>`;
@@ -433,34 +574,38 @@ async function loadComments() {
 }
 
 window.approveComment = async id => {
+  if (!has("comments_moderate")) return alert("অনুমতি নেই।");
+
   try {
     await api("/api/comments/" + encodeURIComponent(id) + "/approve", {
       method: "POST"
     });
 
     await loadComments();
-    loadDashboard();
-
+    if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
   }
 };
 
 window.rejectComment = async id => {
+  if (!has("comments_moderate")) return alert("অনুমতি নেই।");
+
   try {
     await api("/api/comments/" + encodeURIComponent(id) + "/reject", {
       method: "POST"
     });
 
     await loadComments();
-    loadDashboard();
-
+    if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
   }
 };
 
 window.deleteComment = async id => {
+  if (!has("comments_delete")) return alert("অনুমতি নেই।");
+
   if (!confirm("এই মন্তব্যটি Delete করবেন?")) return;
 
   try {
@@ -469,16 +614,17 @@ window.deleteComment = async id => {
     });
 
     await loadComments();
-    loadDashboard();
-
+    if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
   }
 };
 
-/* REVIEWS MANAGEMENT */
+/* REVIEWS */
 
 async function loadReviews() {
+  if (!has("reviews_view")) return;
+
   try {
     const d = await api("/api/reviews");
     const reviews = d.reviews || [];
@@ -518,16 +664,17 @@ async function loadReviews() {
               <td>${esc(r.review || "—")}</td>
               <td>${dateFormat(r.created_at)}</td>
               <td>
-                <button class="mini delete" onclick="deleteReview('${esc(r.id)}')">
-                  Delete
-                </button>
+                ${has("reviews_delete") ? `
+                  <button class="mini delete" onclick="deleteReview('${esc(r.id)}')">
+                    Delete
+                  </button>
+                ` : '<span class="muted">শুধু দেখার অনুমতি</span>'}
               </td>
             </tr>
           `).join("")}
         </tbody>
       </table>
     `;
-
   } catch (e) {
     $("#reviewsList").innerHTML =
       `<p class="msg">${esc(e.message)}</p>`;
@@ -535,6 +682,8 @@ async function loadReviews() {
 }
 
 window.deleteReview = async id => {
+  if (!has("reviews_delete")) return alert("অনুমতি নেই।");
+
   if (!confirm("এই Review টি স্থায়ীভাবে Delete করবেন?")) return;
 
   try {
@@ -543,18 +692,22 @@ window.deleteReview = async id => {
     });
 
     await loadReviews();
-    loadDashboard();
-
+    if (has("dashboard_view")) loadDashboard();
   } catch (e) {
     alert(e.message);
   }
 };
 
-/* USERS & ROLES */
+/* USERS & PERMISSIONS */
 
 async function loadUsers() {
+  if (!has("users_manage")) return;
+
   try {
     const d = await api("/api/users");
+    users = d.users || [];
+
+    const canGrant = isMainAdmin();
 
     $("#usersList").innerHTML = `
       <table class="table">
@@ -563,27 +716,109 @@ async function loadUsers() {
             <th>Email</th>
             <th>Role</th>
             <th>Created</th>
+            ${canGrant ? "<th>Permissions</th>" : ""}
           </tr>
         </thead>
         <tbody>
-          ${(d.users || []).map(u => `
-            <tr>
-              <td>${esc(u.email)}</td>
-              <td>${esc(u.role)}</td>
-              <td>${dateFormat(u.created_at)}</td>
-            </tr>
-          `).join("")}
+          ${users.map((u, index) => {
+            let perms = {};
+            try {
+              perms = typeof u.permissions === "string"
+                ? JSON.parse(u.permissions || "{}")
+                : (u.permissions || {});
+            } catch {}
+
+            const isMain = u.is_main_admin === true ||
+              u.email?.toLowerCase() === currentUser.email?.toLowerCase();
+
+            return `
+              <tr>
+                <td>${esc(u.email)}</td>
+                <td>${esc(u.role)}</td>
+                <td>${dateFormat(u.created_at)}</td>
+                ${canGrant ? `
+                  <td>
+                    ${isMain ? `
+                      <span class="status">Main Admin</span>
+                    ` : `
+                      <details>
+                        <summary class="mini">Manage Access</summary>
+                        <div style="min-width:240px;padding:12px">
+                          ${Object.entries(permissionLabels).map(([key, label]) => `
+                            <label style="display:flex;gap:8px;align-items:center;margin:8px 0">
+                              <input
+                                type="checkbox"
+                                data-user-permission="${index}"
+                                data-key="${key}"
+                                ${perms[key] === true ? "checked" : ""}
+                              >
+                              <span>${esc(label)}</span>
+                            </label>
+                          `).join("")}
+                          <button
+                            class="mini"
+                            onclick="saveUserPermissions(${index})"
+                          >
+                            Save Permissions
+                          </button>
+                          <p class="muted" style="font-size:12px">
+                            নতুন User-এর প্রাথমিক অনুমতি: Article Write, Comments Read, Reviews Read।
+                          </p>
+                        </div>
+                      </details>
+                    `}
+                  </td>
+                ` : ""}
+              </tr>
+            `;
+          }).join("")}
         </tbody>
       </table>
     `;
-
   } catch (e) {
     msg("#userMsg", e.message);
   }
 }
 
+window.saveUserPermissions = async index => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Permission পরিবর্তন করতে পারবেন।");
+    return;
+  }
+
+  const user = users[index];
+  if (!user) return;
+
+  const permissions = {};
+
+  document.querySelectorAll(`[data-user-permission="${index}"]`).forEach(input => {
+    if (input.checked) {
+      permissions[input.dataset.key] = true;
+    }
+  });
+
+  if (!confirm(`${user.email}-এর Permissions সংরক্ষণ করবেন?`)) return;
+
+  try {
+    await api("/api/users/" + encodeURIComponent(user.id) + "/permissions", {
+      method: "PUT",
+      body: JSON.stringify({ permissions })
+    });
+
+    msg("#userMsg", "Permissions সফলভাবে আপডেট হয়েছে।");
+    await loadUsers();
+  } catch (e) {
+    msg("#userMsg", e.message);
+  }
+};
+
 $("#userForm").onsubmit = async e => {
   e.preventDefault();
+
+  if (!has("users_manage")) {
+    msg("#userMsg", "User তৈরি করার অনুমতি আপনার নেই।");
+    return;
+  }
 
   try {
     await api("/api/users", {
@@ -600,7 +835,6 @@ $("#userForm").onsubmit = async e => {
     $("#userForm").reset();
 
     loadUsers();
-
   } catch (e) {
     msg("#userMsg", e.message);
   }
