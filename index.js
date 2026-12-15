@@ -510,9 +510,10 @@ async function handleApi(req, env, url) {
 
     const id = randomId();
 
+    // NEW COMMENTS ARE PUBLISHED AUTOMATICALLY
     await env.DB.prepare(`
       INSERT INTO comments (id, post_id, name, comment, status)
-      VALUES (?, ?, ?, ?, 'pending')
+      VALUES (?, ?, ?, ?, 'approved')
     `)
       .bind(id, post.id, name, comment)
       .run();
@@ -520,7 +521,7 @@ async function handleApi(req, env, url) {
     return json({
       ok: true,
       id,
-      message: "আপনার মন্তব্যটি অনুমোদনের জন্য জমা হয়েছে।"
+      message: "আপনার মন্তব্য প্রকাশিত হয়েছে।"
     }, 201);
   }
 
