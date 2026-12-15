@@ -469,10 +469,19 @@ async function handleApi(req, env, url) {
     );
   }
 
-  // Submit a public comment (requires admin approval)
-  if (path === "/api/comments" && method === "POST") {
+  // Submit a public comment (supports both article and legacy URLs)
+  const commentSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
+
+  if (
+    (path === "/api/comments" || commentSubmitMatch) &&
+    method === "POST"
+  ) {
     const data = await body(req);
-    const slug = String(data.slug || "").trim();
+
+    const slug = commentSubmitMatch
+      ? decodeURIComponent(commentSubmitMatch[1])
+      : String(data.slug || "").trim();
+
     const name = String(data.name || "").trim();
     const comment = String(data.comment || "").trim();
 
@@ -515,15 +524,30 @@ async function handleApi(req, env, url) {
     }, 201);
   }
 
-  // Submit a public review and rating
-  if (path === "/api/reviews" && method === "POST") {
+  // Submit a public review and rating (supports both article and legacy URLs)
+  const reviewSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
+
+  if (
+    (path === "/api/reviews" || reviewSubmitMatch) &&
+    method === "POST"
+  ) {
     const data = await body(req);
-    const slug = String(data.slug || "").trim();
+
+    const slug = reviewSubmitMatch
+      ? decodeURIComponent(reviewSubmitMatch[1])
+      : String(data.slug || "").trim();
+
     const name = String(data.name || "").trim();
     const review = String(data.review || "").trim();
     const rating = Number(data.rating);
 
-    if (!slug || !name || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    if (
+      !slug ||
+      !name ||
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5
+    ) {
       return json({
         error: "নাম, Article এবং ১ থেকে ৫ স্টারের রেটিং দিন।"
       }, 400);
