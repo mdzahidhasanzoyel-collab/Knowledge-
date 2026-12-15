@@ -28,7 +28,6 @@ async function digest(value) {
   );
 }
 
-// Password hashing
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -108,12 +107,36 @@ const cleanPost = p => ({
   body_bn: p.body_bn,
   body_en: p.body_en,
   image: p.image,
+  author_name: p.author_name || "",
   category: p.category,
   tags: p.tags,
   status: p.status,
   views: p.views,
-  created_at: p.created_at
+  created_at: p.created_at,
+  rating_average: Number(p.rating_average || 0),
+  review_count: Number(p.review_count || 0)
 });
+
+async function getPublishedPost(env, slug) {
+  return env.DB.prepare(`
+    SELECT
+      p.*,
+      COALESCE((
+        SELECT ROUND(AVG(r.rating), 1)
+        FROM reviews r
+        WHERE r.post_id = p.id
+      ), 0) AS rating_average,
+      (
+        SELECT COUNT(*)
+        FROM reviews r
+        WHERE r.post_id = p.id
+      ) AS review_count
+    FROM posts p
+    WHERE p.slug = ? AND p.status = 'published'
+  `)
+    .bind(slug)
+    .first();
+}
 
 async function handleApi(req, env, url) {
   const path = url.pathname;
@@ -158,15 +181,6 @@ async function handleApi(req, env, url) {
       const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
       const submittedPassword = String(data.password || "");
 
-      // Never log actual passwords or secrets
-      console.log("ADMIN CHECK", {
-        emailExists: !!env.ADMIN_EMAIL,
-        passwordExists: !!env.ADMIN_PASSWORD,
-        emailMatches: email === configuredEmail,
-        passwordMatches:
-          submittedPassword === String(env.ADMIN_PASSWORD)
-      });
-
       if (
         !email ||
         email !== configuredEmail ||
@@ -194,8 +208,6 @@ async function handleApi(req, env, url) {
         .bind(id, email, stored)
         .run();
 
-      console.log("ADMIN SETUP SUCCESS");
-
       return json({
         ok: true,
         message: "Admin account created. You can now sign in."
@@ -204,8 +216,7 @@ async function handleApi(req, env, url) {
     } catch (error) {
       console.error("ADMIN SETUP ERROR", {
         stage: setupStage,
-        message: String(error),
-        stack: error?.stack
+        message: String(error)
       });
 
       return json({
@@ -274,7 +285,7 @@ async function handleApi(req, env, url) {
     return user ? json({ user }) : json({ user: null });
   }
 
-  // Posts list
+  // Public posts list
   if (path === "/api/posts" && method === "GET") {
     const admin = await auth(req, env);
     const status = url.searchParams.get("status");
@@ -282,19 +293,122 @@ async function handleApi(req, env, url) {
     let rows;
 
     if (admin && status === "all") {
-      rows = await env.DB.prepare(
-        "SELECT * FROM posts ORDER BY created_at DESC"
-      ).all();
+      rows = await env.DB.prepare(`
+        SELECT
+          p.*,
+          COALESCE((
+            SELECT ROUND(AVG(r.rating), 1)
+            FROM reviews r
+            WHERE r.post_id = p.id
+          ), 0) AS rating_average,
+          (
+            SELECT COUNT(*)
+            FROM reviews r
+            WHERE r.post_id = p.id
+          ) AS review_count
+        FROM posts p
+        ORDER BY p.created_at DESC
+      `).all();
     } else {
       rows = await env.DB.prepare(`
-        SELECT * FROM posts
-        WHERE status = 'published'
-        ORDER BY created_at DESC
+        SELECT
+          p.*,
+          COALESCE((
+            SELECT ROUND(AVG(r.rating), 1)
+            FROM reviews r
+            WHERE r.post_id = p.id
+          ), 0) AS rating_average,
+          (
+            SELECT COUNT(*)
+            FROM reviews r
+            WHERE r.post_id = p.id
+          ) AS review_count
+        FROM posts p
+        WHERE p.status = 'published'
+        ORDER BY p.created_at DESC
       `).all();
     }
 
     return json({
       posts: (rows.results || []).map(cleanPost)
+    });
+  }
+
+  // Public comments for one article
+  const commentsMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
+
+  if (commentsMatch && method === "GET") {
+    const slug = decodeURIComponent(commentsMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT id FROM posts
+      WHERE slug = ? AND status = 'published'
+    `)
+      .bind(slug)
+      .first();
+
+    if (!post) {
+      return json({ error: "Post not found" }, 404);
+    }
+
+    const rows = await env.DB.prepare(`
+      SELECT id, name, comment, created_at
+      FROM comments
+      WHERE post_id = ? AND status = 'approved'
+      ORDER BY created_at DESC
+      LIMIT 100
+    `)
+      .bind(post.id)
+      .all();
+
+    return json({
+      comments: rows.results || []
+    });
+  }
+
+  // Public reviews and rating summary for one article
+  const reviewsMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
+
+  if (reviewsMatch && method === "GET") {
+    const slug = decodeURIComponent(reviewsMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT id FROM posts
+      WHERE slug = ? AND status = 'published'
+    `)
+      .bind(slug)
+      .first();
+
+    if (!post) {
+      return json({ error: "Post not found" }, 404);
+    }
+
+    const [summary, rows] = await Promise.all([
+      env.DB.prepare(`
+        SELECT
+          COALESCE(ROUND(AVG(rating), 1), 0) AS average,
+          COUNT(*) AS total
+        FROM reviews
+        WHERE post_id = ?
+      `)
+        .bind(post.id)
+        .first(),
+
+      env.DB.prepare(`
+        SELECT id, name, rating, review, created_at
+        FROM reviews
+        WHERE post_id = ?
+        ORDER BY created_at DESC
+        LIMIT 100
+      `)
+        .bind(post.id)
+        .all()
+    ]);
+
+    return json({
+      average: Number(summary?.average || 0),
+      total: Number(summary?.total || 0),
+      reviews: rows.results || []
     });
   }
 
@@ -304,13 +418,7 @@ async function handleApi(req, env, url) {
     method === "GET"
   ) {
     const slug = decodeURIComponent(path.split("/").pop());
-
-    const row = await env.DB.prepare(`
-      SELECT * FROM posts
-      WHERE slug = ? AND status = 'published'
-    `)
-      .bind(slug)
-      .first();
+    const row = await getPublishedPost(env, slug);
 
     if (!row) {
       return json({ error: "Post not found" }, 404);
@@ -361,6 +469,110 @@ async function handleApi(req, env, url) {
     );
   }
 
+  // Submit a public comment (requires admin approval)
+  if (path === "/api/comments" && method === "POST") {
+    const data = await body(req);
+    const slug = String(data.slug || "").trim();
+    const name = String(data.name || "").trim();
+    const comment = String(data.comment || "").trim();
+
+    if (!slug || !name || !comment) {
+      return json({
+        error: "নাম, Article এবং মন্তব্য লিখুন।"
+      }, 400);
+    }
+
+    if (name.length > 80 || comment.length > 3000) {
+      return json({
+        error: "নাম সর্বোচ্চ ৮০ এবং মন্তব্য সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    const post = await env.DB.prepare(`
+      SELECT id FROM posts
+      WHERE slug = ? AND status = 'published'
+    `)
+      .bind(slug)
+      .first();
+
+    if (!post) {
+      return json({ error: "Post not found" }, 404);
+    }
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO comments (id, post_id, name, comment, status)
+      VALUES (?, ?, ?, ?, 'pending')
+    `)
+      .bind(id, post.id, name, comment)
+      .run();
+
+    return json({
+      ok: true,
+      id,
+      message: "আপনার মন্তব্যটি অনুমোদনের জন্য জমা হয়েছে।"
+    }, 201);
+  }
+
+  // Submit a public review and rating
+  if (path === "/api/reviews" && method === "POST") {
+    const data = await body(req);
+    const slug = String(data.slug || "").trim();
+    const name = String(data.name || "").trim();
+    const review = String(data.review || "").trim();
+    const rating = Number(data.rating);
+
+    if (!slug || !name || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return json({
+        error: "নাম, Article এবং ১ থেকে ৫ স্টারের রেটিং দিন।"
+      }, 400);
+    }
+
+    if (name.length > 80 || review.length > 2000) {
+      return json({
+        error: "নাম সর্বোচ্চ ৮০ এবং Review সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    const post = await env.DB.prepare(`
+      SELECT id FROM posts
+      WHERE slug = ? AND status = 'published'
+    `)
+      .bind(slug)
+      .first();
+
+    if (!post) {
+      return json({ error: "Post not found" }, 404);
+    }
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO reviews (id, post_id, name, rating, review)
+      VALUES (?, ?, ?, ?, ?)
+    `)
+      .bind(id, post.id, name, rating, review)
+      .run();
+
+    const summary = await env.DB.prepare(`
+      SELECT
+        ROUND(AVG(rating), 1) AS average,
+        COUNT(*) AS total
+      FROM reviews
+      WHERE post_id = ?
+    `)
+      .bind(post.id)
+      .first();
+
+    return json({
+      ok: true,
+      id,
+      average: Number(summary?.average || 0),
+      total: Number(summary?.total || 0)
+    }, 201);
+  }
+
   // Remaining API routes require authentication
   const admin = await auth(req, env);
 
@@ -375,7 +587,9 @@ async function handleApi(req, env, url) {
       published,
       views,
       visitors,
-      recent
+      recent,
+      pendingComments,
+      reviews
     ] = await Promise.all([
       env.DB.prepare(
         "SELECT COUNT(*) AS n FROM posts"
@@ -398,7 +612,15 @@ async function handleApi(req, env, url) {
         FROM posts
         ORDER BY created_at DESC
         LIMIT 5
-      `).all()
+      `).all(),
+
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM comments WHERE status = 'pending'"
+      ).first(),
+
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM reviews"
+      ).first()
     ]);
 
     return json({
@@ -406,8 +628,115 @@ async function handleApi(req, env, url) {
       published: published.n,
       views: views.n,
       visitors: visitors.n,
+      pending_comments: pendingComments.n,
+      reviews: reviews.n,
       recent: recent.results || []
     });
+  }
+
+  // Admin: list comments
+  if (path === "/api/comments" && method === "GET") {
+    const status = url.searchParams.get("status") || "pending";
+
+    let rows;
+
+    if (status === "all") {
+      rows = await env.DB.prepare(`
+        SELECT
+          comments.*,
+          posts.title_bn,
+          posts.slug
+        FROM comments
+        JOIN posts ON posts.id = comments.post_id
+        ORDER BY comments.created_at DESC
+        LIMIT 200
+      `).all();
+    } else {
+      rows = await env.DB.prepare(`
+        SELECT
+          comments.*,
+          posts.title_bn,
+          posts.slug
+        FROM comments
+        JOIN posts ON posts.id = comments.post_id
+        WHERE comments.status = ?
+        ORDER BY comments.created_at DESC
+        LIMIT 200
+      `)
+        .bind(status === "approved" ? "approved" : "pending")
+        .all();
+    }
+
+    return json({
+      comments: rows.results || []
+    });
+  }
+
+  // Admin: approve or reject a comment
+  const commentActionMatch = path.match(/^\/api\/comments\/([^/]+)\/(approve|reject)$/);
+
+  if (commentActionMatch && method === "POST") {
+    const id = decodeURIComponent(commentActionMatch[1]);
+    const action = commentActionMatch[2];
+    const status = action === "approve" ? "approved" : "rejected";
+
+    await env.DB.prepare(`
+      UPDATE comments
+      SET status = ?
+      WHERE id = ?
+    `)
+      .bind(status, id)
+      .run();
+
+    return json({ ok: true, status });
+  }
+
+  // Admin: delete a comment
+  const commentDeleteMatch = path.match(/^\/api\/comments\/([^/]+)$/);
+
+  if (commentDeleteMatch && method === "DELETE") {
+    const id = decodeURIComponent(commentDeleteMatch[1]);
+
+    await env.DB.prepare(
+      "DELETE FROM comments WHERE id = ?"
+    )
+      .bind(id)
+      .run();
+
+    return json({ ok: true });
+  }
+
+  // Admin: list reviews
+  if (path === "/api/reviews" && method === "GET") {
+    const rows = await env.DB.prepare(`
+      SELECT
+        reviews.*,
+        posts.title_bn,
+        posts.slug
+      FROM reviews
+      JOIN posts ON posts.id = reviews.post_id
+      ORDER BY reviews.created_at DESC
+      LIMIT 200
+    `).all();
+
+    return json({
+      reviews: rows.results || []
+    });
+  }
+
+  // Admin: delete a review
+  const reviewDeleteMatch = path.match(/^\/api\/reviews\/([^/]+)$/);
+
+  if (reviewDeleteMatch && method === "DELETE") {
+    const id = decodeURIComponent(reviewDeleteMatch[1]);
+
+    await env.DB.prepare(
+      "DELETE FROM reviews WHERE id = ?"
+    )
+      .bind(id)
+      .run();
+
+    return json({ ok: true });
   }
 
   // Create post
@@ -429,9 +758,9 @@ async function handleApi(req, env, url) {
           id, title_bn, title_en, slug,
           excerpt_bn, excerpt_en,
           body_bn, body_en, image,
-          category, tags, status
+          author_name, category, tags, status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
         .bind(
           id,
@@ -443,6 +772,7 @@ async function handleApi(req, env, url) {
           p.body_bn || "",
           p.body_en || "",
           p.image || "",
+          String(p.author_name || "").trim().slice(0, 100),
           p.category || "সাধারণ",
           p.tags || "",
           p.status === "published" ? "published" : "draft"
@@ -478,6 +808,7 @@ async function handleApi(req, env, url) {
         body_bn = ?,
         body_en = ?,
         image = ?,
+        author_name = ?,
         category = ?,
         tags = ?,
         status = ?,
@@ -493,6 +824,7 @@ async function handleApi(req, env, url) {
         p.body_bn || "",
         p.body_en || "",
         p.image || "",
+        String(p.author_name || "").trim().slice(0, 100),
         p.category || "সাধারণ",
         p.tags || "",
         p.status === "published" ? "published" : "draft",
@@ -582,7 +914,6 @@ export default {
         return await handleApi(req, env, url);
 
       } catch (error) {
-        // Diagnostic logging without exposing secrets to visitors
         console.error("API ERROR", {
           path: url.pathname,
           method: req.method,
