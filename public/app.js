@@ -3,8 +3,8 @@
 
 /* =========================================
    KNOWLEDGE — FRONTEND
-   Existing features and API endpoints preserved
-   Full-width Hero Slider with right-to-left motion
+   Search + Writer Profile Integration
+   Existing features preserved
 ========================================= */
 
 let lang = localStorage.getItem("knowledge_lang") || "bn";
@@ -48,17 +48,43 @@ function setLang(next) {
 
   if (searchInput) {
     searchInput.placeholder =
-      lang === "bn" ? "লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." : "Search articles, categories or writers...";
+      lang === "bn"
+        ? "লেখা, ক্যাটাগরি বা লেখক খুঁজুন..."
+        : "Search articles, categories or writers...";
   }
 
   renderPosts(searchInput?.value || "");
 }
 
-/* Article search */
+/* Writer information */
+function getWriterName(post) {
+  return (
+    post.writer_display_name ||
+    post.writer_name ||
+    post.display_name ||
+    post.author_name ||
+    post.writer?.display_name ||
+    post.writer?.name ||
+    post.author?.display_name ||
+    post.author?.name ||
+    ""
+  );
+}
+
+function getWriterPhoto(post) {
+  return (
+    post.writer_photo_url ||
+    post.writer?.photo_url ||
+    post.author?.photo_url ||
+    ""
+  );
+}
+
+/* Article search and rendering */
 function renderPosts(query = "") {
   if (!grid) return;
 
-  const q = String(query).trim().toLowerCase();
+  const q = String(query).trim().toLocaleLowerCase();
 
   const list = q
     ? allPosts.filter(post => {
@@ -69,8 +95,10 @@ function renderPosts(query = "") {
           post.excerpt_bn,
           post.excerpt_en,
           post.author_name,
+          post.writer_display_name,
           post.writer_name,
           post.display_name,
+          post.writer_bio,
           post.writer?.display_name,
           post.writer?.name,
           post.author?.display_name,
@@ -78,7 +106,7 @@ function renderPosts(query = "") {
         ]
           .filter(Boolean)
           .join(" ")
-          .toLowerCase();
+          .toLocaleLowerCase();
 
         return searchable.includes(q);
       })
@@ -114,32 +142,57 @@ function renderPosts(query = "") {
       ? `<img src="${esc(post.image)}" alt="" loading="lazy" decoding="async">`
       : `<i data-lucide="book-open"></i>`;
 
-    const authorName =
-      post.writer_name ||
-      post.display_name ||
-      post.author_name ||
-      post.writer?.display_name ||
-      post.author?.display_name ||
-      "";
+    const authorName = getWriterName(post);
+    const authorPhoto = getWriterPhoto(post);
+    const authorId = post.author_id || "";
+
+    const writerLink = authorId
+      ? `/writer.html?id=${encodeURIComponent(authorId)}`
+      : "";
+
+    const authorMarkup = authorName
+      ? `
+        <div class="post-author">
+          ${authorPhoto ? `
+            <img
+              src="${esc(authorPhoto)}"
+              alt="${esc(authorName)}"
+              loading="lazy"
+              decoding="async"
+              style="width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px;"
+            >
+          ` : ""}
+          ${lang === "bn" ? "লেখক:" : "By:"}
+          ${authorId
+            ? `<a href="${esc(writerLink)}" style="font-weight:600;text-decoration:none;">${esc(authorName)}</a>`
+            : `<span>${esc(authorName)}</span>`
+          }
+        </div>
+      `
+      : "";
 
     return `
       <article class="post-card">
         <div class="post-image">${image}</div>
+
         <div class="post-content">
-          <span class="post-category">${esc(post.category)}</span>
+          <span class="post-category">${esc(post.category || "")}</span>
+
           <h3>${esc(title || "")}</h3>
+
           <p>${esc(excerpt)}</p>
+
           <div class="post-meta">
-            <span>${date}</span>
+            <span>${esc(date)}</span>
             <span>${Number(post.views) || 0} ${lang === "bn" ? "ভিউ" : "views"}</span>
           </div>
-          ${authorName ? `
-            <div class="post-author">
-              ${lang === "bn" ? "লেখক:" : "By:"}
-              ${esc(authorName)}
-            </div>
-          ` : ""}
-          <a class="read-more" href="/article.html?slug=${encodeURIComponent(post.slug || "")}">
+
+          ${authorMarkup}
+
+          <a
+            class="read-more"
+            href="/article.html?slug=${encodeURIComponent(post.slug || "")}"
+          >
             ${lang === "bn" ? "বিস্তারিত পড়ুন" : "Read article"}
             <i data-lucide="arrow-up-right"></i>
           </a>
@@ -486,7 +539,7 @@ document.addEventListener("visibilitychange", () => {
   else startHeroAutoPlay();
 });
 
-/* Search */
+/* Live Search */
 let searchTimer;
 
 if (searchInput) {
