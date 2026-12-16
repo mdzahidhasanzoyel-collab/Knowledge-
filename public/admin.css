@@ -228,7 +228,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    Preserve all existing admin styles
 ========================================= */
 
-/* Keep admin content inside viewport */
 .app,
 .main,
 .page,
@@ -237,7 +236,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   max-width: 100%;
 }
 
-/* Dedicated horizontal scroll areas */
 #allPosts,
 #recentList,
 #commentsList,
@@ -256,7 +254,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   scrollbar-color: #b8d9c5 #f1f6f2;
 }
 
-/* Tables must retain enough width to scroll */
 #allPosts .table,
 #recentList .table,
 #commentsList .table,
@@ -267,13 +264,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   border-collapse: collapse;
 }
 
-/* Keep table actions readable */
 .table .actions {
   min-width: max-content;
   flex-wrap: nowrap;
 }
 
-/* Prevent long text from stretching the whole page */
 #allPosts *,
 #recentList *,
 #commentsList *,
@@ -290,7 +285,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   max-width: none;
 }
 
-/* Horizontal scrollbar visibility */
 #allPosts::-webkit-scrollbar,
 #recentList::-webkit-scrollbar,
 #commentsList::-webkit-scrollbar,
@@ -316,7 +310,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   background: #f1f6f2;
 }
 
-/* Mobile-specific scrolling */
 @media(max-width:700px) {
   #allPosts,
   #recentList,
@@ -345,5 +338,268 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   .panel-head {
     flex-wrap: wrap;
+  }
+}
+
+/* =========================================
+   HERO IMAGE SLIDER — ADMIN DESIGN
+========================================= */
+
+.hero-upload-panel {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #e1eee5;
+  border-radius: 14px;
+  background: linear-gradient(145deg,#f3faf5,#ffffff);
+}
+
+.hero-upload-panel h3,
+.hero-slides-panel h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #183c2a;
+}
+
+.hero-upload-panel label {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #405b49;
+}
+
+.hero-upload-panel input[type="file"] {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border: 1px dashed #9bc8aa;
+  border-radius: 9px;
+  background: #fff;
+  color: #4b6253;
+  font-size: 13px;
+}
+
+.hero-upload-panel input[type="text"] {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #dfe9e2;
+  border-radius: 8px;
+  background: #fff;
+  outline-color: var(--green);
+  font: 14px "Hind Siliguri",sans-serif;
+}
+
+#heroUploadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 12px 22px;
+  border-radius: 9px;
+  box-shadow: 0 5px 15px #16845b22;
+}
+
+#heroUploadBtn svg,
+#heroRefreshBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+#heroUploadBtn:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.hero-slides-panel {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #eaf0ec;
+}
+
+.hero-slides-panel .panel-head {
+  margin-bottom: 18px;
+}
+
+#heroRefreshBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.hero-slides-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 17px;
+  width: 100%;
+}
+
+.hero-slide-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e5eee7;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 5px 20px #173b2410;
+  transition: transform .2s ease,box-shadow .2s ease;
+}
+
+.hero-slide-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px #173b2418;
+}
+
+.hero-slide-card > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  background: #edf4ef;
+}
+
+.hero-slide-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.hero-slide-info strong {
+  width: 100%;
+  overflow-wrap: anywhere;
+  color: #263d2d;
+  font-size: 14px;
+}
+
+.hero-slide-info small {
+  color: #849188;
+  font-size: 11px;
+}
+
+.hero-slide-info .status {
+  display: inline-block;
+}
+
+.hero-slide-info .mini.delete {
+  width: 100%;
+  min-height: 36px;
+  border-color: #f1dede;
+  background: #fff7f7;
+  color: #b34b4b;
+  font-size: 12px;
+}
+
+.hero-slide-info .mini.delete:hover {
+  background: #ffeded;
+}
+
+#heroUploadMsg {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+#heroSlidesList {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Hero tablet */
+@media(max-width:1100px) {
+  .hero-slides-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+/* Hero mobile */
+@media(max-width:700px) {
+  .hero-upload-panel {
+    padding: 16px;
+    margin-top: 18px;
+    border-radius: 11px;
+  }
+
+  .hero-upload-panel h3,
+  .hero-slides-panel h3 {
+    font-size: 15px;
+  }
+
+  .hero-upload-panel label {
+    margin-top: 15px;
+  }
+
+  .hero-upload-panel input[type="file"] {
+    font-size: 13px;
+    padding: 9px;
+  }
+
+  #heroUploadBtn {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .hero-slides-panel {
+    margin-top: 22px;
+    padding-top: 18px;
+  }
+
+  .hero-slides-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .hero-slide-card {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: stretch;
+  }
+
+  .hero-slide-card > img {
+    height: 100%;
+    min-height: 135px;
+    aspect-ratio: auto;
+  }
+
+  .hero-slide-info {
+    justify-content: center;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .hero-slide-info strong {
+    font-size: 13px;
+  }
+
+  .hero-slide-info .mini.delete {
+    min-height: 34px;
+    padding: 7px;
+  }
+
+  .hero-slides-panel .panel-head {
+    align-items: center;
+  }
+}
+
+/* Very small mobile screens */
+@media(max-width:380px) {
+  .hero-upload-panel {
+    padding: 12px;
+  }
+
+  .hero-slide-card {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-slide-card > img {
+    aspect-ratio: 16/9;
+    min-height: 0;
+  }
+
+  .hero-slide-info {
+    padding: 12px;
   }
 }
