@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Writer Profile — Knowledge</title>
+<meta name="description" content="Knowledge Writer Profile">
+<link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-serif}
+.topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-bottom:1px solid #edf1ed;min-height:65px;padding:12px 22px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#183c2c;font-size:23px;font-weight:700}
+.brand-mark{display:grid;place-items:center;width:32px;height:32px;min-width:32px;border-radius:10px;background:#16845b;color:#fff;font-size:18px}
+.brand small{display:block;font-size:10px;font-weight:500;color:#829087;line-height:1.3}
+.green{color:#159765}
+.head-actions{display:flex;align-items:center;gap:10px}
+.lang-btn,.home-btn{border:0;background:#eff8f2;color:#16845b;border-radius:8px;padding:9px 14px;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.container{width:100%;max-width:1000px;margin:35px auto 70px;padding:0 20px;min-height:65vh}
+.back{display:inline-block;color:#16845b;text-decoration:none;font-weight:600;margin-bottom:22px}
+.profile-card{display:flex;align-items:center;gap:24px;padding:28px;background:#f7fbf8;border:1px solid #e7f0e8;border-radius:18px;margin-bottom:38px}
+.profile-photo{width:125px;height:125px;min-width:125px;border-radius:50%;object-fit:cover;background:#e7f5eb;border:4px solid #fff;box-shadow:0 3px 15px #183c2c12}
+.photo-placeholder{display:grid;place-items:center;color:#16845b;font-size:42px;font-weight:700}
+.profile-info{min-width:0}
+.profile-info h1{margin:0 0 8px;color:#19382b;font-size:30px;overflow-wrap:anywhere}
+.profile-bio{color:#52675b;line-height:1.9;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.website-link{display:inline-block;margin-top:12px;color:#16845b;text-decoration:none;font-weight:600;overflow-wrap:anywhere}
+.website-link:hover{text-decoration:underline}
+.article-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.article-heading h2{margin:0;color:#19382b;font-size:25px}
+.article-count{font-size:13px;color:#829087}
+.posts-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.post-card{border:1px solid #e8eee9;border-radius:14px;overflow:hidden;background:#fff;transition:transform .2s,box-shadow .2s}
+.post-card:hover{transform:translateY(-3px);box-shadow:0 8px 24px #183c2c0d}
+.post-image{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#f1f5f1}
+.post-content{padding:15px}
+.post-category{display:inline-block;color:#16845b;background:#eff8f2;padding:3px 10px;border-radius:20px;font-size:12px;margin-bottom:9px}
+.post-title{font-size:18px;line-height:1.5;color:#19382b;margin:0 0 8px}
+.post-excerpt{font-size:14px;line-height:1.8;color:#718078;margin:0 0 12px}
+.post-meta{font-size:12px;color:#929d95}
+.read-link{display:inline-block;margin-top:12px;color:#16845b;text-decoration:none;font-size:14px;font-weight:700}
+.loading,.empty,.error{text-align:center;padding:55px 15px;color:#16845b;font-size:16px}
+.error{color:#bd3d3d}
+.footer{text-align:center;border-top:1px solid #edf1ed;padding:22px;color:#849087;font-size:13px;margin-top:45px}
+@media(max-width:700px){
+.topbar{padding:11px 14px}
+.brand{font-size:20px}
+.head-actions{gap:7px}
+.lang-btn,.home-btn{padding:8px 10px;font-size:12px}
+.container{margin-top:25px;padding:0 15px}
+.profile-card{padding:20px 15px;gap:15px;align-items:flex-start}
+.profile-photo{width:88px;height:88px;min-width:88px}
+.profile-info h1{font-size:23px}
+.profile-bio{font-size:14px}
+.posts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.post-content{padding:11px}
+.post-title{font-size:16px}
+.post-excerpt{font-size:13px}
+.article-heading h2{font-size:21px}
+}
+@media(max-width:380px){
+.profile-card{flex-direction:column;align-items:center;text-align:center}
+.posts-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+<a class="brand" href="/">
+<span class="brand-mark">K</span>
+<span>Knowledge<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
+</a>
+<div class="head-actions">
+<button id="langBtn" class="lang-btn">English</button>
+<a class="home-btn" href="/">Home</a>
+</div>
+</header>
+
+<main class="container" id="page">
+<div class="loading">Writer Profile লোড হচ্ছে...</div>
+</main>
+
+<footer class="footer">Knowledge — জ্ঞান ও তথ্যের বিশ্ব</footer>
+
+<script>
+"use strict";
+
+const page=document.querySelector("#page");
+const langButton=document.querySelector("#langBtn");
+let lang=localStorage.getItem("knowledge_lang")||"bn";
+let writer=null;
+let writerPosts=[];
+
+const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[char]||char);
+
+function safeUrl(value){
+if(!value)return "";
+try{
+const url=new URL(value);
+if(url.protocol!=="https:"&&url.protocol!=="http:")return "";
+return url.href;
+}catch{return "";}
+}
+
+function dateText(value){
+const date=new Date(value);
+if(Number.isNaN(date.getTime()))return "";
+return date.toLocaleDateString(lang==="bn"?"bn-BD":"en-US",{
+year:"numeric",month:"long",day:"numeric"
+});
+}
+
+function render(){
+if(!writer)return;
+
+document.documentElement.lang=lang;
+langButton.textContent=lang==="bn"?"English":"বাংলা";
+
+const name=writer.display_name||writer.name||writer.author_name||"Writer";
+const bio=writer.bio||"";
+const photo=safeUrl(writer.photo_url);
+const website=safeUrl(writer.website_url);
+document.title=name+" — Knowledge";
+
+const avatar=photo
+?`<img class="profile-photo" src="${esc(photo)}" alt="${esc(name)}" onerror="this.style.display='none'">`
+:`<div class="profile-photo photo-placeholder">${esc(name.charAt(0).toUpperCase())}</div>`;
+
+page.innerHTML=`
+<a class="back" href="/">← ${lang==="bn"?"হোম পেজে ফিরে যান":"Back to Home"}</a>
+
+<section class="profile-card">
+${avatar}
+<div class="profile-info">
+<h1>${esc(name)}</h1>
+${bio?`<div class="profile-bio">${esc(bio)}</div>`:`<div class="profile-bio">${lang==="bn"?"এই Writer এখনো Bio যোগ করেননি।":"This writer has not added a bio yet."}</div>`}
+${website?`<a class="website-link" href="${esc(website)}" target="_blank" rel="noopener noreferrer">${lang==="bn"?"🌐 ব্যক্তিগত ওয়েবসাইট":"🌐 Personal Website"} ↗</a>`:""}
+</div>
+</section>
+
+<div class="article-heading">
+<h2>${lang==="bn"?"প্রকাশিত লেখাসমূহ":"Published Articles"}</h2>
+<span class="article-count">${writerPosts.length} ${lang==="bn"?"টি লেখা":"articles"}</span>
+</div>
+
+${writerPosts.length?`
+<div class="posts-grid">
+${writerPosts.map(post=>{
+const title=lang==="bn"?(post.title_bn||post.title_en):(post.title_en||post.title_bn);
+const excerpt=lang==="bn"?(post.excerpt_bn||post.excerpt_en):(post.excerpt_en||post.excerpt_bn);
+const image=safeUrl(post.image);
+const slug=post.slug||"";
+return `
+<article class="post-card">
+${image?`<img class="post-image" src="${esc(image)}" alt="${esc(title)}" loading="lazy" onerror="this.style.display='none'">`:""}
+<div class="post-content">
+<span class="post-category">${esc(post.category||"")}</span>
+<h3 class="post-title">${esc(title)}</h3>
+${excerpt?`<p class="post-excerpt">${esc(excerpt)}</p>`:""}
+<div class="post-meta">${esc(dateText(post.created_at))}</div>
+<a class="read-link" href="/article.html?slug=${encodeURIComponent(slug)}">${lang==="bn"?"সম্পূর্ণ পড়ুন →":"Read Article →"}</a>
+</div>
+</article>`;
+}).join("")}
+</div>
+`:`<div class="empty">${lang==="bn"?"এই Writer-এর কোনো প্রকাশিত লেখা পাওয়া যায়নি।":"No published articles found for this writer."}</div>`}
+`;
+}
+
+async function loadWriter(){
+try{
+const id=new URLSearchParams(location.search).get("id");
+if(!id)throw new Error(lang==="bn"?"Writer ID পাওয়া যায়নি।":"Writer ID was not provided.");
+
+const response=await fetch("/api/writers/"+encodeURIComponent(id),{
+headers:{"Accept":"application/json"},
+cache:"no-store"
+});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||"Writer profile unavailable.");
+
+writer=data.writer||data.profile||data;
+writerPosts=data.posts||writer.posts||[];
+
+if(!writer||(!writer.id&&!writer.display_name&&!writer.name)){
+throw new Error(lang==="bn"?"Writer Profile পাওয়া যায়নি।":"Writer profile not found.");
+}
+render();
+}catch(error){
+console.error("WRITER PROFILE ERROR:",error);
+page.innerHTML=`
+<div class="error">
+<h2>${lang==="bn"?"প্রোফাইল লোড করা যায়নি":"Could not load profile"}</h2>
+<p>${esc(error.message)}</p>
+<a class="back" href="/">← Home</a>
+</div>`;
+}
+}
+
+langButton.addEventListener("click",()=>{
+lang=lang==="bn"?"en":"bn";
+localStorage.setItem("knowledge_lang",lang);
+if(writer)render();
+});
+
+loadWriter();
+</script>
+</body>
+</html>
