@@ -15,6 +15,7 @@ const permissionLabels = {
   comments_view: "Comments দেখা",
   comments_moderate: "Comments Approve / Reject করা",
   comments_delete: "Comments Delete করা",
+  comment_reply: "Comment Reply দেওয়ার অনুমতি",
   reviews_view: "Reviews দেখা",
   reviews_delete: "Reviews Delete করা",
   users_manage: "Users দেখা ও তৈরি করা",
