@@ -5,6 +5,7 @@ let currentUser = null;
 let posts = [];
 let users = [];
 let heroSlides = [];
+let writerProfile = {};
 
 const permissionLabels = {
   dashboard_view: "Dashboard দেখা",
@@ -115,6 +116,237 @@ window.addEventListener("resize", () => {
   if (window.innerWidth > 700) closeMobileMenu();
 });
 
+/* WRITER PROFILE UI */
+
+function createProfileUI() {
+  const nav = document.querySelector(".sidebar-nav");
+  const main = document.querySelector(".main");
+
+  if (!nav || !main) return;
+
+  if (!document.querySelector('[data-page="profile"]')) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nav";
+    button.dataset.page = "profile";
+    button.innerHTML = `
+      <i data-lucide="user-round"></i>
+      <span>My Writer Profile</span>
+    `;
+    nav.appendChild(button);
+    button.addEventListener("click", () => go("profile"));
+  }
+
+  if (!$("#profilePage")) {
+    const section = document.createElement("section");
+    section.id = "profilePage";
+    section.className = "page hidden";
+
+    section.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>My Writer Profile</h2>
+        </div>
+
+        <p class="muted">
+          আপনার পরিচিতি, Profile Photo এবং Website Link এখানে পরিচালনা করুন।
+        </p>
+
+        <div id="profilePermissionNote" class="notice">
+          Profile সম্পাদনার জন্য Main Admin-এর অনুমতি প্রয়োজন।
+        </div>
+
+        <div class="writer-profile-form">
+          <div class="writer-profile-preview">
+            <img
+              id="profilePhotoPreview"
+              src=""
+              alt="Writer profile photo"
+              style="width:110px;height:110px;object-fit:cover;border-radius:50%;border:3px solid #e5eee7;background:#f1f6f2"
+            >
+          </div>
+
+          <label for="profileDisplayName">Writer Name</label>
+          <input
+            id="profileDisplayName"
+            type="text"
+            maxlength="120"
+            placeholder="আপনার নাম"
+            style="width:100%;padding:12px;border:1px solid #dfe9e2;border-radius:8px"
+          >
+
+          <label for="profileBio">Bio / About</label>
+          <textarea
+            id="profileBio"
+            rows="5"
+            maxlength="2000"
+            placeholder="আপনার সম্পর্কে সংক্ষিপ্ত পরিচিতি লিখুন"
+            style="width:100%;padding:12px;border:1px solid #dfe9e2;border-radius:8px;resize:vertical"
+          ></textarea>
+
+          <label for="profilePhotoUrl">Profile Photo URL</label>
+          <input
+            id="profilePhotoUrl"
+            type="url"
+            placeholder="https://example.com/photo.jpg"
+            style="width:100%;padding:12px;border:1px solid #dfe9e2;border-radius:8px"
+          >
+
+          <label for="profileWebsiteUrl">Website / Social Link</label>
+          <input
+            id="profileWebsiteUrl"
+            type="url"
+            placeholder="https://yourwebsite.com"
+            style="width:100%;padding:12px;border:1px solid #dfe9e2;border-radius:8px"
+          >
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+            <button type="button" class="btn" id="saveProfileBtn">
+              Save Profile
+            </button>
+            <button type="button" class="btn light" id="refreshProfileBtn">
+              Refresh
+            </button>
+          </div>
+
+          <div id="profileMsg" class="msg" aria-live="polite"></div>
+        </div>
+      </div>
+    `;
+
+    main.appendChild(section);
+
+    const photoInput = $("#profilePhotoUrl");
+    photoInput?.addEventListener("input", updateProfilePhotoPreview);
+
+    $("#saveProfileBtn")?.addEventListener("click", saveWriterProfile);
+    $("#refreshProfileBtn")?.addEventListener("click", loadWriterProfile);
+  }
+
+  if (window.lucide) lucide.createIcons();
+}
+
+function updateProfilePhotoPreview() {
+  const input = $("#profilePhotoUrl");
+  const preview = $("#profilePhotoPreview");
+
+  if (!preview) return;
+
+  const url = input?.value.trim();
+
+  preview.src = url || "";
+  preview.onerror = () => {
+    preview.removeAttribute("src");
+  };
+}
+
+function applyProfilePermission() {
+  const allowed = has("writer_profile_edit");
+
+  const note = $("#profilePermissionNote");
+  const fields = [
+    "#profileDisplayName",
+    "#profileBio",
+    "#profilePhotoUrl",
+    "#profileWebsiteUrl"
+  ];
+
+  fields.forEach(selector => {
+    const field = $(selector);
+    if (field) field.disabled = !allowed;
+  });
+
+  const saveButton = $("#saveProfileBtn");
+  if (saveButton) saveButton.classList.toggle("hidden", !allowed);
+
+  if (note) {
+    note.textContent = allowed
+      ? "আপনার Profile সম্পাদনার অনুমতি সক্রিয় আছে।"
+      : "Main Admin এখনো Profile সম্পাদনার অনুমতি দেননি। আপনি শুধু নিজের Profile দেখতে পারবেন।";
+    note.classList.toggle("hidden", false);
+  }
+}
+
+async function loadWriterProfile() {
+  if (!currentUser) return;
+
+  msg("#profileMsg", "Profile loading...");
+
+  try {
+    const d = await api("/api/profile");
+    const profile = d.profile || d.user || d;
+
+    writerProfile = profile || {};
+
+    $("#profileDisplayName").value =
+      profile.display_name || profile.name || "";
+
+    $("#profileBio").value = profile.bio || "";
+
+    $("#profilePhotoUrl").value = profile.photo_url || "";
+
+    $("#profileWebsiteUrl").value = profile.website_url || "";
+
+    updateProfilePhotoPreview();
+    applyProfilePermission();
+
+    msg("#profileMsg", "");
+  } catch (e) {
+    msg("#profileMsg", "Profile Load Error: " + e.message);
+  }
+}
+
+async function saveWriterProfile() {
+  if (!has("writer_profile_edit")) {
+    msg("#profileMsg", "Profile সম্পাদনার অনুমতি আপনার নেই।");
+    return;
+  }
+
+  const displayName = $("#profileDisplayName").value.trim();
+  const bio = $("#profileBio").value.trim();
+  const photoUrl = $("#profilePhotoUrl").value.trim();
+  const websiteUrl = $("#profileWebsiteUrl").value.trim();
+
+  if (!displayName) {
+    msg("#profileMsg", "Writer Name লিখুন।");
+    return;
+  }
+
+  try {
+    const button = $("#saveProfileBtn");
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    await api("/api/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        display_name: displayName,
+        bio,
+        photo_url: photoUrl,
+        website_url: websiteUrl
+      })
+    });
+
+    writerProfile = {
+      ...writerProfile,
+      display_name: displayName,
+      bio,
+      photo_url: photoUrl,
+      website_url: websiteUrl
+    };
+
+    msg("#profileMsg", "আপনার Writer Profile সফলভাবে সংরক্ষণ হয়েছে।");
+  } catch (e) {
+    msg("#profileMsg", "Save Error: " + e.message);
+  } finally {
+    const button = $("#saveProfileBtn");
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Save Profile";
+    }
+  }
+}
+
 /* AUTH */
 
 async function check() {
@@ -134,6 +366,7 @@ function showApp() {
 
   $("#adminEmail").textContent = currentUser.email;
 
+  createProfileUI();
   applyPermissions();
 
   const firstPage = has("dashboard_view")
@@ -148,13 +381,9 @@ function showApp() {
             ? "users"
             : isMainAdmin()
               ? "hero"
-              : null;
+              : "profile";
 
-  if (firstPage) {
-    go(firstPage);
-  } else {
-    alert("আপনার কোনো Admin Page ব্যবহারের অনুমতি নেই।");
-  }
+  go(firstPage);
 
   if (window.lucide) lucide.createIcons();
 }
@@ -172,6 +401,7 @@ $("#loginBtn").onclick = async () => {
     });
 
     currentUser = {
+      id: d.id,
       email: d.email,
       role: d.role,
       permissions: d.permissions || {},
@@ -217,7 +447,8 @@ const pageTitles = {
   hero: "Hero Image Slider",
   comments: "Comments",
   reviews: "Reviews & Ratings",
-  users: "Users & Permissions"
+  users: "Users & Permissions",
+  profile: "My Writer Profile"
 };
 
 const pagePermissions = {
@@ -230,6 +461,8 @@ const pagePermissions = {
 };
 
 function canAccessPage(page) {
+  if (page === "profile") return true;
+
   if (page === "posts") {
     return has("article_write") || has("article_view_all");
   }
@@ -261,6 +494,8 @@ function applyPermissions() {
   if (userForm) {
     userForm.classList.toggle("hidden", !has("users_manage"));
   }
+
+  applyProfilePermission();
 }
 
 function go(page) {
@@ -293,6 +528,7 @@ function go(page) {
   if (page === "reviews") loadReviews();
   if (page === "users") loadUsers();
   if (page === "hero") loadHeroSlides();
+  if (page === "profile") loadWriterProfile();
 
   if (window.lucide) lucide.createIcons();
 }
