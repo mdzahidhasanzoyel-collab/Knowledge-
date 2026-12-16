@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5faf7">
-<title>ReadOn Admin</title>
+<title>Knowledge Admin</title>
 <link rel="stylesheet" href="/admin.css">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lucide@latest"></script>
@@ -14,7 +14,7 @@
 
 <div id="loginView" class="login-wrap">
   <div class="login-card">
-    <a href="/" class="brand">📗 ReadOn</a>
+    <a href="/" class="brand">📗 Knowledge</a>
     <p>Secure administration portal</p>
 
     <div id="setupNote" class="notice">
@@ -46,8 +46,8 @@
     </button>
 
     <a href="/" class="mobile-brand">
-      <span class="brand-mark">R</span>
-      <span>ReadOn</span>
+      <span class="brand-mark">K</span>
+      <span>Knowledge</span>
     </a>
 
     <span class="mobile-status" title="System online"><b></b></span>
@@ -59,9 +59,9 @@
   <aside class="sidebar" id="adminSidebar">
 
     <a href="/" class="side-brand">
-      <span class="brand-mark">R</span>
+      <span class="brand-mark">K</span>
       <span>
-        ReadOn
+        Knowledge
         <small>ADMIN STUDIO</small>
       </span>
     </a>
@@ -82,6 +82,11 @@
       <button class="nav" data-page="editor">
         <i data-lucide="square-pen"></i>
         <span>Write Article</span>
+      </button>
+
+      <button class="nav" data-page="profile">
+        <i data-lucide="user-round-cog"></i>
+        <span>My Writer Profile</span>
       </button>
 
       <button class="nav" data-page="hero">
@@ -128,7 +133,7 @@
   <main class="main">
     <header class="dash-head">
       <div>
-        <span class="eyebrow">READON CONTROL CENTER</span>
+        <span class="eyebrow">KNOWLEDGE CONTROL CENTER</span>
         <h1 id="pageTitle">Dashboard</h1>
       </div>
 
@@ -268,6 +273,76 @@
       </div>
     </section>
 
+    <!-- WRITER PROFILE -->
+    <section id="profilePage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>My Writer Profile</h2>
+        </div>
+
+        <p class="muted">
+          আপনার Writer Profile এখানে পরিচালনা করুন। Profile-এর তথ্য ও ছবি Website-এ পাঠকদের দেখানো হবে।
+        </p>
+
+        <div class="writer-profile-panel">
+          <div class="writer-profile-preview">
+            <img
+              id="profilePhotoPreview"
+              src="https://placehold.co/160x160?text=Writer"
+              alt="Writer profile preview"
+              width="120"
+              height="120"
+            >
+            <div>
+              <strong id="profilePreviewName">Writer Name</strong>
+              <p id="profilePreviewBio">আপনার Bio এখানে দেখা যাবে।</p>
+            </div>
+          </div>
+
+          <form id="writerProfileForm" class="editor-form">
+            <label for="profileDisplayName">Writer Name</label>
+            <input
+              id="profileDisplayName"
+              type="text"
+              maxlength="100"
+              placeholder="আপনার নাম"
+              required
+            >
+
+            <label for="profileBio">About / Bio</label>
+            <textarea
+              id="profileBio"
+              rows="5"
+              maxlength="1000"
+              placeholder="নিজের সম্পর্কে সংক্ষেপে লিখুন..."
+            ></textarea>
+
+            <label for="profilePhotoUrl">Profile Photo URL</label>
+            <input
+              id="profilePhotoUrl"
+              type="url"
+              placeholder="https://example.com/photo.jpg"
+            >
+
+            <label for="profileWebsiteUrl">Website / Portfolio Link</label>
+            <input
+              id="profileWebsiteUrl"
+              type="url"
+              placeholder="https://example.com"
+            >
+
+            <div class="form-actions">
+              <button type="submit" class="btn" id="profileSaveBtn">
+                Save Writer Profile
+              </button>
+            </div>
+
+            <div id="profileMsg" class="msg" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <!-- HERO IMAGE SLIDER -->
     <section id="heroPage" class="page hidden">
       <div class="panel">
@@ -284,11 +359,7 @@
           <h3>Upload New Slide</h3>
 
           <label for="heroImageFile">Select image from device</label>
-          <input
-            id="heroImageFile"
-            type="file"
-            accept="image/*"
-          >
+          <input id="heroImageFile" type="file" accept="image/*">
 
           <label for="heroAltText">Image description (optional)</label>
           <input
