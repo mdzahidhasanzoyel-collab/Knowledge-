@@ -20,21 +20,17 @@ const hex = buffer =>
     .join("");
 
 async function digest(value) {
-  return hex(
-    await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(value)
-    )
-  );
+  return hex(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  ));
 }
 
 async function sha1(value) {
-  return hex(
-    await crypto.subtle.digest(
-      "SHA-1",
-      new TextEncoder().encode(value)
-    )
-  );
+  return hex(await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(value)
+  ));
 }
 
 async function passwordHash(password, salt) {
@@ -46,26 +42,20 @@ async function passwordHash(password, salt) {
     ["deriveBits"]
   );
 
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: new TextEncoder().encode(salt),
-      iterations: 100000,
-      hash: "SHA-256"
-    },
-    key,
-    256
-  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt: new TextEncoder().encode(salt),
+    iterations: 100000,
+    hash: "SHA-256"
+  }, key, 256);
 
   return `${salt}:${hex(bits)}`;
 }
 
 async function verifyPassword(password, stored) {
   if (!stored || !stored.includes(":")) return false;
-
   const separator = stored.indexOf(":");
   const salt = stored.slice(0, separator);
-
   return (await passwordHash(password, salt)) === stored;
 }
 
@@ -80,12 +70,9 @@ async function body(req) {
 
 function getCookie(req, name) {
   const raw = req.headers.get("Cookie") || "";
-
-  const item = raw
-    .split(";")
+  const item = raw.split(";")
     .map(x => x.trim())
     .find(x => x.startsWith(name + "="));
-
   return item ? item.slice(name.length + 1) : "";
 }
 
@@ -104,7 +91,8 @@ const PERMISSION_KEYS = [
   "reviews_delete",
   "users_manage",
   "footer_manage",
-  "settings_manage"
+  "settings_manage",
+  "writer_profile_edit"
 ];
 
 function getPermissions(value) {
@@ -118,13 +106,9 @@ function getPermissions(value) {
     }
 
     const result = {};
-
     for (const key of PERMISSION_KEYS) {
-      if (parsed[key] === true) {
-        result[key] = true;
-      }
+      if (parsed[key] === true) result[key] = true;
     }
-
     return result;
   } catch {
     return {};
@@ -132,10 +116,7 @@ function getPermissions(value) {
 }
 
 function isMainAdmin(user, env) {
-  const mainEmail = String(env.ADMIN_EMAIL || "")
-    .trim()
-    .toLowerCase();
-
+  const mainEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   return Boolean(
     user &&
     mainEmail &&
@@ -146,7 +127,6 @@ function isMainAdmin(user, env) {
 function can(user, env, permission) {
   if (!user) return false;
   if (isMainAdmin(user, env)) return true;
-
   return getPermissions(user.permissions)[permission] === true;
 }
 
@@ -163,7 +143,11 @@ async function auth(req, env) {
       users.id,
       users.email,
       users.role,
-      users.permissions
+      users.permissions,
+      users.display_name,
+      users.bio,
+      users.photo_url,
+      users.website_url
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
@@ -192,6 +176,11 @@ const cleanPost = p => ({
   body_en: p.body_en,
   image: p.image,
   author_name: p.author_name || "",
+  author_id: p.author_id || "",
+  writer_display_name: p.writer_display_name || "",
+  writer_photo_url: p.writer_photo_url || "",
+  writer_bio: p.writer_bio || "",
+  writer_website_url: p.writer_website_url || "",
   category: p.category,
   tags: p.tags,
   status: p.status,
@@ -201,29 +190,48 @@ const cleanPost = p => ({
   review_count: Number(p.review_count || 0)
 });
 
+const postSelect = `
+  SELECT
+    p.*,
+    u.display_name AS writer_display_name,
+    u.photo_url AS writer_photo_url,
+    u.bio AS writer_bio,
+    u.website_url AS writer_website_url,
+    COALESCE((
+      SELECT ROUND(AVG(r.rating), 1)
+      FROM reviews r WHERE r.post_id = p.id
+    ), 0) AS rating_average,
+    (
+      SELECT COUNT(*) FROM reviews r WHERE r.post_id = p.id
+    ) AS review_count
+  FROM posts p
+  LEFT JOIN users u ON u.id = p.author_id
+`;
+
 async function getPublishedPost(env, slug) {
   return env.DB.prepare(`
-    SELECT
-      p.*,
-      COALESCE((
-        SELECT ROUND(AVG(r.rating), 1)
-        FROM reviews r
-        WHERE r.post_id = p.id
-      ), 0) AS rating_average,
-      (
-        SELECT COUNT(*)
-        FROM reviews r
-        WHERE r.post_id = p.id
-      ) AS review_count
-    FROM posts p
+    ${postSelect}
     WHERE p.slug = ? AND p.status = 'published'
-  `)
-    .bind(slug)
-    .first();
+  `).bind(slug).first();
 }
 
-// Cloudinary signature helper.
-// The API Secret never leaves the Worker.
+async function cloudinaryConfig(env) {
+  const names = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET"
+  ];
+
+  const missing = names.filter(name =>
+    !String(env[name] || "").trim()
+  );
+
+  return {
+    ok: missing.length === 0,
+    missing
+  };
+}
+
 async function cloudinarySignature(params, secret) {
   const canonical = Object.keys(params)
     .sort()
@@ -233,6 +241,27 @@ async function cloudinarySignature(params, secret) {
   return sha1(canonical + secret);
 }
 
+function cleanProfile(user) {
+  return {
+    id: user.id,
+    display_name: user.display_name || user.author_name || "লেখক",
+    bio: user.bio || "",
+    photo_url: user.photo_url || "",
+    website_url: user.website_url || "",
+    article_count: Number(user.article_count || 0)
+  };
+}
+
+function validHttpUrl(value) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
@@ -240,7 +269,6 @@ async function handleApi(req, env, url) {
   // Health check
   if (path === "/api/health" && method === "GET") {
     await env.DB.prepare("SELECT 1 AS ok").first();
-
     return json({
       ok: true,
       service: "Knowledge API",
@@ -257,8 +285,69 @@ async function handleApi(req, env, url) {
       ORDER BY sort_order ASC, created_at DESC
     `).all();
 
+    return json({ slides: rows.results || [] });
+  }
+
+  // Public writer directory
+  if (path === "/api/writers" && method === "GET") {
+    const rows = await env.DB.prepare(`
+      SELECT
+        u.id,
+        u.display_name,
+        u.bio,
+        u.photo_url,
+        u.website_url,
+        COUNT(p.id) AS article_count
+      FROM users u
+      LEFT JOIN posts p
+        ON p.author_id = u.id AND p.status = 'published'
+      WHERE
+        COALESCE(u.display_name, '') != ''
+        OR EXISTS (
+          SELECT 1 FROM posts x
+          WHERE x.author_id = u.id AND x.status = 'published'
+        )
+      GROUP BY u.id
+      ORDER BY article_count DESC, u.created_at ASC
+    `).all();
+
     return json({
-      slides: rows.results || []
+      writers: (rows.results || []).map(cleanProfile)
+    });
+  }
+
+  // Public writer profile
+  const writerMatch = path.match(/^\/api\/writers\/([^/]+)$/);
+
+  if (writerMatch && method === "GET") {
+    const id = decodeURIComponent(writerMatch[1]);
+
+    const writer = await env.DB.prepare(`
+      SELECT
+        u.id,
+        u.display_name,
+        u.bio,
+        u.photo_url,
+        u.website_url,
+        COUNT(p.id) AS article_count
+      FROM users u
+      LEFT JOIN posts p
+        ON p.author_id = u.id AND p.status = 'published'
+      WHERE u.id = ?
+      GROUP BY u.id
+    `).bind(id).first();
+
+    if (!writer) return json({ error: "Writer not found" }, 404);
+
+    const posts = await env.DB.prepare(`
+      ${postSelect}
+      WHERE p.author_id = ? AND p.status = 'published'
+      ORDER BY p.created_at DESC
+    `).bind(id).all();
+
+    return json({
+      writer: cleanProfile(writer),
+      posts: (posts.results || []).map(cleanPost)
     });
   }
 
@@ -268,9 +357,7 @@ async function handleApi(req, env, url) {
 
     try {
       if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
-        return json({
-          error: "Admin secrets are not configured."
-        }, 500);
+        return json({ error: "Admin secrets are not configured." }, 500);
       }
 
       const count = await env.DB.prepare(
@@ -278,13 +365,10 @@ async function handleApi(req, env, url) {
       ).first();
 
       if (Number(count?.n || 0) > 0) {
-        return json({
-          error: "Admin setup has already been completed."
-        }, 403);
+        return json({ error: "Admin setup has already been completed." }, 403);
       }
 
       setupStage = "checking_credentials";
-
       const data = await body(req);
       const email = String(data.email || "").trim().toLowerCase();
       const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
@@ -301,21 +385,14 @@ async function handleApi(req, env, url) {
       }
 
       setupStage = "generating_password_hash";
-
       const id = randomId();
-      const stored = await passwordHash(
-        submittedPassword,
-        randomId()
-      );
+      const stored = await passwordHash(submittedPassword, randomId());
 
       setupStage = "creating_admin";
-
       await env.DB.prepare(`
         INSERT INTO users (id, email, password_hash, role)
         VALUES (?, ?, ?, 'admin')
-      `)
-        .bind(id, email, stored)
-        .run();
+      `).bind(id, email, stored).run();
 
       return json({
         ok: true,
@@ -342,14 +419,10 @@ async function handleApi(req, env, url) {
 
     const user = await env.DB.prepare(
       "SELECT * FROM users WHERE lower(email) = ?"
-    )
-      .bind(email)
-      .first();
+    ).bind(email).first();
 
     if (!user || !(await verifyPassword(password, user.password_hash))) {
-      return json({
-        error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।"
-      }, 401);
+      return json({ error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।" }, 401);
     }
 
     const token = randomId() + randomId();
@@ -358,14 +431,16 @@ async function handleApi(req, env, url) {
     await env.DB.prepare(`
       INSERT INTO sessions (token_hash, user_id, expires_at)
       VALUES (?, ?, ?)
-    `)
-      .bind(await digest(token), user.id, expires)
-      .run();
+    `).bind(await digest(token), user.id, expires).run();
 
     return json({
       ok: true,
       email: user.email,
       role: user.role,
+      display_name: user.display_name || "",
+      bio: user.bio || "",
+      photo_url: user.photo_url || "",
+      website_url: user.website_url || "",
       permissions: getPermissions(user.permissions),
       is_main_admin: isMainAdmin(user, env)
     }, 200, {
@@ -380,9 +455,7 @@ async function handleApi(req, env, url) {
     if (token) {
       await env.DB.prepare(
         "DELETE FROM sessions WHERE token_hash = ?"
-      )
-        .bind(await digest(token))
-        .run();
+      ).bind(await digest(token)).run();
     }
 
     return json({ ok: true }, 200, {
@@ -393,7 +466,6 @@ async function handleApi(req, env, url) {
   // Current user
   if (path === "/api/me" && method === "GET") {
     const user = await auth(req, env);
-
     if (!user) return json({ user: null });
 
     return json({
@@ -401,9 +473,77 @@ async function handleApi(req, env, url) {
         id: user.id,
         email: user.email,
         role: user.role,
+        display_name: user.display_name || "",
+        bio: user.bio || "",
+        photo_url: user.photo_url || "",
+        website_url: user.website_url || "",
         permissions: user.permissions,
-        is_main_admin: user.is_main_admin
+        is_main_admin: user.is_main_admin,
+        can_edit_profile: can(user, env, "writer_profile_edit")
       }
+    });
+  }
+
+  // Own writer profile: view and update
+  if (path === "/api/profile" && method === "GET") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Unauthorized" }, 401);
+
+    return json({
+      profile: cleanProfile(user),
+      can_edit_profile: can(user, env, "writer_profile_edit")
+    });
+  }
+
+  if (path === "/api/profile" && method === "PUT") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Unauthorized" }, 401);
+
+    if (!can(user, env, "writer_profile_edit")) {
+      return forbidden("আপনার Writer Profile সম্পাদনার অনুমতি নেই।");
+    }
+
+    const data = await body(req);
+    const displayName = String(data.display_name || "").trim();
+    const bio = String(data.bio || "").trim();
+    const photoUrl = String(data.photo_url || "").trim();
+    const websiteUrl = String(data.website_url || "").trim();
+
+    if (!displayName || displayName.length > 100) {
+      return json({ error: "নাম লিখুন (সর্বোচ্চ ১০০ অক্ষর)।" }, 400);
+    }
+
+    if (bio.length > 2000) {
+      return json({ error: "Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (
+      photoUrl.length > 1000 ||
+      websiteUrl.length > 1000 ||
+      !validHttpUrl(photoUrl) ||
+      !validHttpUrl(websiteUrl)
+    ) {
+      return json({ error: "Photo ও Website URL সঠিক নয়।" }, 400);
+    }
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET display_name = ?,
+          bio = ?,
+          photo_url = ?,
+          website_url = ?
+      WHERE id = ?
+    `).bind(
+      displayName,
+      bio,
+      photoUrl,
+      websiteUrl,
+      user.id
+    ).run();
+
+    return json({
+      ok: true,
+      message: "Writer Profile আপডেট হয়েছে।"
     });
   }
 
@@ -411,6 +551,7 @@ async function handleApi(req, env, url) {
   if (path === "/api/posts" && method === "GET") {
     const user = await auth(req, env);
     const status = url.searchParams.get("status");
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 150);
 
     let rows;
 
@@ -420,42 +561,16 @@ async function handleApi(req, env, url) {
         can(user, env, "article_edit_all")
       ) {
         rows = await env.DB.prepare(`
-          SELECT
-            p.*,
-            COALESCE((
-              SELECT ROUND(AVG(r.rating), 1)
-              FROM reviews r
-              WHERE r.post_id = p.id
-            ), 0) AS rating_average,
-            (
-              SELECT COUNT(*)
-              FROM reviews r
-              WHERE r.post_id = p.id
-            ) AS review_count
-          FROM posts p
+          ${postSelect}
           ORDER BY p.created_at DESC
         `).all();
 
       } else if (can(user, env, "article_write")) {
         rows = await env.DB.prepare(`
-          SELECT
-            p.*,
-            COALESCE((
-              SELECT ROUND(AVG(r.rating), 1)
-              FROM reviews r
-              WHERE r.post_id = p.id
-            ), 0) AS rating_average,
-            (
-              SELECT COUNT(*)
-              FROM reviews r
-              WHERE r.post_id = p.id
-            ) AS review_count
-          FROM posts p
+          ${postSelect}
           WHERE p.author_id = ?
           ORDER BY p.created_at DESC
-        `)
-          .bind(user.id)
-          .all();
+        `).bind(user.id).all();
 
       } else {
         return forbidden();
@@ -463,27 +578,32 @@ async function handleApi(req, env, url) {
 
     } else {
       rows = await env.DB.prepare(`
-        SELECT
-          p.*,
-          COALESCE((
-            SELECT ROUND(AVG(r.rating), 1)
-            FROM reviews r
-            WHERE r.post_id = p.id
-          ), 0) AS rating_average,
-          (
-            SELECT COUNT(*)
-            FROM reviews r
-            WHERE r.post_id = p.id
-          ) AS review_count
-        FROM posts p
+        ${postSelect}
         WHERE p.status = 'published'
         ORDER BY p.created_at DESC
       `).all();
     }
 
-    return json({
-      posts: (rows.results || []).map(cleanPost)
-    });
+    let posts = (rows.results || []).map(cleanPost);
+
+    if (q) {
+      const term = q.toLocaleLowerCase();
+      posts = posts.filter(p =>
+        [
+          p.title_bn,
+          p.title_en,
+          p.category,
+          p.author_name,
+          p.writer_display_name,
+          p.excerpt_bn,
+          p.excerpt_en
+        ].some(value =>
+          String(value || "").toLocaleLowerCase().includes(term)
+        )
+      );
+    }
+
+    return json({ posts });
   }
 
   // Public comments and replies for one article
@@ -493,19 +613,13 @@ async function handleApi(req, env, url) {
     const slug = decodeURIComponent(commentsMatch[1]);
 
     const post = await env.DB.prepare(`
-      SELECT id, author_id
-      FROM posts
+      SELECT id, author_id FROM posts
       WHERE slug = ? AND status = 'published'
-    `)
-      .bind(slug)
-      .first();
+    `).bind(slug).first();
 
-    if (!post) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!post) return json({ error: "Post not found" }, 404);
 
     const viewer = await auth(req, env);
-
     const canReply = Boolean(
       viewer &&
       (
@@ -521,34 +635,20 @@ async function handleApi(req, env, url) {
       WHERE post_id = ? AND status = 'approved'
       ORDER BY created_at DESC
       LIMIT 100
-    `)
-      .bind(post.id)
-      .all();
-
-    const comments = rows.results || [];
+    `).bind(post.id).all();
 
     const replyRows = await env.DB.prepare(`
-      SELECT
-        id,
-        comment_id,
-        name,
-        reply,
-        created_at
+      SELECT id, comment_id, name, reply, created_at
       FROM comment_replies
       WHERE post_id = ?
       ORDER BY created_at ASC
       LIMIT 500
-    `)
-      .bind(post.id)
-      .all();
+    `).bind(post.id).all();
 
     const replyMap = {};
 
     for (const reply of replyRows.results || []) {
-      if (!replyMap[reply.comment_id]) {
-        replyMap[reply.comment_id] = [];
-      }
-
+      if (!replyMap[reply.comment_id]) replyMap[reply.comment_id] = [];
       replyMap[reply.comment_id].push({
         id: reply.id,
         name: reply.name,
@@ -558,7 +658,7 @@ async function handleApi(req, env, url) {
     }
 
     return json({
-      comments: comments.map(comment => ({
+      comments: (rows.results || []).map(comment => ({
         ...comment,
         replies: replyMap[comment.id] || [],
         can_reply: canReply
@@ -566,7 +666,7 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Public reviews and rating summary for one article
+  // Public reviews and rating summary
   const reviewsMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
 
   if (reviewsMatch && method === "GET") {
@@ -575,34 +675,22 @@ async function handleApi(req, env, url) {
     const post = await env.DB.prepare(`
       SELECT id FROM posts
       WHERE slug = ? AND status = 'published'
-    `)
-      .bind(slug)
-      .first();
+    `).bind(slug).first();
 
-    if (!post) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!post) return json({ error: "Post not found" }, 404);
 
     const [summary, rows] = await Promise.all([
       env.DB.prepare(`
-        SELECT
-          COALESCE(ROUND(AVG(rating), 1), 0) AS average,
-          COUNT(*) AS total
-        FROM reviews
-        WHERE post_id = ?
-      `)
-        .bind(post.id)
-        .first(),
+        SELECT COALESCE(ROUND(AVG(rating), 1), 0) AS average,
+               COUNT(*) AS total
+        FROM reviews WHERE post_id = ?
+      `).bind(post.id).first(),
 
       env.DB.prepare(`
         SELECT id, name, rating, review, created_at
-        FROM reviews
-        WHERE post_id = ?
-        ORDER BY created_at DESC
-        LIMIT 100
-      `)
-        .bind(post.id)
-        .all()
+        FROM reviews WHERE post_id = ?
+        ORDER BY created_at DESC LIMIT 100
+      `).bind(post.id).all()
     ]);
 
     return json({
@@ -613,22 +701,15 @@ async function handleApi(req, env, url) {
   }
 
   // Single published post
-  if (
-    path.startsWith("/api/posts/") &&
-    method === "GET"
-  ) {
+  if (path.startsWith("/api/posts/") && method === "GET") {
     const slug = decodeURIComponent(path.split("/").pop());
     const row = await getPublishedPost(env, slug);
 
-    if (!row) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!row) return json({ error: "Post not found" }, 404);
 
     await env.DB.prepare(
       "UPDATE posts SET views = views + 1 WHERE id = ?"
-    )
-      .bind(row.id)
-      .run();
+    ).bind(row.id).run();
 
     return json({
       post: cleanPost({
@@ -642,7 +723,6 @@ async function handleApi(req, env, url) {
   if (path === "/api/track" && method === "POST") {
     let visitor = getCookie(req, "knowledge_visitor");
     const fresh = !visitor;
-
     if (!visitor) visitor = randomId();
 
     const data = await body(req);
@@ -650,22 +730,15 @@ async function handleApi(req, env, url) {
     await env.DB.prepare(`
       INSERT INTO page_views (visitor_id, path)
       VALUES (?, ?)
-    `)
-      .bind(
-        visitor,
-        String(data.path || "/").slice(0, 300)
-      )
-      .run();
+    `).bind(visitor, String(data.path || "/").slice(0, 300)).run();
 
     return json(
       { ok: true },
       200,
-      fresh
-        ? {
-            "set-cookie":
-              `knowledge_visitor=${visitor}; Secure; SameSite=Lax; Path=/; Max-Age=31536000`
-          }
-        : {}
+      fresh ? {
+        "set-cookie":
+          `knowledge_visitor=${visitor}; Secure; SameSite=Lax; Path=/; Max-Age=31536000`
+      } : {}
     );
   }
 
@@ -677,7 +750,6 @@ async function handleApi(req, env, url) {
     method === "POST"
   ) {
     const data = await body(req);
-
     const slug = commentSubmitMatch
       ? decodeURIComponent(commentSubmitMatch[1])
       : String(data.slug || "").trim();
@@ -686,9 +758,7 @@ async function handleApi(req, env, url) {
     const comment = String(data.comment || "").trim();
 
     if (!slug || !name || !comment) {
-      return json({
-        error: "নাম, Article এবং মন্তব্য লিখুন।"
-      }, 400);
+      return json({ error: "নাম, Article এবং মন্তব্য লিখুন।" }, 400);
     }
 
     if (name.length > 80 || comment.length > 3000) {
@@ -700,22 +770,16 @@ async function handleApi(req, env, url) {
     const post = await env.DB.prepare(`
       SELECT id FROM posts
       WHERE slug = ? AND status = 'published'
-    `)
-      .bind(slug)
-      .first();
+    `).bind(slug).first();
 
-    if (!post) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!post) return json({ error: "Post not found" }, 404);
 
     const id = randomId();
 
     await env.DB.prepare(`
       INSERT INTO comments (id, post_id, name, comment, status)
       VALUES (?, ?, ?, ?, 'approved')
-    `)
-      .bind(id, post.id, name, comment)
-      .run();
+    `).bind(id, post.id, name, comment).run();
 
     return json({
       ok: true,
@@ -724,7 +788,7 @@ async function handleApi(req, env, url) {
     }, 201);
   }
 
-  // Submit a public review and rating
+  // Submit a public review
   const reviewSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
 
   if (
@@ -732,7 +796,6 @@ async function handleApi(req, env, url) {
     method === "POST"
   ) {
     const data = await body(req);
-
     const slug = reviewSubmitMatch
       ? decodeURIComponent(reviewSubmitMatch[1])
       : String(data.slug || "").trim();
@@ -742,11 +805,9 @@ async function handleApi(req, env, url) {
     const rating = Number(data.rating);
 
     if (
-      !slug ||
-      !name ||
+      !slug || !name ||
       !Number.isInteger(rating) ||
-      rating < 1 ||
-      rating > 5
+      rating < 1 || rating > 5
     ) {
       return json({
         error: "নাম, Article এবং ১ থেকে ৫ স্টারের রেটিং দিন।"
@@ -762,32 +823,21 @@ async function handleApi(req, env, url) {
     const post = await env.DB.prepare(`
       SELECT id FROM posts
       WHERE slug = ? AND status = 'published'
-    `)
-      .bind(slug)
-      .first();
+    `).bind(slug).first();
 
-    if (!post) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!post) return json({ error: "Post not found" }, 404);
 
     const id = randomId();
 
     await env.DB.prepare(`
       INSERT INTO reviews (id, post_id, name, rating, review)
       VALUES (?, ?, ?, ?, ?)
-    `)
-      .bind(id, post.id, name, rating, review)
-      .run();
+    `).bind(id, post.id, name, rating, review).run();
 
     const summary = await env.DB.prepare(`
-      SELECT
-        ROUND(AVG(rating), 1) AS average,
-        COUNT(*) AS total
-      FROM reviews
-      WHERE post_id = ?
-    `)
-      .bind(post.id)
-      .first();
+      SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS total
+      FROM reviews WHERE post_id = ?
+    `).bind(post.id).first();
 
     return json({
       ok: true,
@@ -799,34 +849,26 @@ async function handleApi(req, env, url) {
 
   // All remaining management API routes require authentication.
   const admin = await auth(req, env);
+  if (!admin) return json({ error: "Unauthorized" }, 401);
 
-  if (!admin) {
-    return json({ error: "Unauthorized" }, 401);
-  }
-
-  // Main Admin only: generate Cloudinary upload signature.
+  // Main Admin: Cloudinary upload signature
   if (path === "/api/hero-slides/sign" && method === "POST") {
     if (!isMainAdmin(admin, env)) {
       return forbidden("শুধু Main Admin Hero Image Upload করতে পারবেন।");
     }
 
-    if (
-      !env.CLOUDINARY_CLOUD_NAME ||
-      !env.CLOUDINARY_API_KEY ||
-      !env.CLOUDINARY_API_SECRET
-    ) {
+    const config = await cloudinaryConfig(env);
+
+    if (!config.ok) {
       return json({
-        error: "Cloudinary configuration is incomplete."
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
       }, 500);
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = "knowledge/hero";
-
-    const params = {
-      folder,
-      timestamp: String(timestamp)
-    };
+    const params = { folder, timestamp: String(timestamp) };
 
     const signature = await cloudinarySignature(
       params,
@@ -845,14 +887,19 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Main Admin only: save uploaded Cloudinary image information.
+  // Save uploaded Cloudinary image information
   if (path === "/api/hero-slides" && method === "POST") {
-    if (!isMainAdmin(admin, env)) {
-      return forbidden();
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
     }
 
     const data = await body(req);
-
     const imageUrl = String(data.image_url || "").trim();
     const publicId = String(data.object_key || "").trim();
     const altText = String(data.alt_text || "").trim().slice(0, 200);
@@ -882,15 +929,13 @@ async function handleApi(req, env, url) {
         id, image_url, object_key, alt_text, sort_order, active
       )
       VALUES (?, ?, ?, ?, ?, 1)
-    `)
-      .bind(
-        id,
-        imageUrl,
-        publicId,
-        altText,
-        Number(last?.last_order || 0) + 1
-      )
-      .run();
+    `).bind(
+      id,
+      imageUrl,
+      publicId,
+      altText,
+      Number(last?.last_order || 0) + 1
+    ).run();
 
     return json({
       ok: true,
@@ -899,11 +944,9 @@ async function handleApi(req, env, url) {
     }, 201);
   }
 
-  // Main Admin only: update slider order and active status.
+  // Update slider order and active status
   if (path === "/api/hero-slides/order" && method === "PUT") {
-    if (!isMainAdmin(admin, env)) {
-      return forbidden();
-    }
+    if (!isMainAdmin(admin, env)) return forbidden();
 
     const data = await body(req);
     const slides = data.slides;
@@ -916,55 +959,44 @@ async function handleApi(req, env, url) {
 
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i];
-
       if (!slide || typeof slide.id !== "string") continue;
 
-      statements.push(
-        env.DB.prepare(`
-          UPDATE hero_slides
-          SET sort_order = ?, active = ?
-          WHERE id = ?
-        `).bind(
-          i,
-          slide.active === false ? 0 : 1,
-          slide.id
-        )
-      );
+      statements.push(env.DB.prepare(`
+        UPDATE hero_slides
+        SET sort_order = ?, active = ?
+        WHERE id = ?
+      `).bind(i, slide.active === false ? 0 : 1, slide.id));
     }
 
-    if (statements.length) {
-      await env.DB.batch(statements);
-    }
-
+    if (statements.length) await env.DB.batch(statements);
     return json({ ok: true });
   }
 
-  // Main Admin only: generate Cloudinary deletion signature.
+  // Generate Cloudinary deletion signature
   const heroDeleteSignMatch = path.match(
     /^\/api\/hero-slides\/([^/]+)\/delete-sign$/
   );
 
   if (heroDeleteSignMatch && method === "POST") {
-    if (!isMainAdmin(admin, env)) {
-      return forbidden();
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
     }
 
     const id = decodeURIComponent(heroDeleteSignMatch[1]);
 
     const slide = await env.DB.prepare(`
-      SELECT object_key
-      FROM hero_slides
-      WHERE id = ?
-    `)
-      .bind(id)
-      .first();
+      SELECT object_key FROM hero_slides WHERE id = ?
+    `).bind(id).first();
 
-    if (!slide) {
-      return json({ error: "Hero Image not found." }, 404);
-    }
+    if (!slide) return json({ error: "Hero Image not found." }, 404);
 
     const timestamp = Math.floor(Date.now() / 1000);
-
     const params = {
       public_id: slide.object_key,
       timestamp: String(timestamp)
@@ -985,22 +1017,17 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Main Admin only: remove slide record after Cloudinary deletion.
+  // Remove slider record after Cloudinary deletion
   const heroDeleteMatch = path.match(/^\/api\/hero-slides\/([^/]+)$/);
 
   if (heroDeleteMatch && method === "DELETE") {
-    if (!isMainAdmin(admin, env)) {
-      return forbidden();
-    }
+    if (!isMainAdmin(admin, env)) return forbidden();
 
     const id = decodeURIComponent(heroDeleteMatch[1]);
 
-    await env.DB.prepare(`
-      DELETE FROM hero_slides
-      WHERE id = ?
-    `)
-      .bind(id)
-      .run();
+    await env.DB.prepare(
+      "DELETE FROM hero_slides WHERE id = ?"
+    ).bind(id).run();
 
     return json({ ok: true });
   }
@@ -1012,20 +1039,12 @@ async function handleApi(req, env, url) {
 
   if (commentReplyMatch && method === "POST") {
     const commentId = decodeURIComponent(commentReplyMatch[1]);
-
     const data = await body(req);
     const reply = String(data.reply || "").trim();
 
-    if (!reply) {
-      return json({
-        error: "Reply লিখুন।"
-      }, 400);
-    }
-
+    if (!reply) return json({ error: "Reply লিখুন।" }, 400);
     if (reply.length > 3000) {
-      return json({
-        error: "Reply সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।"
-      }, 400);
+      return json({ error: "Reply সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।" }, 400);
     }
 
     const comment = await env.DB.prepare(`
@@ -1040,23 +1059,15 @@ async function handleApi(req, env, url) {
       FROM comments
       JOIN posts ON posts.id = comments.post_id
       WHERE comments.id = ?
-    `)
-      .bind(commentId)
-      .first();
+    `).bind(commentId).first();
 
-    if (!comment) {
-      return json({
-        error: "Comment not found"
-      }, 404);
-    }
+    if (!comment) return json({ error: "Comment not found" }, 404);
 
     if (
       comment.status !== "approved" ||
       comment.post_status !== "published"
     ) {
-      return json({
-        error: "এই Comment-এ Reply দেওয়া যাবে না।"
-      }, 403);
+      return json({ error: "এই Comment-এ Reply দেওয়া যাবে না।" }, 403);
     }
 
     const isAuthor = comment.author_id === admin.id;
@@ -1067,7 +1078,7 @@ async function handleApi(req, env, url) {
       return forbidden("আপনার Comment Reply দেওয়ার অনুমতি নেই।");
     }
 
-    let displayName = admin.email;
+    let displayName = admin.display_name || admin.email;
 
     if (isMain && !isAuthor) {
       displayName = "Main Admin";
@@ -1079,24 +1090,17 @@ async function handleApi(req, env, url) {
 
     await env.DB.prepare(`
       INSERT INTO comment_replies (
-        id,
-        comment_id,
-        post_id,
-        user_id,
-        name,
-        reply
+        id, comment_id, post_id, user_id, name, reply
       )
       VALUES (?, ?, ?, ?, ?, ?)
-    `)
-      .bind(
-        id,
-        comment.id,
-        comment.post_id,
-        admin.id,
-        displayName,
-        reply
-      )
-      .run();
+    `).bind(
+      id,
+      comment.id,
+      comment.post_id,
+      admin.id,
+      displayName,
+      reply
+    ).run();
 
     return json({
       ok: true,
@@ -1107,9 +1111,7 @@ async function handleApi(req, env, url) {
 
   // Dashboard statistics
   if (path === "/api/stats" && method === "GET") {
-    if (!can(admin, env, "dashboard_view")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "dashboard_view")) return forbidden();
 
     const [
       posts,
@@ -1120,36 +1122,16 @@ async function handleApi(req, env, url) {
       pendingComments,
       reviews
     ] = await Promise.all([
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM posts"
-      ).first(),
-
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM posts WHERE status = 'published'"
-      ).first(),
-
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM page_views"
-      ).first(),
-
-      env.DB.prepare(
-        "SELECT COUNT(DISTINCT visitor_id) AS n FROM page_views"
-      ).first(),
-
+      env.DB.prepare("SELECT COUNT(*) AS n FROM posts").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status = 'published'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM page_views").first(),
+      env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS n FROM page_views").first(),
       env.DB.prepare(`
         SELECT id, title_bn, slug, views, status, created_at
-        FROM posts
-        ORDER BY created_at DESC
-        LIMIT 5
+        FROM posts ORDER BY created_at DESC LIMIT 5
       `).all(),
-
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM comments WHERE status = 'pending'"
-      ).first(),
-
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM reviews"
-      ).first()
+      env.DB.prepare("SELECT COUNT(*) AS n FROM comments WHERE status = 'pending'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM reviews").first()
     ]);
 
     return json({
@@ -1165,134 +1147,98 @@ async function handleApi(req, env, url) {
 
   // List comments
   if (path === "/api/comments" && method === "GET") {
-    if (!can(admin, env, "comments_view")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "comments_view")) return forbidden();
 
     const status = url.searchParams.get("status") || "pending";
-
     let rows;
 
     if (status === "all") {
       rows = await env.DB.prepare(`
-        SELECT
-          comments.*,
-          posts.title_bn,
-          posts.slug
+        SELECT comments.*, posts.title_bn, posts.slug
         FROM comments
         JOIN posts ON posts.id = comments.post_id
-        ORDER BY comments.created_at DESC
-        LIMIT 200
+        ORDER BY comments.created_at DESC LIMIT 200
       `).all();
     } else {
       rows = await env.DB.prepare(`
-        SELECT
-          comments.*,
-          posts.title_bn,
-          posts.slug
+        SELECT comments.*, posts.title_bn, posts.slug
         FROM comments
         JOIN posts ON posts.id = comments.post_id
         WHERE comments.status = ?
-        ORDER BY comments.created_at DESC
-        LIMIT 200
-      `)
-        .bind(status === "approved" ? "approved" : "pending")
-        .all();
+        ORDER BY comments.created_at DESC LIMIT 200
+      `).bind(status === "approved" ? "approved" : "pending").all();
     }
 
-    return json({
-      comments: rows.results || []
-    });
+    return json({ comments: rows.results || [] });
   }
 
-  // Approve or reject a comment
-  const commentActionMatch = path.match(/^\/api\/comments\/([^/]+)\/(approve|reject)$/);
+  // Approve or reject comment
+  const commentActionMatch = path.match(
+    /^\/api\/comments\/([^/]+)\/(approve|reject)$/
+  );
 
   if (commentActionMatch && method === "POST") {
-    if (!can(admin, env, "comments_moderate")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "comments_moderate")) return forbidden();
 
     const id = decodeURIComponent(commentActionMatch[1]);
-    const action = commentActionMatch[2];
-    const status = action === "approve" ? "approved" : "rejected";
+    const status = commentActionMatch[2] === "approve"
+      ? "approved"
+      : "rejected";
 
     await env.DB.prepare(`
-      UPDATE comments
-      SET status = ?
-      WHERE id = ?
-    `)
-      .bind(status, id)
-      .run();
+      UPDATE comments SET status = ? WHERE id = ?
+    `).bind(status, id).run();
 
     return json({ ok: true, status });
   }
 
-  // Delete a comment
+  // Delete comment
   const commentDeleteMatch = path.match(/^\/api\/comments\/([^/]+)$/);
 
   if (commentDeleteMatch && method === "DELETE") {
-    if (!can(admin, env, "comments_delete")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "comments_delete")) return forbidden();
 
     const id = decodeURIComponent(commentDeleteMatch[1]);
 
     await env.DB.prepare(
       "DELETE FROM comments WHERE id = ?"
-    )
-      .bind(id)
-      .run();
+    ).bind(id).run();
 
     return json({ ok: true });
   }
 
   // List reviews
   if (path === "/api/reviews" && method === "GET") {
-    if (!can(admin, env, "reviews_view")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "reviews_view")) return forbidden();
 
     const rows = await env.DB.prepare(`
-      SELECT
-        reviews.*,
-        posts.title_bn,
-        posts.slug
+      SELECT reviews.*, posts.title_bn, posts.slug
       FROM reviews
       JOIN posts ON posts.id = reviews.post_id
-      ORDER BY reviews.created_at DESC
-      LIMIT 200
+      ORDER BY reviews.created_at DESC LIMIT 200
     `).all();
 
-    return json({
-      reviews: rows.results || []
-    });
+    return json({ reviews: rows.results || [] });
   }
 
-  // Delete a review
+  // Delete review
   const reviewDeleteMatch = path.match(/^\/api\/reviews\/([^/]+)$/);
 
   if (reviewDeleteMatch && method === "DELETE") {
-    if (!can(admin, env, "reviews_delete")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "reviews_delete")) return forbidden();
 
     const id = decodeURIComponent(reviewDeleteMatch[1]);
 
     await env.DB.prepare(
       "DELETE FROM reviews WHERE id = ?"
-    )
-      .bind(id)
-      .run();
+    ).bind(id).run();
 
     return json({ ok: true });
   }
 
   // Create post
   if (path === "/api/posts" && method === "POST") {
-    if (!can(admin, env, "article_write")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "article_write")) return forbidden();
 
     const p = await body(req);
     const id = randomId();
@@ -1319,30 +1265,27 @@ async function handleApi(req, env, url) {
           author_name, category, tags, status, author_id
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-        .bind(
-          id,
-          p.title_bn || "নতুন পোস্ট",
-          p.title_en || "",
-          slug,
-          p.excerpt_bn || "",
-          p.excerpt_en || "",
-          p.body_bn || "",
-          p.body_en || "",
-          p.image || "",
-          String(p.author_name || "").trim().slice(0, 100),
-          p.category || "সাধারণ",
-          p.tags || "",
-          status,
-          admin.id
-        )
-        .run();
+      `).bind(
+        id,
+        p.title_bn || "নতুন পোস্ট",
+        p.title_en || "",
+        slug,
+        p.excerpt_bn || "",
+        p.excerpt_en || "",
+        p.body_bn || "",
+        p.body_en || "",
+        p.image || "",
+        String(p.author_name || admin.display_name || "").trim().slice(0, 100),
+        p.category || "সাধারণ",
+        p.tags || "",
+        status,
+        admin.id
+      ).run();
 
       return json({ ok: true, id, slug, status });
 
     } catch (error) {
       console.error("CREATE POST ERROR", String(error));
-
       return json({
         error: "এই slug আগে থেকেই আছে অথবা তথ্য অসম্পূর্ণ।"
       }, 400);
@@ -1350,21 +1293,14 @@ async function handleApi(req, env, url) {
   }
 
   // Update post
-  if (
-    path.startsWith("/api/posts/") &&
-    method === "PUT"
-  ) {
+  if (path.startsWith("/api/posts/") && method === "PUT") {
     const id = decodeURIComponent(path.split("/").pop());
 
     const existing = await env.DB.prepare(
       "SELECT id, author_id, status FROM posts WHERE id = ?"
-    )
-      .bind(id)
-      .first();
+    ).bind(id).first();
 
-    if (!existing) {
-      return json({ error: "Post not found" }, 404);
-    }
+    if (!existing) return json({ error: "Post not found" }, 404);
 
     const ownsPost = existing.author_id === admin.id;
     const canEdit =
@@ -1376,13 +1312,10 @@ async function handleApi(req, env, url) {
     }
 
     const p = await body(req);
-
     let status = existing.status;
 
     if (p.status === "published") {
-      if (can(admin, env, "article_publish")) {
-        status = "published";
-      }
+      if (can(admin, env, "article_publish")) status = "published";
     } else if (p.status === "draft") {
       status = "draft";
     }
@@ -1404,29 +1337,26 @@ async function handleApi(req, env, url) {
           status = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
-      `)
-        .bind(
-          p.title_bn || "",
-          p.title_en || "",
-          p.slug || "",
-          p.excerpt_bn || "",
-          p.excerpt_en || "",
-          p.body_bn || "",
-          p.body_en || "",
-          p.image || "",
-          String(p.author_name || "").trim().slice(0, 100),
-          p.category || "সাধারণ",
-          p.tags || "",
-          status,
-          id
-        )
-        .run();
+      `).bind(
+        p.title_bn || "",
+        p.title_en || "",
+        p.slug || "",
+        p.excerpt_bn || "",
+        p.excerpt_en || "",
+        p.body_bn || "",
+        p.body_en || "",
+        p.image || "",
+        String(p.author_name || "").trim().slice(0, 100),
+        p.category || "সাধারণ",
+        p.tags || "",
+        status,
+        id
+      ).run();
 
       return json({ ok: true, status });
 
     } catch (error) {
       console.error("UPDATE POST ERROR", String(error));
-
       return json({
         error: "আর্টিকেল আপডেট করা যায়নি। Slug আগে থেকেই থাকতে পারে।"
       }, 400);
@@ -1434,35 +1364,25 @@ async function handleApi(req, env, url) {
   }
 
   // Delete post
-  if (
-    path.startsWith("/api/posts/") &&
-    method === "DELETE"
-  ) {
-    if (!can(admin, env, "article_delete")) {
-      return forbidden();
-    }
+  if (path.startsWith("/api/posts/") && method === "DELETE") {
+    if (!can(admin, env, "article_delete")) return forbidden();
 
     const id = decodeURIComponent(path.split("/").pop());
 
     await env.DB.prepare(
       "DELETE FROM posts WHERE id = ?"
-    )
-      .bind(id)
-      .run();
+    ).bind(id).run();
 
     return json({ ok: true });
   }
 
   // List users
   if (path === "/api/users" && method === "GET") {
-    if (!can(admin, env, "users_manage")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "users_manage")) return forbidden();
 
     const rows = await env.DB.prepare(`
       SELECT id, email, role, permissions, created_at
-      FROM users
-      ORDER BY created_at
+      FROM users ORDER BY created_at
     `).all();
 
     return json({
@@ -1476,9 +1396,7 @@ async function handleApi(req, env, url) {
 
   // Create user
   if (path === "/api/users" && method === "POST") {
-    if (!can(admin, env, "users_manage")) {
-      return forbidden();
-    }
+    if (!can(admin, env, "users_manage")) return forbidden();
 
     const p = await body(req);
     const email = String(p.email || "").trim().toLowerCase();
@@ -1501,28 +1419,22 @@ async function handleApi(req, env, url) {
       await env.DB.prepare(`
         INSERT INTO users (id, email, password_hash, role)
         VALUES (?, ?, ?, ?)
-      `)
-        .bind(
-          randomId(),
-          email,
-          stored,
-          role
-        )
-        .run();
+      `).bind(randomId(), email, stored, role).run();
 
       return json({ ok: true });
 
     } catch (error) {
       console.error("CREATE USER ERROR", String(error));
-
       return json({
         error: "এই ইমেইলটি আগে থেকেই আছে অথবা User তৈরি করা যায়নি।"
       }, 400);
     }
   }
 
-  // Main Admin only: grant or revoke individual permissions.
-  const permissionMatch = path.match(/^\/api\/users\/([^/]+)\/permissions$/);
+  // Main Admin only: grant or revoke individual permissions
+  const permissionMatch = path.match(
+    /^\/api\/users\/([^/]+)\/permissions$/
+  );
 
   if (permissionMatch && method === "PUT") {
     if (!isMainAdmin(admin, env)) {
@@ -1533,13 +1445,9 @@ async function handleApi(req, env, url) {
 
     const target = await env.DB.prepare(
       "SELECT id, email FROM users WHERE id = ?"
-    )
-      .bind(targetId)
-      .first();
+    ).bind(targetId).first();
 
-    if (!target) {
-      return json({ error: "User not found" }, 404);
-    }
+    if (!target) return json({ error: "User not found" }, 404);
 
     if (isMainAdmin(target, env)) {
       return forbidden("Main Admin-এর Permission পরিবর্তন করা যাবে না।");
@@ -1559,21 +1467,14 @@ async function handleApi(req, env, url) {
     const clean = {};
 
     for (const key of PERMISSION_KEYS) {
-      if (supplied[key] === true) {
-        clean[key] = true;
-      }
+      if (supplied[key] === true) clean[key] = true;
     }
 
     await env.DB.prepare(
       "UPDATE users SET permissions = ? WHERE id = ?"
-    )
-      .bind(JSON.stringify(clean), targetId)
-      .run();
+    ).bind(JSON.stringify(clean), targetId).run();
 
-    return json({
-      ok: true,
-      permissions: clean
-    });
+    return json({ ok: true, permissions: clean });
   }
 
   return json({ error: "Not found" }, 404);
@@ -1595,9 +1496,7 @@ export default {
           stack: error?.stack
         });
 
-        return json({
-          error: "Server error"
-        }, 500);
+        return json({ error: "Server error" }, 500);
       }
     }
 
