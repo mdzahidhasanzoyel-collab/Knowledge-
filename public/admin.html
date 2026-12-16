@@ -84,6 +84,11 @@
         <span>Write Article</span>
       </button>
 
+      <button class="nav" data-page="hero">
+        <i data-lucide="images"></i>
+        <span>Hero Image Slider</span>
+      </button>
+
       <button class="nav" data-page="comments">
         <i data-lucide="message-square"></i>
         <span>Comments</span>
@@ -260,6 +265,60 @@
 
           <div id="editorMsg" class="msg" aria-live="polite"></div>
         </form>
+      </div>
+    </section>
+
+    <!-- HERO IMAGE SLIDER -->
+    <section id="heroPage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Hero Image Slider</h2>
+        </div>
+
+        <p class="muted">
+          ওয়েবসাইটের Homepage Hero Slider-এর ছবি এখান থেকে পরিচালনা করুন।
+          মোবাইলের Gallery থেকেও সরাসরি ছবি নির্বাচন করে Upload করতে পারবেন।
+        </p>
+
+        <div class="hero-upload-panel">
+          <h3>Upload New Slide</h3>
+
+          <label for="heroImageFile">Select image from device</label>
+          <input
+            id="heroImageFile"
+            type="file"
+            accept="image/*"
+          >
+
+          <label for="heroAltText">Image description (optional)</label>
+          <input
+            id="heroAltText"
+            type="text"
+            placeholder="ছবির সংক্ষিপ্ত বিবরণ"
+            maxlength="200"
+          >
+
+          <button type="button" class="btn" id="heroUploadBtn">
+            <i data-lucide="upload"></i>
+            Upload Image
+          </button>
+
+          <div id="heroUploadMsg" class="msg" aria-live="polite"></div>
+        </div>
+
+        <div class="hero-slides-panel">
+          <div class="panel-head">
+            <h3>Uploaded Slider Images</h3>
+            <button type="button" class="btn light" id="heroRefreshBtn">
+              <i data-lucide="refresh-cw"></i>
+              Refresh
+            </button>
+          </div>
+
+          <div id="heroSlidesList">
+            <p class="muted">Slider images loading...</p>
+          </div>
+        </div>
       </div>
     </section>
 
