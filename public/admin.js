@@ -4,6 +4,7 @@ const $ = s => document.querySelector(s);
 let currentUser = null;
 let posts = [];
 let users = [];
+let heroSlides = [];
 
 const permissionLabels = {
   dashboard_view: "Dashboard দেখা",
@@ -144,7 +145,9 @@ function showApp() {
           ? "reviews"
           : has("users_manage")
             ? "users"
-            : null;
+            : isMainAdmin()
+              ? "hero"
+              : null;
 
   if (firstPage) {
     go(firstPage);
@@ -210,6 +213,7 @@ const pageTitles = {
   dashboard: "Dashboard",
   posts: "My Articles / All Posts",
   editor: "Article Editor",
+  hero: "Hero Image Slider",
   comments: "Comments",
   reviews: "Reviews & Ratings",
   users: "Users & Permissions"
@@ -227,6 +231,10 @@ const pagePermissions = {
 function canAccessPage(page) {
   if (page === "posts") {
     return has("article_write") || has("article_view_all");
+  }
+
+  if (page === "hero") {
+    return isMainAdmin();
   }
 
   const permission = pagePermissions[page];
@@ -283,6 +291,7 @@ function go(page) {
   if (page === "comments") loadComments();
   if (page === "reviews") loadReviews();
   if (page === "users") loadUsers();
+  if (page === "hero") loadHeroSlides();
 
   if (window.lucide) lucide.createIcons();
 }
@@ -539,6 +548,245 @@ $("#postForm").onsubmit = e => {
 };
 
 $("#draftBtn").onclick = () => savePost("draft");
+
+/* HERO IMAGE SLIDER */
+
+function heroMessage(message) {
+  msg("#heroUploadMsg", message);
+}
+
+async function loadHeroSlides() {
+  if (!isMainAdmin()) return;
+
+  const list = $("#heroSlidesList");
+
+  if (list) {
+    list.innerHTML = '<p class="muted">Slider images loading...</p>';
+  }
+
+  try {
+    const d = await api("/api/hero-slides");
+    heroSlides = d.slides || [];
+
+    renderHeroSlides();
+  } catch (e) {
+    if (list) {
+      list.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+    }
+  }
+}
+
+function renderHeroSlides() {
+  const list = $("#heroSlidesList");
+  if (!list) return;
+
+  if (!heroSlides.length) {
+    list.innerHTML = '<p class="muted">এখনো কোনো Slider Image Upload করা হয়নি।</p>';
+    return;
+  }
+
+  list.innerHTML = `
+    <div class="hero-slides-grid">
+      ${heroSlides.map(slide => `
+        <div class="hero-slide-card">
+          <img
+            src="${esc(slide.image_url)}"
+            alt="${esc(slide.alt_text || "Hero slide")}"
+            loading="lazy"
+          >
+
+          <div class="hero-slide-info">
+            <strong>${esc(slide.alt_text || "Hero Image")}</strong>
+
+            <span class="status ${Number(slide.active) === 1 ? "" : "draft"}">
+              ${Number(slide.active) === 1 ? "Active" : "Inactive"}
+            </span>
+
+            <small>${dateFormat(slide.created_at)}</small>
+
+            <button
+              type="button"
+              class="mini delete"
+              onclick="deleteHeroSlide('${esc(slide.id)}')"
+            >
+              Delete Image
+            </button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  if (window.lucide) lucide.createIcons();
+}
+
+async function uploadHeroImage() {
+  if (!isMainAdmin()) {
+    heroMessage("শুধু Main Admin Hero Image Upload করতে পারবেন।");
+    return;
+  }
+
+  const fileInput = $("#heroImageFile");
+  const altInput = $("#heroAltText");
+  const uploadButton = $("#heroUploadBtn");
+  const file = fileInput?.files?.[0];
+
+  if (!file) {
+    heroMessage("প্রথমে আপনার Gallery থেকে একটি ছবি নির্বাচন করুন।");
+    return;
+  }
+
+  if (!file.type.startsWith("image/")) {
+    heroMessage("শুধু Image File Upload করা যাবে।");
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    heroMessage("ছবির সাইজ 10 MB-এর বেশি হতে পারবে না।");
+    return;
+  }
+
+  uploadButton.disabled = true;
+  heroMessage("Upload প্রস্তুত হচ্ছে...");
+
+  try {
+    const signed = await api("/api/hero-slides/sign", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+
+    const uploadUrl = signed.upload_url;
+    const cloudName = signed.cloud_name || signed.cloudName;
+    const apiKey = signed.api_key || signed.apiKey;
+    const timestamp = signed.timestamp;
+    const folder = signed.folder;
+    const signature = signed.signature;
+
+    if (!uploadUrl || !apiKey || !timestamp || !signature) {
+      throw Error("Upload signature response অসম্পূর্ণ।");
+    }
+
+    const form = new FormData();
+
+    form.append("file", file);
+    form.append("api_key", apiKey);
+    form.append("timestamp", String(timestamp));
+
+    if (folder) {
+      form.append("folder", folder);
+    }
+
+    form.append("signature", signature);
+
+    heroMessage("ছবি Cloudinary-তে Upload হচ্ছে...");
+
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "POST",
+      body: form
+    });
+
+    const uploaded = await uploadResponse.json().catch(() => ({}));
+
+    if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) {
+      throw Error(uploaded.error?.message || "ছবি Upload করা যায়নি।");
+    }
+
+    heroMessage("ছবি Upload হয়েছে। এখন সংরক্ষণ হচ্ছে...");
+
+    await api("/api/hero-slides", {
+      method: "POST",
+      body: JSON.stringify({
+        image_url: uploaded.secure_url,
+        object_key: uploaded.public_id,
+        alt_text: altInput?.value.trim() || ""
+      })
+    });
+
+    if (fileInput) fileInput.value = "";
+    if (altInput) altInput.value = "";
+
+    heroMessage("ছবি সফলভাবে Upload ও সংরক্ষণ হয়েছে।");
+
+    await loadHeroSlides();
+  } catch (e) {
+    heroMessage("Upload Error: " + e.message);
+  } finally {
+    uploadButton.disabled = false;
+  }
+}
+
+window.deleteHeroSlide = async id => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Hero Image Delete করতে পারবেন।");
+    return;
+  }
+
+  const slide = heroSlides.find(item => String(item.id) === String(id));
+
+  if (!slide) {
+    alert("ছবিটি পাওয়া যায়নি।");
+    return;
+  }
+
+  if (!confirm("এই Slider Image স্থায়ীভাবে Delete করবেন?")) return;
+
+  try {
+    heroMessage("ছবি Delete করার প্রস্তুতি চলছে...");
+
+    const signed = await api(
+      "/api/hero-slides/" + encodeURIComponent(id) + "/delete-sign",
+      {
+        method: "POST",
+        body: JSON.stringify({})
+      }
+    );
+
+    const cloudName = signed.cloud_name || signed.cloudName;
+    const apiKey = signed.api_key || signed.apiKey;
+    const timestamp = signed.timestamp;
+    const signature = signed.signature;
+    const publicId = signed.public_id || signed.object_key || slide.object_key;
+
+    if (!cloudName || !apiKey || !timestamp || !signature || !publicId) {
+      throw Error("Delete signature response অসম্পূর্ণ।");
+    }
+
+    const destroyUrl = signed.destroy_url ||
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`;
+
+    const form = new FormData();
+
+    form.append("public_id", publicId);
+    form.append("api_key", apiKey);
+    form.append("timestamp", String(timestamp));
+    form.append("signature", signature);
+
+    const destroyResponse = await fetch(destroyUrl, {
+      method: "POST",
+      body: form
+    });
+
+    const destroyed = await destroyResponse.json().catch(() => ({}));
+
+    if (!destroyResponse.ok || destroyed.result !== "ok") {
+      throw Error(destroyed.error?.message || "Cloudinary থেকে ছবি Delete করা যায়নি।");
+    }
+
+    await api("/api/hero-slides/" + encodeURIComponent(id), {
+      method: "DELETE"
+    });
+
+    heroMessage("ছবি সফলভাবে Delete হয়েছে।");
+
+    await loadHeroSlides();
+  } catch (e) {
+    heroMessage("Delete Error: " + e.message);
+  }
+};
+
+$("#heroUploadBtn")?.addEventListener("click", uploadHeroImage);
+
+$("#heroRefreshBtn")?.addEventListener("click", loadHeroSlides);
 
 /* COMMENTS */
 
