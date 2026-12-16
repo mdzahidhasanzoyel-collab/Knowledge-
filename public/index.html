@@ -54,50 +54,156 @@
   }
 }
 
-/* Mobile hero order: header > image > text */
+/* HERO SLIDER — ALL DEVICES */
+.hero-art{
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  min-width:0 !important;
+}
+
+.hero-slider{
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:relative !important;
+  width:100% !important;
+  min-width:0 !important;
+  aspect-ratio:4 / 3 !important;
+  min-height:280px !important;
+  overflow:hidden !important;
+  border-radius:20px !important;
+}
+
+.hero-slides-track{
+  display:block !important;
+  position:relative !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:inherit;
+}
+
+.hero-slide{
+  display:none;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+}
+
+.hero-slide.active{
+  display:block !important;
+}
+
+.hero-slide img,
+.hero-slides-track img{
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  object-fit:cover !important;
+  object-position:center !important;
+}
+
+.hero-slider-arrow{
+  z-index:5;
+}
+
+.hero-slider-dots{
+  z-index:6;
+}
+
+/* Do not show the default book illustration */
+.hero-fallback-art{
+  display:none !important;
+}
+
+/* MOBILE */
 @media(max-width:600px){
+
+  .topbar{
+    margin-bottom:0 !important;
+  }
+
   .hero{
     display:flex !important;
     flex-direction:column !important;
     align-items:stretch !important;
+    gap:0 !important;
+    margin-top:0 !important;
+    padding-top:6px !important;
   }
 
   .hero-art{
     order:1 !important;
+    display:block !important;
     width:100% !important;
     max-width:100% !important;
-    margin:0 0 22px !important;
-  }
-
-  .hero-copy{
-    order:2 !important;
-    width:100% !important;
+    margin:0 !important;
+    padding:0 !important;
   }
 
   .hero-slider{
     display:block !important;
     width:100% !important;
-    min-height:220px;
-    aspect-ratio: 4 / 3;
-    overflow:hidden;
-    position:relative;
-    border-radius:18px;
+    max-width:100% !important;
+    min-height:0 !important;
+    aspect-ratio:4 / 3 !important;
+    margin:0 !important;
+    border-radius:16px !important;
   }
 
   .hero-slides-track{
-    width:100%;
-    height:100%;
+    width:100% !important;
+    height:100% !important;
   }
 
+  .hero-slide{
+    width:100% !important;
+    height:100% !important;
+  }
+
+  .hero-slide img,
   .hero-slides-track img{
-    width:100%;
-    height:100%;
-    object-fit:cover;
-    display:block;
+    width:100% !important;
+    height:100% !important;
+    object-fit:cover !important;
+  }
+
+  /* Hide hero text only on mobile */
+  .hero-copy{
+    display:none !important;
   }
 
   .hero-fallback-art{
-    width:100%;
+    display:none !important;
+  }
+}
+
+/* DESKTOP AND LAPTOP */
+@media(min-width:601px){
+
+  .hero{
+    display:grid !important;
+  }
+
+  .hero-copy{
+    display:block !important;
+  }
+
+  .hero-art{
+    display:block !important;
+    visibility:visible !important;
+  }
+
+  .hero-slider{
+    display:block !important;
+    visibility:visible !important;
+    min-height:280px !important;
+  }
+
+  .hero-fallback-art{
+    display:none !important;
   }
 }
 </style>
@@ -173,8 +279,7 @@
     <div class="hero-art">
 
       <div id="heroSlider" class="hero-slider" aria-label="Homepage image slider">
-        <div id="heroSlidesTrack" class="hero-slides-track">
-        </div>
+        <div id="heroSlidesTrack" class="hero-slides-track"></div>
 
         <button type="button" id="heroPrevBtn" class="hero-slider-arrow hero-slider-prev" aria-label="Previous slide">
           <i data-lucide="chevron-left"></i>
