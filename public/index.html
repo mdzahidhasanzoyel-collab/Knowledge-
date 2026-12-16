@@ -49,7 +49,8 @@
     display:none !important;
   }
 }
-  /* Hide Admin Login on Laptop and Desktop only */
+
+/* Hide Admin Login on Laptop and Desktop only */
 @media (min-width:601px){
   .topbar .admin-link{
     display:none !important;
@@ -139,20 +140,56 @@
     </div>
 
     <div class="hero-art">
-      <div class="art-orbit"></div>
 
-      <div class="book-illustration">
-        <i data-lucide="book-open-check"></i>
-        <span>READ<br>GROW<br>INSPIRE</span>
+      <!-- Dynamic Hero Image Slider -->
+      <div id="heroSlider" class="hero-slider" aria-label="Homepage image slider">
+
+        <div id="heroSlidesTrack" class="hero-slides-track">
+          <!-- Active hero images will load here from the server -->
+        </div>
+
+        <button
+          type="button"
+          id="heroPrevBtn"
+          class="hero-slider-arrow hero-slider-prev"
+          aria-label="Previous slide">
+          <i data-lucide="chevron-left"></i>
+        </button>
+
+        <button
+          type="button"
+          id="heroNextBtn"
+          class="hero-slider-arrow hero-slider-next"
+          aria-label="Next slide">
+          <i data-lucide="chevron-right"></i>
+        </button>
+
+        <div
+          id="heroSliderDots"
+          class="hero-slider-dots"
+          aria-label="Choose slide">
+        </div>
+
       </div>
 
-      <div class="float-note note-one">
-        <i data-lucide="leaf"></i> Learn something
+      <!-- Original illustration remains as fallback -->
+      <div id="heroFallbackArt" class="hero-fallback-art">
+        <div class="art-orbit"></div>
+
+        <div class="book-illustration">
+          <i data-lucide="book-open-check"></i>
+          <span>READ<br>GROW<br>INSPIRE</span>
+        </div>
+
+        <div class="float-note note-one">
+          <i data-lucide="leaf"></i> Learn something
+        </div>
+
+        <div class="float-note note-two">
+          <i data-lucide="sparkles"></i> Every day
+        </div>
       </div>
 
-      <div class="float-note note-two">
-        <i data-lucide="sparkles"></i> Every day
-      </div>
     </div>
 
   </section>
