@@ -54,12 +54,28 @@
   }
 }
 
-/* HERO SLIDER — ALL DEVICES */
+/* FULL WIDTH HERO SLIDER */
+.hero{
+  display:block !important;
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+
+.hero-copy{
+  display:none !important;
+}
+
 .hero-art{
   display:block !important;
   visibility:visible !important;
   opacity:1 !important;
+  width:100% !important;
+  max-width:none !important;
   min-width:0 !important;
+  margin:0 !important;
+  padding:0 !important;
 }
 
 .hero-slider{
@@ -68,11 +84,12 @@
   opacity:1 !important;
   position:relative !important;
   width:100% !important;
+  max-width:none !important;
   min-width:0 !important;
-  aspect-ratio:4 / 3 !important;
+  aspect-ratio:16 / 6 !important;
   min-height:280px !important;
   overflow:hidden !important;
-  border-radius:20px !important;
+  border-radius:0 !important;
 }
 
 .hero-slides-track{
@@ -113,7 +130,6 @@
   z-index:6;
 }
 
-/* Do not show the default book illustration */
 .hero-fallback-art{
   display:none !important;
 }
@@ -121,21 +137,18 @@
 /* MOBILE */
 @media(max-width:600px){
 
-  .topbar{
-    margin-bottom:0 !important;
+  .hero{
+    display:block !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:0 !important;
   }
 
-  .hero{
-    display:flex !important;
-    flex-direction:column !important;
-    align-items:stretch !important;
-    gap:0 !important;
-    margin-top:0 !important;
-    padding-top:6px !important;
+  .hero-copy{
+    display:none !important;
   }
 
   .hero-art{
-    order:1 !important;
     display:block !important;
     width:100% !important;
     max-width:100% !important;
@@ -150,7 +163,7 @@
     min-height:0 !important;
     aspect-ratio:4 / 3 !important;
     margin:0 !important;
-    border-radius:16px !important;
+    border-radius:0 !important;
   }
 
   .hero-slides-track{
@@ -170,11 +183,6 @@
     object-fit:cover !important;
   }
 
-  /* Hide hero text only on mobile */
-  .hero-copy{
-    display:none !important;
-  }
-
   .hero-fallback-art{
     display:none !important;
   }
@@ -184,22 +192,27 @@
 @media(min-width:601px){
 
   .hero{
-    display:grid !important;
+    display:block !important;
+    width:100% !important;
+    max-width:none !important;
   }
 
   .hero-copy{
-    display:block !important;
+    display:none !important;
   }
 
   .hero-art{
     display:block !important;
-    visibility:visible !important;
+    width:100% !important;
+    max-width:none !important;
   }
 
   .hero-slider{
     display:block !important;
-    visibility:visible !important;
+    width:100% !important;
+    max-width:none !important;
     min-height:280px !important;
+    aspect-ratio:16 / 6 !important;
   }
 
   .hero-fallback-art{
@@ -245,36 +258,6 @@
 <main id="home">
 
   <section class="hero">
-
-    <div class="hero-copy">
-      <span class="eyebrow">
-        <span class="live-dot"></span>
-        <span data-bn="প্রতিদিন নতুন কিছু জানুন" data-en="Discover something new every day">প্রতিদিন নতুন কিছু জানুন</span>
-      </span>
-
-      <h1 data-bn="জানার আনন্দে <em>এগিয়ে চলুন।</em>" data-en="Keep moving forward with the <em>joy of learning.</em>">
-        জানার আনন্দে <em>এগিয়ে চলুন।</em>
-      </h1>
-
-      <p data-bn="জ্ঞান, প্রযুক্তি, জীবন, শিক্ষা ও অনুপ্রেরণার বাছাই করা লেখা—সব এক জায়গায়." data-en="Thoughtful reads on ReadOn, technology, life, education and inspiration—all in one place.">
-        জ্ঞান, প্রযুক্তি, জীবন, শিক্ষা ও অনুপ্রেরণার বাছাই করা লেখা—সব এক জায়গায়।
-      </p>
-
-      <a href="#latest" class="primary-btn">
-        <span data-bn="লেখা পড়া শুরু করুন" data-en="Explore articles">লেখা পড়া শুরু করুন</span>
-        <i data-lucide="arrow-up-right"></i>
-      </a>
-
-      <div class="hero-proof">
-        <span>
-          <i data-lucide="check-circle-2"></i>
-          <span data-bn="নিয়মিত নতুন লেখা" data-en="Fresh articles">নিয়মিত নতুন লেখা</span>
-        </span>
-        <span>
-          <i data-lucide="globe-2"></i> বাংলা ও English
-        </span>
-      </div>
-    </div>
 
     <div class="hero-art">
 
