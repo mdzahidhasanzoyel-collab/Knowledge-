@@ -4,9 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণার ঠিকানা।">
+<meta name="description" content="Knowledge — জ্ঞান, গল্প ও অনুপ্রেরণার ঠিকানা।">
 <meta name="theme-color" content="#16845b">
-<title>ReadOn — জ্ঞান ও অনুপ্রেরণা</title>
+<title>Knowledge — জ্ঞান ও অনুপ্রেরণা</title>
 
 <link rel="stylesheet" href="/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,7 +54,7 @@
   }
 }
 
-/* FULL WIDTH HERO SLIDER */
+/* FULL WIDTH HERO SLIDER - DESKTOP */
 .hero{
   display:block !important;
   width:100% !important;
@@ -134,7 +134,7 @@
   display:none !important;
 }
 
-/* MOBILE */
+/* MOBILE HERO */
 @media(max-width:600px){
 
   .hero{
@@ -158,12 +158,12 @@
 
   .hero-slider{
     display:block !important;
-    width:100% !important;
+    width:calc(100% - 28px) !important;
     max-width:100% !important;
     min-height:0 !important;
-    aspect-ratio:4 / 3 !important;
-    margin:0 !important;
-    border-radius:0 !important;
+    aspect-ratio:16 / 9 !important;
+    margin:12px auto !important;
+    border-radius:15px !important;
   }
 
   .hero-slides-track{
@@ -213,10 +213,133 @@
     max-width:none !important;
     min-height:280px !important;
     aspect-ratio:16 / 6 !important;
+    margin:0 !important;
+    border-radius:0 !important;
   }
 
   .hero-fallback-art{
     display:none !important;
+  }
+}
+
+/* WRITER DIRECTORY */
+.writers-section{
+  padding:55px 0;
+}
+
+.writers-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:20px;
+  margin-top:28px;
+}
+
+.writer-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  padding:25px 18px;
+  background:#fff;
+  border:1px solid #e7eee9;
+  border-radius:16px;
+  box-shadow:0 5px 22px rgba(20,60,40,.05);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+
+.writer-card:hover{
+  transform:translateY(-4px);
+  box-shadow:0 10px 28px rgba(20,60,40,.10);
+}
+
+.writer-card-photo{
+  width:88px;
+  height:88px;
+  border-radius:50%;
+  object-fit:cover;
+  background:#eaf7f0;
+  border:3px solid #eaf7f0;
+}
+
+.writer-card-placeholder{
+  width:88px;
+  height:88px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:#eaf7f0;
+  color:#16845b;
+}
+
+.writer-card-placeholder svg{
+  width:38px;
+  height:38px;
+}
+
+.writer-card h3{
+  margin:15px 0 5px;
+  font-size:18px;
+  color:#17231d;
+}
+
+.writer-card p{
+  margin:0;
+  color:#718078;
+  font-size:14px;
+  line-height:1.7;
+  overflow-wrap:anywhere;
+}
+
+.writer-card-link{
+  display:inline-block;
+  margin-top:14px;
+  padding:8px 17px;
+  border-radius:8px;
+  background:#16845b;
+  color:#fff;
+  font-size:13px;
+  font-weight:600;
+}
+
+.writer-card-link:hover{
+  background:#0e6545;
+}
+
+.writers-empty{
+  grid-column:1/-1;
+  text-align:center;
+  padding:25px;
+  color:#718078;
+  background:#f5faf7;
+  border-radius:12px;
+}
+
+@media(max-width:600px){
+  .writers-section{
+    padding:35px 0;
+  }
+
+  .writers-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+
+  .writer-card{
+    padding:18px 10px;
+  }
+
+  .writer-card-photo,
+  .writer-card-placeholder{
+    width:70px;
+    height:70px;
+  }
+
+  .writer-card h3{
+    font-size:15px;
+  }
+
+  .writer-card p{
+    font-size:12px;
   }
 }
 </style>
@@ -233,7 +356,7 @@
       </svg>
     </span>
     <span>
-      Read<span class="green">On</span>
+      Knowledge
       <small>জ্ঞান • গল্প • অনুপ্রেরণা</small>
     </span>
   </a>
@@ -241,6 +364,7 @@
   <nav>
     <a href="#home" data-bn="হোম" data-en="Home">হোম</a>
     <a href="#latest" data-bn="সর্বশেষ" data-en="Latest">সর্বশেষ</a>
+    <a href="#writers" data-bn="লেখক" data-en="Writers">লেখক</a>
     <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About">আমাদের সম্পর্কে</a>
   </nav>
 
@@ -258,7 +382,6 @@
 <main id="home">
 
   <section class="hero">
-
     <div class="hero-art">
 
       <div id="heroSlider" class="hero-slider" aria-label="Homepage image slider">
@@ -277,23 +400,19 @@
 
       <div id="heroFallbackArt" class="hero-fallback-art">
         <div class="art-orbit"></div>
-
         <div class="book-illustration">
           <i data-lucide="book-open-check"></i>
           <span>READ<br>GROW<br>INSPIRE</span>
         </div>
-
         <div class="float-note note-one">
           <i data-lucide="leaf"></i> Learn something
         </div>
-
         <div class="float-note note-two">
           <i data-lucide="sparkles"></i> Every day
         </div>
       </div>
 
     </div>
-
   </section>
 
   <section class="stats-strip">
@@ -314,7 +433,7 @@
   <section id="latest" class="section">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">READON JOURNAL</span>
+        <span class="eyebrow">KNOWLEDGE JOURNAL</span>
         <h2 data-bn="সর্বশেষ <em>লেখা</em>" data-en="Latest <em>articles</em>">
           সর্বশেষ <em>লেখা</em>
         </h2>
@@ -325,12 +444,31 @@
 
       <div class="search-box">
         <i data-lucide="search"></i>
-        <input id="searchInput" placeholder="লেখা খুঁজুন..." aria-label="Search articles">
+        <input id="searchInput" placeholder="লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." aria-label="Search articles">
       </div>
     </div>
 
     <div id="postsGrid" class="posts-grid">
       <div class="empty-state">লেখা লোড হচ্ছে...</div>
+    </div>
+  </section>
+
+  <!-- PUBLIC WRITER DIRECTORY -->
+  <section id="writers" class="section writers-section">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">KNOWLEDGE COMMUNITY</span>
+        <h2 data-bn="আমাদের <em>লেখকবৃন্দ</em>" data-en="Our <em>Writers</em>">
+          আমাদের <em>লেখকবৃন্দ</em>
+        </h2>
+        <p data-bn="যাঁরা তাঁদের জ্ঞান ও অভিজ্ঞতা ভাগ করে নেন।" data-en="Meet the people sharing their knowledge and experience.">
+          যাঁরা তাঁদের জ্ঞান ও অভিজ্ঞতা ভাগ করে নেন।
+        </p>
+      </div>
+    </div>
+
+    <div id="writersGrid" class="writers-grid">
+      <div class="writers-empty">লেখকদের তথ্য লোড হচ্ছে...</div>
     </div>
   </section>
 
@@ -340,12 +478,12 @@
     </div>
 
     <div>
-      <span class="eyebrow">ABOUT READON</span>
-      <h2 data-bn="জ্ঞান ভাগ করলে <em>বাড়ে।</em>" data-en="ReadOn grows when <em>shared.</em>">
+      <span class="eyebrow">ABOUT KNOWLEDGE</span>
+      <h2 data-bn="জ্ঞান ভাগ করলে <em>বাড়ে।</em>" data-en="Knowledge grows when <em>shared.</em>">
         জ্ঞান ভাগ করলে <em>বাড়ে।</em>
       </h2>
-      <p data-bn="ReadOn হলো শেখা, জানা ও চিন্তার একটি স্বাধীন ডিজিটাল পাঠাগার।" data-en="ReadOn is an independent digital journal for learning, ideas and thoughtful reading.">
-        ReadOn হলো শেখা, জানা ও চিন্তার একটি স্বাধীন ডিজিটাল পাঠাগার।
+      <p data-bn="Knowledge হলো শেখা, জানা ও চিন্তার একটি স্বাধীন ডিজিটাল পাঠাগার।" data-en="Knowledge is an independent digital journal for learning, ideas and thoughtful reading.">
+        Knowledge হলো শেখা, জানা ও চিন্তার একটি স্বাধীন ডিজিটাল পাঠাগার।
       </p>
     </div>
   </section>
@@ -360,13 +498,77 @@
         <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
       </svg>
     </span>
-    <span>Read<span class="green">On</span></span>
+    <span>Knowledge</span>
   </a>
 
-  <span>© <span id="year"></span> ReadOn. All rights reserved. | Developed by <a href="https://orvanta-technologies.mdzahidhasanzoyel.workers.dev/" target="_blank" rel="noopener noreferrer">Orvanta Technologies</a></span>
+  <span>© <span id="year"></span> Knowledge. All rights reserved. | Developed by <a href="https://orvanta-technologies.mdzahidhasanzoyel.workers.dev/" target="_blank" rel="noopener noreferrer">Orvanta Technologies</a></span>
 </footer>
 
 <script src="/app.js"></script>
+
+<script>
+/* PUBLIC WRITER DIRECTORY */
+(async function loadPublicWriters(){
+  const grid = document.getElementById("writersGrid");
+  if(!grid) return;
+
+  const escapeHTML = value => String(value || "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+
+  try{
+    const response = await fetch("/api/writers",{
+      method:"GET",
+      cache:"no-store",
+      headers:{"Accept":"application/json"}
+    });
+
+    if(!response.ok) throw new Error("Writer API unavailable");
+
+    const data = await response.json();
+    const writers = Array.isArray(data)
+      ? data
+      : (Array.isArray(data.writers) ? data.writers : []);
+
+    if(!writers.length){
+      grid.innerHTML = '<div class="writers-empty">এখনো কোনো Writer Profile প্রকাশিত হয়নি।</div>';
+      return;
+    }
+
+    grid.innerHTML = writers.map(writer => {
+      const id = writer.id || "";
+      const name = writer.display_name || writer.name || writer.email || "Writer";
+      const bio = writer.bio || "";
+      const photo = writer.photo_url || "";
+
+      const photoHTML = photo
+        ? `<img class="writer-card-photo" src="${escapeHTML(photo)}" alt="${escapeHTML(name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;writer-card-placeholder&quot;><i data-lucide=&quot;user-round&quot;></i></div>'">`
+        : `<div class="writer-card-placeholder"><i data-lucide="user-round"></i></div>`;
+
+      return `
+        <article class="writer-card">
+          ${photoHTML}
+          <h3>${escapeHTML(name)}</h3>
+          <p>${escapeHTML(bio)}</p>
+          <a class="writer-card-link" href="/writer.html?id=${encodeURIComponent(id)}">
+            প্রোফাইল দেখুন
+          </a>
+        </article>
+      `;
+    }).join("");
+
+    if(window.lucide) window.lucide.createIcons({root:grid});
+
+  }catch(error){
+    console.error("Writer directory error:",error);
+    grid.innerHTML = '<div class="writers-empty">লেখকদের তথ্য এখন লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</div>';
+  }
+})();
+</script>
 
 </body>
 </html>
