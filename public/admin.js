@@ -20,6 +20,7 @@ const permissionLabels = {
   reviews_view: "Reviews দেখা",
   reviews_delete: "Reviews Delete করা",
   users_manage: "Users দেখা ও তৈরি করা",
+  writer_profile_edit: "নিজের Writer Profile সম্পাদনা ও Photo পরিবর্তন",
   footer_manage: "Footer Management",
   settings_manage: "Settings Management"
 };
@@ -296,6 +297,8 @@ function go(page) {
   if (window.lucide) lucide.createIcons();
 }
 
+/* NAVIGATION */
+
 document.querySelectorAll(".nav[data-page]").forEach(b => {
   b.onclick = () => go(b.dataset.page);
 });
@@ -319,10 +322,7 @@ async function loadDashboard() {
     $("#mVisitors").textContent = d.visitors ?? 0;
     $("#mPosts").textContent = d.posts ?? 0;
     $("#mPublished").textContent = d.published ?? 0;
-
-    $("#mPendingComments").textContent =
-      d.pending_comments ?? 0;
-
+    $("#mPendingComments").textContent = d.pending_comments ?? 0;
     $("#mReviews").textContent = d.reviews ?? 0;
 
     $("#recentList").innerHTML = table(d.recent || []);
@@ -407,11 +407,9 @@ function table(rows) {
 
 function resetForm() {
   $("#postForm").reset();
-
   $("#postId").value = "";
   $("#category").value = "সাধারণ";
   $("#editorTitle").textContent = "Write a new article";
-
   msg("#editorMsg", "");
 }
 
@@ -531,7 +529,6 @@ async function savePost(status) {
     );
 
     resetForm();
-
     await loadPosts();
 
     if (has("dashboard_view")) loadDashboard();
@@ -567,7 +564,6 @@ async function loadHeroSlides() {
   try {
     const d = await api("/api/hero-slides");
     heroSlides = d.slides || [];
-
     renderHeroSlides();
   } catch (e) {
     if (list) {
@@ -656,14 +652,21 @@ async function uploadHeroImage() {
     });
 
     const uploadUrl = signed.upload_url;
-    const cloudName = signed.cloud_name || signed.cloudName;
     const apiKey = signed.api_key || signed.apiKey;
     const timestamp = signed.timestamp;
     const folder = signed.folder;
     const signature = signed.signature;
 
     if (!uploadUrl || !apiKey || !timestamp || !signature) {
-      throw Error("Upload signature response অসম্পূর্ণ।");
+      const missing = Array.isArray(signed.missing)
+        ? signed.missing.join(", ")
+        : "";
+      throw Error(
+        signed.error ||
+        (missing
+          ? "Backend configuration missing: " + missing
+          : "Upload signature response অসম্পূর্ণ।")
+      );
     }
 
     const form = new FormData();
@@ -785,7 +788,6 @@ window.deleteHeroSlide = async id => {
 };
 
 $("#heroUploadBtn")?.addEventListener("click", uploadHeroImage);
-
 $("#heroRefreshBtn")?.addEventListener("click", loadHeroSlides);
 
 /* COMMENTS */
