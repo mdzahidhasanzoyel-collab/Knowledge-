@@ -48,13 +48,13 @@ function setLang(next) {
 
   if (searchInput) {
     searchInput.placeholder =
-      lang === "bn" ? "লেখা খুঁজুন..." : "Search articles...";
+      lang === "bn" ? "লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." : "Search articles, categories or writers...";
   }
 
   renderPosts(searchInput?.value || "");
 }
 
-/* Article rendering */
+/* Article search */
 function renderPosts(query = "") {
   if (!grid) return;
 
@@ -67,8 +67,18 @@ function renderPosts(query = "") {
           post.title_en,
           post.category,
           post.excerpt_bn,
-          post.excerpt_en
-        ].join(" ").toLowerCase();
+          post.excerpt_en,
+          post.author_name,
+          post.writer_name,
+          post.display_name,
+          post.writer?.display_name,
+          post.writer?.name,
+          post.author?.display_name,
+          post.author?.name
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
 
         return searchable.includes(q);
       })
@@ -78,8 +88,8 @@ function renderPosts(query = "") {
     grid.innerHTML = `
       <div class="empty-state">
         ${lang === "bn"
-          ? "এখনো কোনো লেখা প্রকাশিত হয়নি।"
-          : "No articles published yet."}
+          ? "আপনার খোঁজের সঙ্গে মিলে এমন কোনো লেখা পাওয়া যায়নি।"
+          : "No matching articles found."}
       </div>
     `;
     return;
@@ -104,6 +114,14 @@ function renderPosts(query = "") {
       ? `<img src="${esc(post.image)}" alt="" loading="lazy" decoding="async">`
       : `<i data-lucide="book-open"></i>`;
 
+    const authorName =
+      post.writer_name ||
+      post.display_name ||
+      post.author_name ||
+      post.writer?.display_name ||
+      post.author?.display_name ||
+      "";
+
     return `
       <article class="post-card">
         <div class="post-image">${image}</div>
@@ -115,6 +133,12 @@ function renderPosts(query = "") {
             <span>${date}</span>
             <span>${Number(post.views) || 0} ${lang === "bn" ? "ভিউ" : "views"}</span>
           </div>
+          ${authorName ? `
+            <div class="post-author">
+              ${lang === "bn" ? "লেখক:" : "By:"}
+              ${esc(authorName)}
+            </div>
+          ` : ""}
           <a class="read-more" href="/article.html?slug=${encodeURIComponent(post.slug || "")}">
             ${lang === "bn" ? "বিস্তারিত পড়ুন" : "Read article"}
             <i data-lucide="arrow-up-right"></i>
