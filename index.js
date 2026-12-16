@@ -1,3 +1,4 @@
+
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -22,6 +23,15 @@ async function digest(value) {
   return hex(
     await crypto.subtle.digest(
       "SHA-256",
+      new TextEncoder().encode(value)
+    )
+  );
+}
+
+async function sha1(value) {
+  return hex(
+    await crypto.subtle.digest(
+      "SHA-1",
       new TextEncoder().encode(value)
     )
   );
@@ -79,7 +89,6 @@ function getCookie(req, name) {
   return item ? item.slice(name.length + 1) : "";
 }
 
-// Permission keys that Main Admin can grant individually.
 const PERMISSION_KEYS = [
   "dashboard_view",
   "article_write",
@@ -213,6 +222,17 @@ async function getPublishedPost(env, slug) {
     .first();
 }
 
+// Cloudinary signature helper.
+// The API Secret never leaves the Worker.
+async function cloudinarySignature(params, secret) {
+  const canonical = Object.keys(params)
+    .sort()
+    .map(key => `${key}=${params[key]}`)
+    .join("&");
+
+  return sha1(canonical + secret);
+}
+
 async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
@@ -225,6 +245,20 @@ async function handleApi(req, env, url) {
       ok: true,
       service: "Knowledge API",
       database: "connected"
+    });
+  }
+
+  // Public Hero Slider
+  if (path === "/api/hero-slides" && method === "GET") {
+    const rows = await env.DB.prepare(`
+      SELECT id, image_url, alt_text, sort_order
+      FROM hero_slides
+      WHERE active = 1
+      ORDER BY sort_order ASC, created_at DESC
+    `).all();
+
+    return json({
+      slides: rows.results || []
     });
   }
 
@@ -770,6 +804,207 @@ async function handleApi(req, env, url) {
     return json({ error: "Unauthorized" }, 401);
   }
 
+  // Main Admin only: generate Cloudinary upload signature.
+  if (path === "/api/hero-slides/sign" && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Hero Image Upload করতে পারবেন।");
+    }
+
+    if (
+      !env.CLOUDINARY_CLOUD_NAME ||
+      !env.CLOUDINARY_API_KEY ||
+      !env.CLOUDINARY_API_SECRET
+    ) {
+      return json({
+        error: "Cloudinary configuration is incomplete."
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/hero";
+
+    const params = {
+      folder,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // Main Admin only: save uploaded Cloudinary image information.
+  if (path === "/api/hero-slides" && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden();
+    }
+
+    const data = await body(req);
+
+    const imageUrl = String(data.image_url || "").trim();
+    const publicId = String(data.object_key || "").trim();
+    const altText = String(data.alt_text || "").trim().slice(0, 200);
+
+    const expectedPrefix =
+      `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+
+    if (
+      !imageUrl.startsWith(expectedPrefix) ||
+      !publicId ||
+      publicId.length > 300
+    ) {
+      return json({
+        error: "Invalid Cloudinary image information."
+      }, 400);
+    }
+
+    const last = await env.DB.prepare(`
+      SELECT COALESCE(MAX(sort_order), -1) AS last_order
+      FROM hero_slides
+    `).first();
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO hero_slides (
+        id, image_url, object_key, alt_text, sort_order, active
+      )
+      VALUES (?, ?, ?, ?, ?, 1)
+    `)
+      .bind(
+        id,
+        imageUrl,
+        publicId,
+        altText,
+        Number(last?.last_order || 0) + 1
+      )
+      .run();
+
+    return json({
+      ok: true,
+      id,
+      message: "Hero Image সফলভাবে সংরক্ষণ হয়েছে।"
+    }, 201);
+  }
+
+  // Main Admin only: update slider order and active status.
+  if (path === "/api/hero-slides/order" && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden();
+    }
+
+    const data = await body(req);
+    const slides = data.slides;
+
+    if (!Array.isArray(slides) || slides.length > 50) {
+      return json({ error: "Invalid slider order." }, 400);
+    }
+
+    const statements = [];
+
+    for (let i = 0; i < slides.length; i++) {
+      const slide = slides[i];
+
+      if (!slide || typeof slide.id !== "string") continue;
+
+      statements.push(
+        env.DB.prepare(`
+          UPDATE hero_slides
+          SET sort_order = ?, active = ?
+          WHERE id = ?
+        `).bind(
+          i,
+          slide.active === false ? 0 : 1,
+          slide.id
+        )
+      );
+    }
+
+    if (statements.length) {
+      await env.DB.batch(statements);
+    }
+
+    return json({ ok: true });
+  }
+
+  // Main Admin only: generate Cloudinary deletion signature.
+  const heroDeleteSignMatch = path.match(
+    /^\/api\/hero-slides\/([^/]+)\/delete-sign$/
+  );
+
+  if (heroDeleteSignMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden();
+    }
+
+    const id = decodeURIComponent(heroDeleteSignMatch[1]);
+
+    const slide = await env.DB.prepare(`
+      SELECT object_key
+      FROM hero_slides
+      WHERE id = ?
+    `)
+      .bind(id)
+      .first();
+
+    if (!slide) {
+      return json({ error: "Hero Image not found." }, 404);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const params = {
+      public_id: slide.object_key,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      public_id: slide.object_key,
+      timestamp,
+      signature
+    });
+  }
+
+  // Main Admin only: remove slide record after Cloudinary deletion.
+  const heroDeleteMatch = path.match(/^\/api\/hero-slides\/([^/]+)$/);
+
+  if (heroDeleteMatch && method === "DELETE") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden();
+    }
+
+    const id = decodeURIComponent(heroDeleteMatch[1]);
+
+    await env.DB.prepare(`
+      DELETE FROM hero_slides
+      WHERE id = ?
+    `)
+      .bind(id)
+      .run();
+
+    return json({ ok: true });
+  }
+
   // Reply to an approved comment
   const commentReplyMatch = path.match(
     /^\/api\/comments\/([^/]+)\/replies$/
@@ -1070,7 +1305,6 @@ async function handleApi(req, env, url) {
       .replace(/[^\p{L}\p{N}-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || id.slice(0, 8);
 
-    // Only Main Admin or users with article_publish can publish.
     const status =
       p.status === "published" && can(admin, env, "article_publish")
         ? "published"
@@ -1256,7 +1490,6 @@ async function handleApi(req, env, url) {
       }, 400);
     }
 
-    // Only Main Admin can create another admin account.
     const role =
       isMainAdmin(admin, env) && p.role === "admin"
         ? "admin"
@@ -1308,7 +1541,6 @@ async function handleApi(req, env, url) {
       return json({ error: "User not found" }, 404);
     }
 
-    // Main Admin's own permissions cannot be changed through this endpoint.
     if (isMainAdmin(target, env)) {
       return forbidden("Main Admin-এর Permission পরিবর্তন করা যাবে না।");
     }
