@@ -29,7 +29,6 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
   font-size:23px;font-weight:700;
 }
 
-/* SAME SMALL WHITE OPEN BOOK LOGO */
 .brand-mark{
   display:grid;
   place-items:center;
@@ -148,6 +147,89 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
 .reader-date{font-size:12px;color:#9aa49d}
 .empty-message{color:#87938a;padding:15px 0}
 
+/* COMMENT REPLIES */
+.comment-replies{
+  margin:15px 0 0 15px;
+  padding-left:16px;
+  border-left:3px solid #dcefe3;
+}
+.reply-item{
+  background:#f7fbf8;
+  border:1px solid #e8f1e9;
+  border-radius:10px;
+  padding:12px 14px;
+  margin:10px 0;
+}
+.reply-heading{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.reply-badge{
+  display:inline-block;
+  background:#e8f6ed;
+  color:#16845b;
+  border-radius:20px;
+  padding:2px 9px;
+  font-size:11px;
+  font-weight:600;
+}
+.reply-item p{
+  margin:8px 0 5px;
+  color:#526258;
+  line-height:1.8;
+  overflow-wrap:anywhere;
+}
+.reply-form{
+  margin-top:14px;
+  padding:13px;
+  background:#f8fbf8;
+  border:1px solid #e9f0e9;
+  border-radius:10px;
+}
+.reply-form label{
+  display:block;
+  font-weight:600;
+  color:#344b3c;
+  margin-bottom:7px;
+  font-size:14px;
+}
+.reply-form textarea{
+  display:block;
+  width:100%;
+  min-height:75px;
+  resize:vertical;
+  padding:10px 12px;
+  border:1px solid #dce7de;
+  border-radius:8px;
+  background:#fff;
+  color:#26352d;
+  font-family:inherit;
+  font-size:14px;
+  outline:none;
+}
+.reply-form textarea:focus{border-color:#159765}
+.reply-btn{
+  border:0;
+  border-radius:8px;
+  background:#16845b;
+  color:#fff;
+  padding:8px 15px;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  margin-top:9px;
+}
+.reply-btn:disabled{opacity:.6;cursor:not-allowed}
+.reply-message{
+  margin-top:8px;
+  font-size:13px;
+  color:#16845b;
+}
+.reply-message.error-message{color:#bd3d3d}
+
 @media(max-width:600px){
   .topbar{padding:11px 14px}
   .brand{font-size:20px}
@@ -160,6 +242,8 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
   .article-body{font-size:17px;line-height:1.95}
   .reader-form{padding:15px}
   .reader-section h2{font-size:22px}
+  .comment-replies{margin-left:7px;padding-left:10px}
+  .reply-form{padding:11px}
 }
 </style>
 </head>
@@ -505,7 +589,7 @@ async function loadReviews(){
   }
 }
 
-/* LOAD COMMENTS */
+/* LOAD COMMENTS AND REPLIES */
 async function loadComments(){
   const list = document.querySelector("#commentsList");
   if(!list)return;
@@ -513,7 +597,12 @@ async function loadComments(){
   try{
     const response = await fetch(
       `/api/posts/${encodeURIComponent(currentSlug)}/comments`,
-      {headers:{"Accept":"application/json"}}
+      {
+        method:"GET",
+        headers:{"Accept":"application/json"},
+        cache:"no-store",
+        credentials:"same-origin"
+      }
     );
 
     const data = await response.json();
@@ -528,13 +617,112 @@ async function loadComments(){
       return;
     }
 
-    list.innerHTML = comments.map(c => `
-      <div class="reader-item">
-        <strong>${esc(c.name)}</strong>
-        <p>${esc(c.comment)}</p>
-        <div class="reader-date">${esc(formatDate(c.created_at))}</div>
-      </div>
-    `).join("");
+    list.innerHTML = comments.map(c => {
+      const replies = Array.isArray(c.replies) ? c.replies : [];
+
+      // Backend permission flag: top-level or per-comment.
+      const canReply = Boolean(data.can_reply || c.can_reply);
+
+      const repliesHtml = replies.length
+        ? replies.map(r => `
+            <div class="reply-item">
+              <div class="reply-heading">
+                <strong>${esc(r.name || (lang === "bn" ? "লেখক" : "Author"))}</strong>
+                <span class="reply-badge">${lang === "bn" ? "উত্তর" : "Reply"}</span>
+              </div>
+              <p>${esc(r.reply || "")}</p>
+              <div class="reader-date">${esc(formatDate(r.created_at))}</div>
+            </div>
+          `).join("")
+        : "";
+
+      const replyForm = canReply ? `
+        <form class="reply-form" data-comment-id="${esc(c.id)}">
+          <label>${lang === "bn" ? "এই মন্তব্যের উত্তর দিন" : "Reply to this comment"}</label>
+          <textarea name="reply" maxlength="2000" required
+            placeholder="${lang === "bn" ? "আপনার উত্তর লিখুন..." : "Write your reply..."}"></textarea>
+          <button class="reply-btn" type="submit">
+            ${lang === "bn" ? "উত্তর প্রকাশ করুন" : "Publish Reply"}
+          </button>
+          <div class="reply-message" aria-live="polite"></div>
+        </form>
+      ` : "";
+
+      return `
+        <div class="reader-item">
+          <strong>${esc(c.name)}</strong>
+          <p>${esc(c.comment)}</p>
+          <div class="reader-date">${esc(formatDate(c.created_at))}</div>
+
+          ${replies.length || canReply ? `
+            <div class="comment-replies">
+              ${repliesHtml}
+              ${replyForm}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
+
+    // Event delegation: attach only once to the comments list.
+    if(!list.dataset.replyHandler){
+      list.dataset.replyHandler = "true";
+
+      list.addEventListener("submit",async event => {
+        const form = event.target.closest(".reply-form");
+        if(!form)return;
+
+        event.preventDefault();
+
+        const commentId = form.dataset.commentId;
+        const textarea = form.querySelector('textarea[name="reply"]');
+        const button = form.querySelector(".reply-btn");
+        const message = form.querySelector(".reply-message");
+        const reply = textarea.value.trim();
+
+        if(!reply){
+          message.textContent = lang === "bn"
+            ? "উত্তর লিখুন।"
+            : "Please write a reply.";
+          message.classList.add("error-message");
+          return;
+        }
+
+        button.disabled = true;
+        message.classList.remove("error-message");
+        message.textContent = lang === "bn" ? "উত্তর প্রকাশ হচ্ছে..." : "Publishing reply...";
+
+        try{
+          const result = await fetch(
+            `/api/comments/${encodeURIComponent(commentId)}/replies`,
+            {
+              method:"POST",
+              headers:{"content-type":"application/json"},
+              credentials:"same-origin",
+              body:JSON.stringify({reply})
+            }
+          );
+
+          const resultData = await result.json().catch(() => ({}));
+          if(!result.ok){
+            throw new Error(resultData.error || (
+              lang === "bn"
+                ? "উত্তর প্রকাশ করা যায়নি। আপনার অনুমতি আছে কি না যাচাই করুন।"
+                : "Could not publish reply. Please check your permission."
+            ));
+          }
+
+          await loadComments();
+
+        }catch(error){
+          message.textContent = error.message || (
+            lang === "bn" ? "উত্তর প্রকাশ করা যায়নি।" : "Could not publish reply."
+          );
+          message.classList.add("error-message");
+          button.disabled = false;
+        }
+      });
+    }
 
   }catch(error){
     console.error("COMMENTS LOAD ERROR:",error);
