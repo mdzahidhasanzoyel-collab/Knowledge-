@@ -224,7 +224,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 
 /* =========================================
-   READON — MOBILE HORIZONTAL SCROLL FIX
+   KNOWLEDGE — MOBILE HORIZONTAL SCROLL FIX
    Preserve all existing admin styles
 ========================================= */
 
@@ -601,5 +601,181 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
   .hero-slide-info {
     padding: 12px;
+  }
+}
+
+/* =========================================
+   WRITER PROFILE — ADMIN DESIGN
+========================================= */
+
+.writer-profile-panel {
+  width: 100%;
+  max-width: 850px;
+  margin: 22px auto 5px;
+  padding: 22px;
+  border: 1px solid #e4eee7;
+  border-radius: 14px;
+  background: linear-gradient(145deg,#f7fbf8,#fff);
+}
+
+.writer-profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+  margin-bottom: 22px;
+  border: 1px solid #e5eee7;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.writer-profile-preview img {
+  display: block;
+  flex: 0 0 120px;
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid #eaf6ef;
+  background: #edf4ef;
+}
+
+.writer-profile-preview strong {
+  display: block;
+  color: #183c2a;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.writer-profile-preview p {
+  margin: 7px 0 0;
+  color: #77867d;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+#writerProfileForm {
+  width: 100%;
+}
+
+#writerProfileForm label {
+  display: block;
+  margin: 16px 0 7px;
+  color: #405b49;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#writerProfileForm input,
+#writerProfileForm textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #dfe9e2;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: 14px "Hind Siliguri",sans-serif;
+  outline-color: var(--green);
+}
+
+#writerProfileForm textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+#writerProfileForm input:focus,
+#writerProfileForm textarea:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #16845b12;
+}
+
+#profileSaveBtn {
+  min-height: 44px;
+  padding: 11px 24px;
+  box-shadow: 0 5px 15px #16845b18;
+}
+
+#profileSaveBtn:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+#profileMsg {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+@media(max-width:700px) {
+  .writer-profile-panel {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 11px;
+  }
+
+  .writer-profile-preview {
+    align-items: center;
+    gap: 13px;
+    padding: 13px;
+    margin-bottom: 16px;
+  }
+
+  .writer-profile-preview img {
+    flex-basis: 82px;
+    width: 82px;
+    height: 82px;
+    border-width: 3px;
+  }
+
+  .writer-profile-preview strong {
+    font-size: 16px;
+  }
+
+  .writer-profile-preview p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  #writerProfileForm label {
+    margin-top: 14px;
+  }
+
+  #writerProfileForm input,
+  #writerProfileForm textarea {
+    font-size: 16px;
+  }
+
+  #writerProfileForm .form-actions {
+    display: flex;
+    justify-content: stretch;
+  }
+
+  #profileSaveBtn {
+    width: 100%;
+    min-height: 46px;
+  }
+}
+
+@media(max-width:380px) {
+  .writer-profile-panel {
+    padding: 11px;
+  }
+
+  .writer-profile-preview {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .writer-profile-preview img {
+    flex-basis: 68px;
+    width: 68px;
+    height: 68px;
+  }
+
+  .writer-profile-preview strong {
+    font-size: 14px;
   }
 }
