@@ -4,7 +4,7 @@
 /* =========================================
    KNOWLEDGE — OPTIMIZED FRONTEND
    Existing features and API endpoints preserved
-   Hero Image Slider added
+   Hero Image Slider — Improved
 ========================================= */
 
 let lang = localStorage.getItem("knowledge_lang") || "bn";
@@ -159,7 +159,8 @@ async function load() {
 
   try {
     const response = await fetch("/api/posts", {
-      signal: controller.signal
+      signal: controller.signal,
+      cache: "no-store"
     });
 
     if (!response.ok) {
@@ -204,23 +205,55 @@ const heroTrack = $("#heroSlidesTrack");
 const heroDots = $("#heroSliderDots");
 const heroFallback = $("#heroFallbackArt");
 
+/* Read image URL from different API field names */
 function getHeroImageUrl(slide) {
-  return slide?.image_url || slide?.image || slide?.url || "";
+  if (!slide || typeof slide !== "object") return "";
+
+  return (
+    slide.image_url ||
+    slide.image ||
+    slide.url ||
+    slide.src ||
+    slide.secure_url ||
+    ""
+  ).toString().trim();
 }
 
+/* Normalize active status */
 function isHeroSlideActive(slide) {
-  if (slide.active === undefined || slide.active === null) {
+  if (!slide || typeof slide !== "object") return false;
+
+  const value =
+    slide.active ??
+    slide.is_active ??
+    slide.status ??
+    slide.enabled;
+
+  if (value === undefined || value === null || value === "") {
     return true;
   }
 
-  return (
-    slide.active === true ||
-    slide.active === 1 ||
-    slide.active === "1" ||
-    slide.active === "active"
-  );
+  if (typeof value === "boolean") {
+    return value;
+  }
+
+  if (typeof value === "number") {
+    return value === 1;
+  }
+
+  const normalized = String(value).trim().toLowerCase();
+
+  return [
+    "1",
+    "true",
+    "active",
+    "enabled",
+    "published",
+    "yes"
+  ].includes(normalized);
 }
 
+/* Validate image URL */
 function validHeroImageUrl(value) {
   if (typeof value !== "string" || !value.trim()) {
     return false;
@@ -228,12 +261,54 @@ function validHeroImageUrl(value) {
 
   try {
     const url = new URL(value, window.location.origin);
-    return url.protocol === "https:" || url.protocol === "http:";
+
+    return (
+      url.protocol === "https:" ||
+      url.protocol === "http:"
+    );
   } catch {
     return false;
   }
 }
 
+/* Extract slides from different API response structures */
+function extractHeroSlides(data) {
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (!data || typeof data !== "object") {
+    return [];
+  }
+
+  if (Array.isArray(data.slides)) {
+    return data.slides;
+  }
+
+  if (Array.isArray(data.data)) {
+    return data.data;
+  }
+
+  if (Array.isArray(data.results)) {
+    return data.results;
+  }
+
+  if (Array.isArray(data.items)) {
+    return data.items;
+  }
+
+  if (data.data && typeof data.data === "object") {
+    return extractHeroSlides(data.data);
+  }
+
+  if (data.result && typeof data.result === "object") {
+    return extractHeroSlides(data.result);
+  }
+
+  return [];
+}
+
+/* Stop autoplay */
 function stopHeroAutoPlay() {
   if (heroAutoPlay) {
     clearInterval(heroAutoPlay);
@@ -241,16 +316,20 @@ function stopHeroAutoPlay() {
   }
 }
 
+/* Start autoplay */
 function startHeroAutoPlay() {
   stopHeroAutoPlay();
 
   if (heroSlides.length <= 1) return;
+
+  if (document.hidden) return;
 
   heroAutoPlay = setInterval(() => {
     showHeroSlide(heroCurrentIndex + 1);
   }, 5000);
 }
 
+/* Show selected slide */
 function showHeroSlide(index) {
   if (!heroTrack || !heroSlides.length) return;
 
@@ -266,6 +345,7 @@ function showHeroSlide(index) {
 
   dots.forEach((dot, i) => {
     dot.classList.toggle("active", i === heroCurrentIndex);
+
     dot.setAttribute(
       "aria-current",
       i === heroCurrentIndex ? "true" : "false"
@@ -273,6 +353,7 @@ function showHeroSlide(index) {
   });
 }
 
+/* Render slides */
 function renderHeroSlides() {
   if (!heroTrack || !heroSlider) return;
 
@@ -289,14 +370,20 @@ function renderHeroSlides() {
       heroFallback.style.display = "";
     }
 
-    const arrows = heroSlider.querySelectorAll(".hero-slider-arrow");
-    arrows.forEach(button => {
+    heroSlider.querySelectorAll(".hero-slider-arrow").forEach(button => {
       button.style.display = "none";
     });
+
+    const previous = $("#heroPrevBtn");
+    const next = $("#heroNextBtn");
+
+    if (previous) previous.style.display = "none";
+    if (next) next.style.display = "none";
 
     return;
   }
 
+  /* Hide fallback when uploaded images exist */
   if (heroFallback) {
     heroFallback.style.display = "none";
   }
@@ -305,14 +392,28 @@ function renderHeroSlides() {
     const imageUrl = getHeroImageUrl(slide);
 
     const slideElement = document.createElement("div");
+
     slideElement.className =
       "hero-slide" + (index === 0 ? " active" : "");
 
     const image = document.createElement("img");
+
     image.src = imageUrl;
-    image.alt = slide.alt_text || "Knowledge featured image";
+    image.alt =
+      slide.alt_text ||
+      slide.alt ||
+      "Knowledge featured image";
+
     image.loading = index === 0 ? "eager" : "lazy";
     image.decoding = "async";
+
+    image.addEventListener("error", () => {
+      console.warn("Hero image failed to load:", imageUrl);
+
+      heroSlides = heroSlides.filter(item => item !== slide);
+
+      renderHeroSlides();
+    }, { once: true });
 
     slideElement.appendChild(image);
     heroTrack.appendChild(slideElement);
@@ -321,6 +422,7 @@ function renderHeroSlides() {
       const dot = document.createElement("button");
 
       dot.type = "button";
+
       dot.className =
         "hero-slider-dot" + (index === 0 ? " active" : "");
 
@@ -343,74 +445,96 @@ function renderHeroSlides() {
     }
   });
 
+  /* Show arrows only when multiple slides exist */
   const arrows = heroSlider.querySelectorAll(".hero-slider-arrow");
 
   arrows.forEach(button => {
     button.style.display = heroSlides.length > 1 ? "" : "none";
   });
 
+  const previous = $("#heroPrevBtn");
+  const next = $("#heroNextBtn");
+
+  if (previous) {
+    previous.style.display = heroSlides.length > 1 ? "" : "none";
+  }
+
+  if (next) {
+    next.style.display = heroSlides.length > 1 ? "" : "none";
+  }
+
   heroCurrentIndex = 0;
 
   startHeroAutoPlay();
 }
 
+/* Load hero images from backend */
 async function loadHeroSlides() {
   if (!heroSlider || !heroTrack) return;
 
   try {
     const response = await fetch("/api/hero-slides", {
-      cache: "no-store"
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        "Accept": "application/json"
+      }
     });
 
     if (!response.ok) {
-      throw new Error("Hero slides could not be loaded.");
+      throw new Error(
+        `Hero API returned HTTP ${response.status}`
+      );
     }
 
     const data = await response.json();
 
-    let slides = Array.isArray(data)
-      ? data
-      : Array.isArray(data.slides)
-        ? data.slides
-        : Array.isArray(data.data)
-          ? data.data
-          : [];
+    const slides = extractHeroSlides(data);
 
     heroSlides = slides
       .filter(slide => {
+        const imageUrl = getHeroImageUrl(slide);
+
         return (
           slide &&
           isHeroSlideActive(slide) &&
-          validHeroImageUrl(getHeroImageUrl(slide))
+          validHeroImageUrl(imageUrl)
         );
       })
       .sort((a, b) => {
-        return (
-          (Number(a.sort_order) || 0) -
-          (Number(b.sort_order) || 0)
+        const orderA = Number(
+          a.sort_order ?? a.position ?? a.display_order ?? 0
         );
+
+        const orderB = Number(
+          b.sort_order ?? b.position ?? b.display_order ?? 0
+        );
+
+        return orderA - orderB;
       });
+
+    console.log("Knowledge hero slides loaded:", heroSlides.length);
 
     renderHeroSlides();
 
   } catch (error) {
-    console.warn("Hero slider:", error);
+    console.error("Knowledge hero slider error:", error);
 
     heroSlides = [];
     renderHeroSlides();
   }
 }
 
-/* Hero slider previous/next buttons */
+/* Hero previous/next buttons */
 if (heroSlider) {
   const previousButton =
     heroSlider.querySelector(
-      '[data-hero-prev], .hero-slider-prev, .hero-slider-arrow.prev'
+      '#heroPrevBtn, [data-hero-prev], .hero-slider-prev, .hero-slider-arrow.prev'
     );
 
   const nextButton =
     heroSlider.querySelector(
-      '[data-hero-next], .hero-slider-next, .hero-slider-arrow.next'
+      '#heroNextBtn, [data-hero-next], .hero-slider-next, .hero-slider-arrow.next'
     );
 
   if (previousButton) {
@@ -476,6 +600,7 @@ if (menuBtn && nav) {
     const isOpen = nav.classList.toggle("open");
 
     menuBtn.setAttribute("aria-expanded", String(isOpen));
+
     menuBtn.setAttribute(
       "aria-label",
       isOpen ? "Close menu" : "Open menu"
@@ -485,6 +610,7 @@ if (menuBtn && nav) {
   nav.querySelectorAll("a").forEach(link => {
     link.addEventListener("click", () => {
       nav.classList.remove("open");
+
       menuBtn.setAttribute("aria-expanded", "false");
       menuBtn.setAttribute("aria-label", "Open menu");
     });
