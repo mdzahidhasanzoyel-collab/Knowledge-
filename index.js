@@ -1,4 +1,3 @@
-
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -91,6 +90,7 @@ const PERMISSION_KEYS = [
   "comments_view",
   "comments_moderate",
   "comments_delete",
+  "comment_reply",
   "reviews_view",
   "reviews_delete",
   "users_manage",
@@ -452,14 +452,15 @@ async function handleApi(req, env, url) {
     });
   }
 
-  // Public comments for one article
+  // Public comments and replies for one article
   const commentsMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
 
   if (commentsMatch && method === "GET") {
     const slug = decodeURIComponent(commentsMatch[1]);
 
     const post = await env.DB.prepare(`
-      SELECT id FROM posts
+      SELECT id, author_id
+      FROM posts
       WHERE slug = ? AND status = 'published'
     `)
       .bind(slug)
@@ -468,6 +469,17 @@ async function handleApi(req, env, url) {
     if (!post) {
       return json({ error: "Post not found" }, 404);
     }
+
+    const viewer = await auth(req, env);
+
+    const canReply = Boolean(
+      viewer &&
+      (
+        isMainAdmin(viewer, env) ||
+        post.author_id === viewer.id ||
+        can(viewer, env, "comment_reply")
+      )
+    );
 
     const rows = await env.DB.prepare(`
       SELECT id, name, comment, created_at
@@ -479,8 +491,44 @@ async function handleApi(req, env, url) {
       .bind(post.id)
       .all();
 
+    const comments = rows.results || [];
+
+    const replyRows = await env.DB.prepare(`
+      SELECT
+        id,
+        comment_id,
+        name,
+        reply,
+        created_at
+      FROM comment_replies
+      WHERE post_id = ?
+      ORDER BY created_at ASC
+      LIMIT 500
+    `)
+      .bind(post.id)
+      .all();
+
+    const replyMap = {};
+
+    for (const reply of replyRows.results || []) {
+      if (!replyMap[reply.comment_id]) {
+        replyMap[reply.comment_id] = [];
+      }
+
+      replyMap[reply.comment_id].push({
+        id: reply.id,
+        name: reply.name,
+        reply: reply.reply,
+        created_at: reply.created_at
+      });
+    }
+
     return json({
-      comments: rows.results || []
+      comments: comments.map(comment => ({
+        ...comment,
+        replies: replyMap[comment.id] || [],
+        can_reply: canReply
+      }))
     });
   }
 
@@ -720,6 +768,106 @@ async function handleApi(req, env, url) {
 
   if (!admin) {
     return json({ error: "Unauthorized" }, 401);
+  }
+
+  // Reply to an approved comment
+  const commentReplyMatch = path.match(
+    /^\/api\/comments\/([^/]+)\/replies$/
+  );
+
+  if (commentReplyMatch && method === "POST") {
+    const commentId = decodeURIComponent(commentReplyMatch[1]);
+
+    const data = await body(req);
+    const reply = String(data.reply || "").trim();
+
+    if (!reply) {
+      return json({
+        error: "Reply লিখুন।"
+      }, 400);
+    }
+
+    if (reply.length > 3000) {
+      return json({
+        error: "Reply সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    const comment = await env.DB.prepare(`
+      SELECT
+        comments.id,
+        comments.post_id,
+        comments.status,
+        posts.slug,
+        posts.status AS post_status,
+        posts.author_id,
+        posts.author_name
+      FROM comments
+      JOIN posts ON posts.id = comments.post_id
+      WHERE comments.id = ?
+    `)
+      .bind(commentId)
+      .first();
+
+    if (!comment) {
+      return json({
+        error: "Comment not found"
+      }, 404);
+    }
+
+    if (
+      comment.status !== "approved" ||
+      comment.post_status !== "published"
+    ) {
+      return json({
+        error: "এই Comment-এ Reply দেওয়া যাবে না।"
+      }, 403);
+    }
+
+    const isAuthor = comment.author_id === admin.id;
+    const isMain = isMainAdmin(admin, env);
+    const hasReplyPermission = can(admin, env, "comment_reply");
+
+    if (!isMain && !isAuthor && !hasReplyPermission) {
+      return forbidden("আপনার Comment Reply দেওয়ার অনুমতি নেই।");
+    }
+
+    let displayName = admin.email;
+
+    if (isMain && !isAuthor) {
+      displayName = "Main Admin";
+    } else if (isAuthor && comment.author_name) {
+      displayName = comment.author_name;
+    }
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO comment_replies (
+        id,
+        comment_id,
+        post_id,
+        user_id,
+        name,
+        reply
+      )
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
+      .bind(
+        id,
+        comment.id,
+        comment.post_id,
+        admin.id,
+        displayName,
+        reply
+      )
+      .run();
+
+    return json({
+      ok: true,
+      id,
+      message: "Reply সফলভাবে প্রকাশিত হয়েছে।"
+    }, 201);
   }
 
   // Dashboard statistics
