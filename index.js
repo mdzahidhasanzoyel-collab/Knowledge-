@@ -76,6 +76,110 @@ function getCookie(req, name) {
   return item ? item.slice(name.length + 1) : "";
 }
 
+const REACTION_TYPES = [
+  "like",
+  "love",
+  "angry",
+  "smile",
+  "confusion",
+  "dua"
+];
+
+function emptyReactionCounts() {
+  return {
+    like: 0,
+    love: 0,
+    angry: 0,
+    smile: 0,
+    confusion: 0,
+    dua: 0
+  };
+}
+
+async function getVisitor(req) {
+  let visitor = getCookie(req, "knowledge_visitor");
+  const fresh = !visitor;
+
+  if (!visitor) visitor = randomId();
+
+  return { visitor, fresh };
+}
+
+async function getReactionData(env, postId, visitorId) {
+  const [countRows, mine] = await Promise.all([
+    env.DB.prepare(`
+      SELECT reaction, COUNT(*) AS total
+      FROM post_reactions
+      WHERE post_id = ?
+      GROUP BY reaction
+    `).bind(postId).all(),
+
+    env.DB.prepare(`
+      SELECT reaction
+      FROM post_reactions
+      WHERE post_id = ? AND visitor_id = ?
+    `).bind(postId, visitorId).first()
+  ]);
+
+  const counts = emptyReactionCounts();
+
+  for (const row of countRows.results || []) {
+    if (REACTION_TYPES.includes(row.reaction)) {
+      counts[row.reaction] = Number(row.total || 0);
+    }
+  }
+
+  return {
+    reactions: counts,
+    my_reaction: mine?.reaction || null
+  };
+}
+
+async function attachPostReactions(env, posts, visitorId) {
+  const countsByPost = {};
+  const mineByPost = {};
+
+  for (const post of posts) {
+    countsByPost[post.id] = emptyReactionCounts();
+  }
+
+  const [countRows, mineRows] = await Promise.all([
+    env.DB.prepare(`
+      SELECT post_id, reaction, COUNT(*) AS total
+      FROM post_reactions
+      GROUP BY post_id, reaction
+    `).all(),
+
+    env.DB.prepare(`
+      SELECT post_id, reaction
+      FROM post_reactions
+      WHERE visitor_id = ?
+    `).bind(visitorId).all()
+  ]);
+
+  for (const row of countRows.results || []) {
+    if (
+      countsByPost[row.post_id] &&
+      REACTION_TYPES.includes(row.reaction)
+    ) {
+      countsByPost[row.post_id][row.reaction] =
+        Number(row.total || 0);
+    }
+  }
+
+  for (const row of mineRows.results || []) {
+    if (countsByPost[row.post_id]) {
+      mineByPost[row.post_id] = row.reaction;
+    }
+  }
+
+  return posts.map(post => ({
+    ...post,
+    reactions: countsByPost[post.id] || emptyReactionCounts(),
+    my_reaction: mineByPost[post.id] || null
+  }));
+}
+
 const PERMISSION_KEYS = [
   "dashboard_view",
   "article_write",
@@ -773,7 +877,102 @@ async function handleApi(req, env, url) {
       );
     }
 
+    // Attach reaction counts to public homepage posts
+    if (!(user && status === "all")) {
+      const { visitor, fresh } = await getVisitor(req);
+      posts = await attachPostReactions(env, posts, visitor);
+
+      return json(
+        { posts },
+        200,
+        fresh
+          ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) }
+          : {}
+      );
+    }
+
     return json({ posts });
+  }
+
+  // Public post reactions: read, add, change or remove
+  const reactionMatch = path.match(
+    /^\/api\/posts\/([^/]+)\/reactions$/
+  );
+
+  if (reactionMatch) {
+    const slug = decodeURIComponent(reactionMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT id FROM posts
+      WHERE slug = ? AND status = 'published'
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const { visitor, fresh } = await getVisitor(req);
+    const cookieHeaders = fresh
+      ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) }
+      : {};
+
+    if (method === "GET") {
+      const result = await getReactionData(env, post.id, visitor);
+      return json(result, 200, cookieHeaders);
+    }
+
+    if (method === "POST") {
+      const data = await body(req);
+      const reaction = String(data.reaction || "").trim().toLowerCase();
+
+      if (!REACTION_TYPES.includes(reaction)) {
+        return json({
+          error: "সঠিক Reaction নির্বাচন করুন।"
+        }, 400);
+      }
+
+      const existing = await env.DB.prepare(`
+        SELECT reaction FROM post_reactions
+        WHERE post_id = ? AND visitor_id = ?
+      `).bind(post.id, visitor).first();
+
+      let action;
+
+      if (existing?.reaction === reaction) {
+        await env.DB.prepare(`
+          DELETE FROM post_reactions
+          WHERE post_id = ? AND visitor_id = ?
+        `).bind(post.id, visitor).run();
+
+        action = "removed";
+      } else {
+        await env.DB.prepare(`
+          INSERT INTO post_reactions (
+            id, post_id, visitor_id, reaction
+          )
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(post_id, visitor_id)
+          DO UPDATE SET
+            reaction = excluded.reaction,
+            created_at = CURRENT_TIMESTAMP
+        `).bind(
+          randomId(),
+          post.id,
+          visitor,
+          reaction
+        ).run();
+
+        action = existing ? "changed" : "added";
+      }
+
+      const result = await getReactionData(env, post.id, visitor);
+
+      return json({
+        ok: true,
+        action,
+        ...result
+      }, 200, cookieHeaders);
+    }
+
+    return json({ error: "Method not allowed" }, 405);
   }
 
   // Public comments and replies for one article
