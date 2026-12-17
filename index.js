@@ -632,7 +632,7 @@ async function handleApi(req, env, url) {
 
     const ip = String(req.headers.get("CF-Connecting-IP") || "unknown");
     const ipHash = await digest(ip);
-    
+
     const recent = await env.DB.prepare(`
       SELECT COUNT(*) AS total
       FROM demo_sites
@@ -2123,6 +2123,64 @@ async function handleApi(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+
+    // =====================================
+    // READON XML SITEMAP
+    // Homepage + Published Articles
+    // =====================================
+    if (url.pathname === "/sitemap.xml" && req.method === "GET") {
+      try {
+        const result = await env.DB.prepare(`
+          SELECT slug
+          FROM posts
+          WHERE status = 'published'
+          ORDER BY created_at DESC
+        `).all();
+
+        const posts = result.results || [];
+
+        const xmlEscape = value =>
+          String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&apos;");
+
+        const urls = [
+          "https://readon.zoyelogy.net/",
+          ...posts
+            .filter(post => post.slug)
+            .map(post =>
+              `https://readon.zoyelogy.net/article?slug=${encodeURIComponent(post.slug)}`
+            )
+        ];
+
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(pageUrl => `  <url>
+    <loc>${xmlEscape(pageUrl)}</loc>
+  </url>`).join("\n")}
+</urlset>`;
+
+        return new Response(xml, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=3600"
+          }
+        });
+      } catch (error) {
+        console.error("SITEMAP ERROR:", String(error));
+
+        return new Response("Sitemap temporarily unavailable", {
+          status: 500,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8"
+          }
+        });
+      }
+    }
 
     if (url.pathname.startsWith("/api/")) {
       try {
