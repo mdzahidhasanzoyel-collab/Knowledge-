@@ -5,8 +5,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101713">
+
 <title>ReadOn Article</title>
 <meta name="description" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="author" content="ReadOn">
+
+<link rel="canonical" id="articleCanonical" href="https://readon.zoyelogy.net/">
+
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ReadOn">
+<meta property="og:locale" content="bn_BD">
+<meta property="og:title" id="articleOgTitle" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা">
+<meta property="og:description" id="articleOgDescription" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।">
+<meta property="og:url" id="articleOgUrl" content="https://readon.zoyelogy.net/">
+<meta property="og:image" id="articleOgImage" content="https://readon.zoyelogy.net/">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" id="articleTwitterTitle" content="ReadOn">
+<meta name="twitter:description" id="articleTwitterDescription" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।">
+<meta name="twitter:image" id="articleTwitterImage" content="https://readon.zoyelogy.net/">
+
+<script type="application/ld+json" id="articleStructuredData">
+{"@context":"https://schema.org","@type":"Article","headline":"ReadOn"}
+</script>
+
 <link rel="stylesheet" href="/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -190,6 +214,100 @@ function getWriterName(){
 return post?.writer_display_name||post?.author_name||"";
 }
 
+/* DYNAMIC ARTICLE SEO */
+function updateArticleSEO(title,articleBody,imageUrl){
+const baseUrl="https://readon.zoyelogy.net";
+const canonicalUrl=baseUrl+"/article?slug="+encodeURIComponent(currentSlug);
+
+const descriptionSource=(
+lang==="bn"
+?(post.excerpt_bn||post.body_bn||articleBody)
+:(post.excerpt_en||post.body_en||post.body_bn||articleBody)
+)||"ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।";
+
+const description=String(descriptionSource)
+.replace(/<[^>]*>/g," ")
+.replace(/\s+/g," ")
+.trim()
+.slice(0,160);
+
+const pageTitle=(title||"ReadOn")+" | ReadOn";
+const absoluteImage=imageUrl?new URL(imageUrl,baseUrl).href:"";
+
+document.title=pageTitle;
+
+document.querySelector('meta[name="description"]')
+?.setAttribute("content",description);
+
+document.querySelector("#articleCanonical")
+?.setAttribute("href",canonicalUrl);
+
+document.querySelector("#articleOgTitle")
+?.setAttribute("content",pageTitle);
+
+document.querySelector("#articleOgDescription")
+?.setAttribute("content",description);
+
+document.querySelector("#articleOgUrl")
+?.setAttribute("content",canonicalUrl);
+
+document.querySelector("#articleTwitterTitle")
+?.setAttribute("content",pageTitle);
+
+document.querySelector("#articleTwitterDescription")
+?.setAttribute("content",description);
+
+if(absoluteImage){
+document.querySelector("#articleOgImage")
+?.setAttribute("content",absoluteImage);
+
+document.querySelector("#articleTwitterImage")
+?.setAttribute("content",absoluteImage);
+}
+
+const author=getWriterName();
+
+const structuredData={
+"@context":"https://schema.org",
+"@type":"BlogPosting",
+"mainEntityOfPage":{
+"@type":"WebPage",
+"@id":canonicalUrl
+},
+"headline":title||"ReadOn",
+"description":description,
+"url":canonicalUrl,
+"publisher":{
+"@type":"Organization",
+"name":"ReadOn",
+"url":baseUrl
+}
+};
+
+if(author){
+structuredData.author={
+"@type":"Person",
+"name":author
+};
+}
+
+if(absoluteImage){
+structuredData.image=[absoluteImage];
+}
+
+if(post.created_at){
+const publishedDate=new Date(post.created_at);
+if(!Number.isNaN(publishedDate.getTime())){
+structuredData.datePublished=publishedDate.toISOString();
+}
+}
+
+const schema=document.querySelector("#articleStructuredData");
+if(schema){
+schema.textContent=JSON.stringify(structuredData);
+}
+}
+
 function renderAuthor(){
 const author=getWriterName();
 if(!author)return "";
@@ -230,7 +348,8 @@ const imageUrl=validImageUrl(post.image);
 const average=Number(post.rating_average||0);
 const reviewCount=Number(post.review_count||0);
 
-document.title=(title||"ReadOn")+" — ReadOn";
+/* Update dynamic SEO whenever language or article changes */
+updateArticleSEO(title,articleBody,imageUrl);
 
 articleElement.innerHTML=`
 <a class="article-back" href="/">← ${lang==="bn"?"সব লেখা":"All articles"}</a>
