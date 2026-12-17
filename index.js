@@ -262,6 +262,107 @@ function validHttpUrl(value) {
   }
 }
 
+// Service helpers
+function cleanService(service) {
+  return {
+    id: service.id,
+    title: service.title,
+    slug: service.slug,
+    short_description: service.short_description || "",
+    description: service.description || "",
+    image_url: service.image_url || "",
+    button_text: service.button_text || "বিস্তারিত দেখুন",
+    button_url: service.button_url || "",
+    status: service.status,
+    sort_order: Number(service.sort_order || 0),
+    created_at: service.created_at,
+    updated_at: service.updated_at
+  };
+}
+
+function makeSlug(value) {
+  return String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}-]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function validServiceButtonUrl(value) {
+  if (!value) return true;
+
+  const text = String(value).trim();
+
+  if (text.startsWith("/") && !text.startsWith("//")) {
+    return !text.includes("\\");
+  }
+
+  return validHttpUrl(text);
+}
+
+function validateService(data) {
+  const title = String(data.title || "").trim();
+  const slug = makeSlug(data.slug || title);
+  const shortDescription = String(
+    data.short_description || ""
+  ).trim();
+  const description = String(data.description || "").trim();
+  const imageUrl = String(data.image_url || "").trim();
+  const buttonText = String(
+    data.button_text || "বিস্তারিত দেখুন"
+  ).trim();
+  const buttonUrl = String(data.button_url || "").trim();
+  const status = data.status === "published" ? "published" : "draft";
+  const sortOrder = Number(data.sort_order || 0);
+
+  if (!title || title.length > 150) {
+    return { error: "Service Title দিন (সর্বোচ্চ ১৫০ অক্ষর)।" };
+  }
+
+  if (!slug || slug.length > 180) {
+    return { error: "Service Slug সঠিক নয়।" };
+  }
+
+  if (shortDescription.length > 500) {
+    return { error: "Short Description সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" };
+  }
+
+  if (description.length > 15000) {
+    return { error: "Description সর্বোচ্চ ১৫০০০ অক্ষরের হতে পারবে।" };
+  }
+
+  if (
+    imageUrl.length > 1000 ||
+    buttonUrl.length > 1000 ||
+    !validHttpUrl(imageUrl) ||
+    !validServiceButtonUrl(buttonUrl)
+  ) {
+    return { error: "Image URL অথবা Button URL সঠিক নয়।" };
+  }
+
+  if (buttonText.length > 80) {
+    return { error: "Button Text সর্বোচ্চ ৮০ অক্ষরের হতে পারবে।" };
+  }
+
+  if (!Number.isFinite(sortOrder)) {
+    return { error: "Sort Order সঠিক সংখ্যা হতে হবে।" };
+  }
+
+  return {
+    value: {
+      title,
+      slug,
+      short_description: shortDescription,
+      description,
+      image_url: imageUrl,
+      button_text: buttonText || "বিস্তারিত দেখুন",
+      button_url: buttonUrl,
+      status,
+      sort_order: Math.trunc(sortOrder)
+    }
+  };
+}
+
 async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
@@ -274,6 +375,75 @@ async function handleApi(req, env, url) {
       service: "Knowledge API",
       database: "connected"
     });
+  }
+
+  // Public website statistics
+  if (path === "/api/public-stats" && method === "GET") {
+    const [views, articles] = await Promise.all([
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM page_views"
+      ).first(),
+
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM posts WHERE status = 'published'"
+      ).first()
+    ]);
+
+    return json({
+      views: Number(views?.n || 0),
+      articles: Number(articles?.n || 0)
+    });
+  }
+
+  // Public Services List / Main Admin Services List
+  if (path === "/api/services" && method === "GET") {
+    const showAll = url.searchParams.get("all") === "1";
+
+    if (showAll) {
+      const user = await auth(req, env);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      if (!isMainAdmin(user, env)) {
+        return forbidden("শুধু Main Admin Services পরিচালনা করতে পারবেন।");
+      }
+
+      const rows = await env.DB.prepare(`
+        SELECT * FROM services
+        ORDER BY sort_order ASC, created_at DESC
+      `).all();
+
+      return json({
+        services: (rows.results || []).map(cleanService)
+      });
+    }
+
+    const rows = await env.DB.prepare(`
+      SELECT * FROM services
+      WHERE status = 'published'
+      ORDER BY sort_order ASC, created_at DESC
+    `).all();
+
+    return json({
+      services: (rows.results || []).map(cleanService)
+    });
+  }
+
+  // Public single Service detail
+  const serviceMatch = path.match(/^\/api\/services\/([^/]+)$/);
+
+  if (serviceMatch && method === "GET") {
+    const slug = decodeURIComponent(serviceMatch[1]);
+
+    const service = await env.DB.prepare(`
+      SELECT * FROM services
+      WHERE slug = ? AND status = 'published'
+    `).bind(slug).first();
+
+    if (!service) {
+      return json({ error: "Service not found" }, 404);
+    }
+
+    return json({ service: cleanService(service) });
   }
 
   // Public Hero Slider
@@ -850,6 +1020,147 @@ async function handleApi(req, env, url) {
   // All remaining management API routes require authentication.
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  // Our Services: Create service (Main Admin only)
+  if (path === "/api/services" && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin নতুন Service তৈরি করতে পারবেন।");
+    }
+
+    const data = await body(req);
+    const validated = validateService(data);
+
+    if (validated.error) {
+      return json({ error: validated.error }, 400);
+    }
+
+    const service = validated.value;
+    const id = randomId();
+
+    try {
+      await env.DB.prepare(`
+        INSERT INTO services (
+          id, title, slug, short_description, description,
+          image_url, button_text, button_url, status, sort_order
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        id,
+        service.title,
+        service.slug,
+        service.short_description,
+        service.description,
+        service.image_url,
+        service.button_text,
+        service.button_url,
+        service.status,
+        service.sort_order
+      ).run();
+
+      return json({
+        ok: true,
+        id,
+        slug: service.slug,
+        message: "Service সফলভাবে তৈরি হয়েছে।"
+      }, 201);
+
+    } catch (error) {
+      console.error("CREATE SERVICE ERROR", String(error));
+      return json({
+        error: "এই Service Slug আগে থেকেই আছে অথবা Service তৈরি করা যায়নি।"
+      }, 400);
+    }
+  }
+
+  // Our Services: Update service (Main Admin only)
+  const serviceUpdateMatch = path.match(/^\/api\/services\/([^/]+)$/);
+
+  if (serviceUpdateMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Service সম্পাদনা করতে পারবেন।");
+    }
+
+    const id = decodeURIComponent(serviceUpdateMatch[1]);
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM services WHERE id = ?"
+    ).bind(id).first();
+
+    if (!existing) {
+      return json({ error: "Service not found" }, 404);
+    }
+
+    const data = await body(req);
+    const validated = validateService(data);
+
+    if (validated.error) {
+      return json({ error: validated.error }, 400);
+    }
+
+    const service = validated.value;
+
+    try {
+      await env.DB.prepare(`
+        UPDATE services SET
+          title = ?,
+          slug = ?,
+          short_description = ?,
+          description = ?,
+          image_url = ?,
+          button_text = ?,
+          button_url = ?,
+          status = ?,
+          sort_order = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(
+        service.title,
+        service.slug,
+        service.short_description,
+        service.description,
+        service.image_url,
+        service.button_text,
+        service.button_url,
+        service.status,
+        service.sort_order,
+        id
+      ).run();
+
+      return json({
+        ok: true,
+        slug: service.slug,
+        message: "Service সফলভাবে আপডেট হয়েছে।"
+      });
+
+    } catch (error) {
+      console.error("UPDATE SERVICE ERROR", String(error));
+      return json({
+        error: "Service আপডেট করা যায়নি। Slug আগে থেকেই থাকতে পারে।"
+      }, 400);
+    }
+  }
+
+  // Our Services: Delete service (Main Admin only)
+  if (serviceUpdateMatch && method === "DELETE") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Service Delete করতে পারবেন।");
+    }
+
+    const id = decodeURIComponent(serviceUpdateMatch[1]);
+
+    const result = await env.DB.prepare(
+      "DELETE FROM services WHERE id = ?"
+    ).bind(id).run();
+
+    if (!result.meta?.changes) {
+      return json({ error: "Service not found" }, 404);
+    }
+
+    return json({
+      ok: true,
+      message: "Service সফলভাবে Delete হয়েছে।"
+    });
+  }
 
   // Main Admin: Cloudinary upload signature
   if (path === "/api/hero-slides/sign" && method === "POST") {
