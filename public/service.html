@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="bn">
 <head>
@@ -10,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-serif}
@@ -27,15 +29,43 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 .state{text-align:center;padding:65px 20px;color:#526057}
 .state h2{color:#101713}
 .footer{text-align:center;background:#101713;color:#c8d5cc;padding:22px;font-size:14px}
+
+/* Demo Builder */
+.demo-section{display:none;margin-top:30px;background:#fff;border:1px solid #dcebe0;border-radius:20px;padding:28px;box-shadow:0 12px 35px #10251a0b}
+.demo-heading{text-align:center;margin-bottom:25px}
+.demo-heading h2{font-size:29px;margin:0 0 8px;color:#101713}
+.demo-heading p{color:#64736a;line-height:1.7;margin:0}
+.demo-label{display:block;font-weight:600;margin:17px 0 7px}
+.demo-input,.demo-select,.demo-textarea{width:100%;padding:13px 14px;border:1px solid #dce7df;border-radius:10px;background:#fbfdfb;color:#101713;font:inherit;outline:none}
+.demo-input:focus,.demo-select:focus,.demo-textarea:focus{border-color:#16845b;box-shadow:0 0 0 3px #16845b16}
+.demo-textarea{min-height:105px;resize:vertical}
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.demo-template-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.template-option{border:1px solid #dce7df;border-radius:12px;padding:15px;cursor:pointer;display:block}
+.template-option:has(input:checked){border-color:#16845b;background:#effaf2}
+.template-option input{accent-color:#16845b}
+.template-option strong{display:block;margin:5px 0}
+.template-option small{color:#68766d;line-height:1.5;display:block}
+.demo-submit{width:100%;border:0;border-radius:11px;padding:15px;margin-top:23px;background:#16845b;color:#fff;font:700 17px "Hind Siliguri",sans-serif;cursor:pointer}
+.demo-submit:disabled{opacity:.6;cursor:not-allowed}
+.demo-message{margin-top:14px;padding:12px;border-radius:10px;display:none;line-height:1.6}
+.demo-message.error{display:block;background:#fff0f0;color:#a52c2c}
+.demo-message.success{display:block;background:#effaf2;color:#12633e}
+.demo-note{text-align:center;color:#77847b;font-size:13px;margin:13px 0 0}
 @media(max-width:600px){
 .service-wrap{margin:20px auto;padding:0 14px 35px}
 .service-content{padding:20px}
 .service-title{font-size:27px}
 .service-description{font-size:16px}
 .service-image{max-height:280px}
+.demo-section{padding:20px 16px;margin-top:20px}
+.demo-heading h2{font-size:25px}
+.demo-grid{grid-template-columns:1fr}
+.demo-template-options{grid-template-columns:1fr}
 }
 </style>
 </head>
+
 <body>
 <header class="service-header">
 <a class="brand" href="/">
@@ -46,10 +76,12 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 </header>
 
 <main class="service-wrap">
+
 <div id="serviceState" class="state">
 <h2>সার্ভিস লোড হচ্ছে...</h2>
 <p>অনুগ্রহ করে অপেক্ষা করুন।</p>
 </div>
+
 <article id="serviceCard" class="service-card" hidden>
 <img id="serviceImage" class="service-image" alt="" hidden>
 <div class="service-content">
@@ -58,6 +90,73 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 <a id="serviceButton" class="service-button" hidden></a>
 </div>
 </article>
+
+<section id="demoSection" class="demo-section">
+<div class="demo-heading">
+<h2>আপনার ব্যবসার ওয়েবসাইট ডেমো তৈরি করুন</h2>
+<p>আপনার ব্যবসার কিছু সাধারণ তথ্য দিন। আমরা আপনার জন্য একটি ওয়েবসাইট ডেমো তৈরি করে দেখাব।</p>
+</div>
+
+<form id="demoForm">
+<label class="demo-label" for="businessName">ব্যবসা বা প্রতিষ্ঠানের নাম *</label>
+<input class="demo-input" id="businessName" maxlength="120" required placeholder="যেমন: Shazz Fashion">
+
+<div class="demo-grid">
+<div>
+<label class="demo-label" for="businessCategory">ব্যবসার ক্যাটাগরি *</label>
+<select class="demo-select" id="businessCategory" required>
+<option value="">ক্যাটাগরি নির্বাচন করুন</option>
+<option value="restaurant">Restaurant / রেস্টুরেন্ট</option>
+<option value="fashion">Fashion / ফ্যাশন</option>
+<option value="electronics">Electronics / ইলেকট্রনিক্স</option>
+<option value="ecommerce">E-commerce / অনলাইন শপ</option>
+<option value="corporate">Corporate / প্রতিষ্ঠান</option>
+<option value="portfolio">Portfolio / ব্যক্তিগত পোর্টফোলিও</option>
+</select>
+</div>
+<div>
+<label class="demo-label" for="businessPhone">ফোন নম্বর</label>
+<input class="demo-input" id="businessPhone" maxlength="30" placeholder="01XXXXXXXXX">
+</div>
+<div>
+<label class="demo-label" for="businessEmail">ইমেইল</label>
+<input class="demo-input" id="businessEmail" type="email" maxlength="120" placeholder="example@email.com">
+</div>
+<div>
+<label class="demo-label" for="businessAddress">ঠিকানা</label>
+<input class="demo-input" id="businessAddress" maxlength="250" placeholder="আপনার ব্যবসার ঠিকানা">
+</div>
+</div>
+
+<label class="demo-label" for="businessTagline">ব্যবসার স্লোগান</label>
+<input class="demo-input" id="businessTagline" maxlength="180" placeholder="যেমন: আপনার পছন্দের ফ্যাশন গন্তব্য">
+
+<label class="demo-label" for="businessDescription">ব্যবসা সম্পর্কে সংক্ষিপ্ত বিবরণ</label>
+<textarea class="demo-textarea" id="businessDescription" maxlength="2000" placeholder="আপনার ব্যবসা কী ধরনের পণ্য বা সেবা দেয়, সংক্ষেপে লিখুন।"></textarea>
+
+<label class="demo-label" for="businessItems">পণ্য বা সার্ভিসের নাম</label>
+<textarea class="demo-textarea" id="businessItems" maxlength="2000" placeholder="যেমন: শার্ট, প্যান্ট, পাঞ্জাবি অথবা আপনার সার্ভিসগুলোর নাম"></textarea>
+
+<label class="demo-label">ওয়েবসাইট ডিজাইন নির্বাচন করুন *</label>
+<div class="demo-template-options">
+<label class="template-option">
+<input type="radio" name="template" value="universal" checked>
+<strong>Universal Template</strong>
+<small>সব ধরনের ব্যবসার জন্য সাধারণ ও আধুনিক ডিজাইন।</small>
+</label>
+<label class="template-option">
+<input type="radio" name="template" value="category">
+<strong>Category-Based Template</strong>
+<small>আপনার ব্যবসার ক্যাটাগরি অনুযায়ী বিশেষ ডিজাইন।</small>
+</label>
+</div>
+
+<button class="demo-submit" id="demoSubmit" type="submit">আমার ওয়েবসাইট ডেমো তৈরি করুন →</button>
+<div id="demoMessage" class="demo-message" role="status" aria-live="polite"></div>
+<p class="demo-note">ডেমোটি ৭ দিন পর্যন্ত চালু থাকবে। এটি একটি প্রাথমিক ডিজাইন প্রিভিউ।</p>
+</form>
+</section>
+
 </main>
 
 <footer class="footer">
@@ -144,6 +243,16 @@ async function loadService(){
       button.hidden = false;
     }
 
+    const searchable = `${slug} ${service.title} ${service.category || ""}`.toLowerCase();
+    const isEcommerce =
+      searchable.includes("ecommerce") ||
+      searchable.includes("e-commerce") ||
+      searchable.includes("ই-কমার্স");
+
+    if(isEcommerce){
+      $("#demoSection").style.display = "block";
+    }
+
     $("#serviceState").hidden = true;
     $("#serviceCard").hidden = false;
 
@@ -151,6 +260,72 @@ async function loadService(){
     showError(error.message || "দুঃখিত, সার্ভিসটি লোড করা যায়নি।");
   }
 }
+
+function showDemoMessage(message,type){
+  const box = $("#demoMessage");
+  box.textContent = message;
+  box.className = `demo-message ${type}`;
+}
+
+$("#demoForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const button = $("#demoSubmit");
+  const businessName = $("#businessName").value.trim();
+  const category = $("#businessCategory").value;
+  const template = document.querySelector('input[name="template"]:checked')?.value || "universal";
+
+  if(!businessName || !category){
+    showDemoMessage("ব্যবসার নাম ও ক্যাটাগরি পূরণ করুন।","error");
+    return;
+  }
+
+  const payload = {
+    business_name:businessName,
+    category,
+    template,
+    data:{
+      tagline:$("#businessTagline").value.trim(),
+      phone:$("#businessPhone").value.trim(),
+      email:$("#businessEmail").value.trim(),
+      address:$("#businessAddress").value.trim(),
+      description:$("#businessDescription").value.trim(),
+      items:$("#businessItems").value.trim()
+    }
+  };
+
+  button.disabled = true;
+  button.textContent = "ডেমো তৈরি হচ্ছে...";
+  $("#demoMessage").className = "demo-message";
+
+  try{
+    const response = await fetch("/api/demo-sites",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload)
+    });
+
+    const result = await response.json().catch(()=>({}));
+
+    if(!response.ok){
+      throw new Error(result.error || "ডেমো তৈরি করা সম্ভব হয়নি। আবার চেষ্টা করুন।");
+    }
+
+    if(!result.id){
+      throw new Error("ডেমো তৈরি হয়েছে কি না নিশ্চিত হওয়া যায়নি।");
+    }
+
+    showDemoMessage("ডেমো তৈরি হয়েছে। এখন ডেমো পেজে নেওয়া হচ্ছে...","success");
+
+    const demoUrl = result.url || `/demo.html?id=${encodeURIComponent(result.id)}`;
+    location.href = demoUrl;
+
+  }catch(error){
+    showDemoMessage(error.message || "দুঃখিত, ডেমো তৈরি করা যায়নি।","error");
+    button.disabled = false;
+    button.textContent = "আবার চেষ্টা করুন";
+  }
+});
 
 loadService();
 </script>
