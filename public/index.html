@@ -4,9 +4,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণার ঠিকানা।">
+
+<meta name="description" content="ReadOn — বাংলা ভাষায় জ্ঞান, গল্প, শিক্ষা, চিন্তা ও অনুপ্রেরণামূলক লেখা পড়ুন। নতুন বিষয় জানুন এবং জ্ঞান ভাগ করে নিন।">
 <meta name="theme-color" content="#101713">
-<title>ReadOn — জ্ঞান ও অনুপ্রেরণা</title>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="googlebot" content="index, follow">
+<meta name="author" content="ReadOn">
+<meta name="language" content="Bengali">
+
+<title>ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা</title>
+
+<link rel="canonical" href="https://readon.zoyelogy.net/">
+
+<!-- Open Graph SEO -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ReadOn">
+<meta property="og:title" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা">
+<meta property="og:description" content="ReadOn — বাংলা ভাষায় জ্ঞান, গল্প, শিক্ষা ও অনুপ্রেরণামূলক লেখা পড়ুন।">
+<meta property="og:url" content="https://readon.zoyelogy.net/">
+<meta property="og:locale" content="bn_BD">
+
+<!-- Twitter SEO -->
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা">
+<meta name="twitter:description" content="বাংলা ভাষায় জ্ঞান, গল্প, শিক্ষা ও অনুপ্রেরণামূলক লেখা পড়ুন ReadOn-এ।">
+
+<!-- Website Structured Data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://readon.zoyelogy.net/#organization",
+      "name": "ReadOn",
+      "url": "https://readon.zoyelogy.net/"
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://readon.zoyelogy.net/#website",
+      "name": "ReadOn",
+      "url": "https://readon.zoyelogy.net/",
+      "description": "বাংলা ভাষায় জ্ঞান, গল্প, শিক্ষা ও অনুপ্রেরণামূলক লেখা।",
+      "inLanguage": ["bn-BD", "en"],
+      "publisher": {
+        "@id": "https://readon.zoyelogy.net/#organization"
+      }
+    }
+  ]
+}
+</script>
 
 <link rel="stylesheet" href="/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -443,7 +490,7 @@ footer a:not(.brand){color:var(--readon-green)!important}
   if(!grid)return;
 
   const escapeHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
   })[char]);
 
   try{
@@ -494,7 +541,7 @@ footer a:not(.brand){color:var(--readon-green)!important}
   if(!grid)return;
 
   const escapeHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
   })[char]);
 
   try{
