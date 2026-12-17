@@ -1,14 +1,14 @@
-
 "use strict";
 
 /* =========================================
-   KNOWLEDGE — FRONTEND
-   Search + Writer Profile Integration
+   READON — FRONTEND
+   Search + Writer Profile + Category Filter
    Existing features preserved
 ========================================= */
 
 let lang = localStorage.getItem("knowledge_lang") || "bn";
 let allPosts = [];
+let selectedCategory = "all";
 
 const $ = selector => document.querySelector(selector);
 
@@ -17,6 +17,7 @@ const searchInput = $("#searchInput");
 const langBtn = $("#langBtn");
 const menuBtn = $("#menuBtn");
 const nav = document.querySelector(".topbar nav");
+const categoryList = $("#categoryList");
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -80,37 +81,94 @@ function getWriterPhoto(post) {
   );
 }
 
+/* Category information */
+function getPostCategory(post) {
+  return String(post.category || "").trim();
+}
+
+function renderCategoryFilters() {
+  if (!categoryList) return;
+
+  const categories = [
+    ...new Set(
+      allPosts
+        .map(getPostCategory)
+        .filter(Boolean)
+    )
+  ].sort((a, b) => a.localeCompare(b, lang === "bn" ? "bn" : "en"));
+
+  if (
+    selectedCategory !== "all" &&
+    !categories.includes(selectedCategory)
+  ) {
+    selectedCategory = "all";
+  }
+
+  const allLabel = lang === "bn" ? "সব লেখা" : "All Articles";
+
+  categoryList.innerHTML = [
+    `
+      <button
+        type="button"
+        class="category-chip ${selectedCategory === "all" ? "active" : ""}"
+        data-category="all"
+        aria-pressed="${selectedCategory === "all"}"
+      >
+        ${allLabel}
+      </button>
+    `,
+    ...categories.map(category => `
+      <button
+        type="button"
+        class="category-chip ${selectedCategory === category ? "active" : ""}"
+        data-category="${esc(category)}"
+        aria-pressed="${selectedCategory === category}"
+      >
+        ${esc(category)}
+      </button>
+    `)
+  ].join("");
+}
+
 /* Article search and rendering */
 function renderPosts(query = "") {
   if (!grid) return;
 
+  renderCategoryFilters();
+
   const q = String(query).trim().toLocaleLowerCase();
 
-  const list = q
-    ? allPosts.filter(post => {
-        const searchable = [
-          post.title_bn,
-          post.title_en,
-          post.category,
-          post.excerpt_bn,
-          post.excerpt_en,
-          post.author_name,
-          post.writer_display_name,
-          post.writer_name,
-          post.display_name,
-          post.writer_bio,
-          post.writer?.display_name,
-          post.writer?.name,
-          post.author?.display_name,
-          post.author?.name
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLocaleLowerCase();
+  const list = allPosts.filter(post => {
+    const category = getPostCategory(post);
 
-        return searchable.includes(q);
-      })
-    : allPosts;
+    const matchesCategory =
+      selectedCategory === "all" ||
+      category === selectedCategory;
+
+    const searchable = [
+      post.title_bn,
+      post.title_en,
+      post.category,
+      post.excerpt_bn,
+      post.excerpt_en,
+      post.author_name,
+      post.writer_display_name,
+      post.writer_name,
+      post.display_name,
+      post.writer_bio,
+      post.writer?.display_name,
+      post.writer?.name,
+      post.author?.display_name,
+      post.author?.name
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase();
+
+    const matchesSearch = !q || searchable.includes(q);
+
+    return matchesCategory && matchesSearch;
+  });
 
   if (!list.length) {
     grid.innerHTML = `
@@ -204,6 +262,19 @@ function renderPosts(query = "") {
   if (window.lucide) {
     window.lucide.createIcons({ root: grid });
   }
+}
+
+/* Category click handling */
+if (categoryList) {
+  categoryList.addEventListener("click", event => {
+    const button = event.target.closest("[data-category]");
+
+    if (!button || !categoryList.contains(button)) return;
+
+    selectedCategory = button.dataset.category || "all";
+
+    renderPosts(searchInput?.value || "");
+  });
 }
 
 /* Load articles */
@@ -429,7 +500,7 @@ function renderHeroSlides() {
 
     const image = document.createElement("img");
     image.src = imageUrl;
-    image.alt = slide.alt_text || slide.alt || "Knowledge featured image";
+    image.alt = slide.alt_text || slide.alt || "ReadOn featured image";
     image.loading = index === 0 ? "eager" : "lazy";
     image.decoding = "async";
 
@@ -499,11 +570,11 @@ async function loadHeroSlides() {
         return orderA - orderB;
       });
 
-    console.log("Knowledge hero slides loaded:", heroSlides.length);
+    console.log("ReadOn hero slides loaded:", heroSlides.length);
     renderHeroSlides();
 
   } catch (error) {
-    console.error("Knowledge hero slider error:", error);
+    console.error("ReadOn hero slider error:", error);
     heroSlides = [];
     renderHeroSlides();
   }
