@@ -42,7 +42,6 @@ function esc(value = "") {
 
 /* =========================================
    REACTION SVG ARTWORK
-   Filled custom SVG icons — no emoji
 ========================================= */
 
 const reactionIcons = {
@@ -92,68 +91,117 @@ const reactionIcons = {
     </svg>`
 };
 
+/* =========================================
+   REACTION STYLES
+========================================= */
+
 function injectReactionStyles() {
   if (document.getElementById("readon-reaction-styles")) return;
 
   const style = document.createElement("style");
   style.id = "readon-reaction-styles";
+
   style.textContent = `
+    .post-card-title{
+      display:block;
+      margin:0;
+      padding:14px 16px 10px;
+      color:#17231d;
+      font-size:19px;
+      line-height:1.45;
+      font-weight:700;
+    }
+
     .readon-reactions{
       display:flex;
-      flex-wrap:wrap;
+      flex-wrap:nowrap;
       align-items:center;
-      gap:7px;
+      justify-content:space-between;
+      gap:5px;
+      width:100%;
       margin:13px 0 12px;
       padding-top:11px;
       border-top:1px solid #e8eee9;
+      overflow:hidden;
     }
+
     .readon-reaction{
       display:inline-flex;
       align-items:center;
       justify-content:center;
-      gap:5px;
+      gap:3px;
+      flex:1 1 0;
+      min-width:0;
       min-height:34px;
-      padding:5px 9px;
+      padding:4px 2px;
       border:1px solid #e5ebe7;
       border-radius:22px;
       background:#fff;
-      color:#53645a;
+      color:#16845b;
       font:600 12px/1.2 inherit;
       cursor:pointer;
-      transition:background .18s,border-color .18s,transform .18s;
+      transition:background .18s,border-color .18s;
     }
+
     .readon-reaction:hover{
       background:#f0f8f3;
       border-color:#a9d6bb;
-      transform:translateY(-1px);
     }
+
     .readon-reaction svg{
-      width:22px;
-      height:22px;
+      width:20px;
+      height:20px;
       display:block;
       flex:none;
+      filter:grayscale(1) brightness(0) saturate(100%)
+        invert(39%) sepia(30%) saturate(1000%)
+        hue-rotate(105deg) brightness(90%);
     }
+
     .readon-reaction.is-selected{
       background:#eaf7ef;
       border-color:#16845b;
       color:#126b49;
     }
+
     .readon-reaction-count{
-      font-size:12px;
+      font-size:11px;
       font-weight:700;
-      min-width:8px;
+      min-width:7px;
       text-align:center;
     }
+
     .readon-reaction[disabled]{
       opacity:.6;
       cursor:wait;
     }
+
     @media(max-width:480px){
-      .readon-reactions{gap:6px}
-      .readon-reaction{padding:5px 7px;min-height:32px}
-      .readon-reaction svg{width:20px;height:20px}
+      .readon-reactions{
+        gap:3px;
+      }
+
+      .readon-reaction{
+        min-height:32px;
+        padding:4px 1px;
+        gap:2px;
+      }
+
+      .readon-reaction svg{
+        width:18px;
+        height:18px;
+      }
+
+      .readon-reaction-count{
+        font-size:10px;
+      }
+
+      .post-card-title{
+        font-size:18px;
+      }
     }
   `;
+
   document.head.appendChild(style);
 }
 
@@ -527,12 +575,13 @@ function renderPosts(query = "") {
 
     return `
       <article class="post-card">
+
+        <h3 class="post-card-title">${esc(title || "")}</h3>
+
         <div class="post-image">${image}</div>
 
         <div class="post-content">
           <span class="post-category">${esc(post.category || "")}</span>
-
-          <h3>${esc(title || "")}</h3>
 
           <p>${esc(excerpt)}</p>
 
@@ -589,7 +638,6 @@ if (categoryList) {
 
 /* =========================================
    PUBLIC STATISTICS
-   Real Page Views + Published Articles
 ========================================= */
 
 function findStatCount(data, possibleKeys) {
