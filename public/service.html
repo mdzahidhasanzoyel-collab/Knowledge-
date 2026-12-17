@@ -30,7 +30,6 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 .state h2{color:#101713}
 .footer{text-align:center;background:#101713;color:#c8d5cc;padding:22px;font-size:14px}
 
-/* Demo Builder */
 .demo-section{display:none;margin-top:30px;background:#fff;border:1px solid #dcebe0;border-radius:20px;padding:28px;box-shadow:0 12px 35px #10251a0b}
 .demo-heading{text-align:center;margin-bottom:25px}
 .demo-heading h2{font-size:29px;margin:0 0 8px;color:#101713}
@@ -52,6 +51,7 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 .demo-message.error{display:block;background:#fff0f0;color:#a52c2c}
 .demo-message.success{display:block;background:#effaf2;color:#12633e}
 .demo-note{text-align:center;color:#77847b;font-size:13px;margin:13px 0 0}
+
 @media(max-width:600px){
 .service-wrap{margin:20px auto;padding:0 14px 35px}
 .service-content{padding:20px}
@@ -76,7 +76,6 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 </header>
 
 <main class="service-wrap">
-
 <div id="serviceState" class="state">
 <h2>সার্ভিস লোড হচ্ছে...</h2>
 <p>অনুগ্রহ করে অপেক্ষা করুন।</p>
@@ -156,7 +155,6 @@ body{margin:0;background:#f4f8f5;color:#101713;font-family:"Hind Siliguri",sans-
 <p class="demo-note">ডেমোটি ৭ দিন পর্যন্ত চালু থাকবে। এটি একটি প্রাথমিক ডিজাইন প্রিভিউ।</p>
 </form>
 </section>
-
 </main>
 
 <footer class="footer">
@@ -170,11 +168,7 @@ const $ = selector => document.querySelector(selector);
 
 function escapeHTML(value){
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
   })[char]);
 }
 
@@ -203,9 +197,7 @@ async function loadService(){
   }
 
   try{
-    const response = await fetch(
-      `/api/services/${encodeURIComponent(slug)}`
-    );
+    const response = await fetch(`/api/services/${encodeURIComponent(slug)}`);
 
     if(!response.ok){
       throw new Error(response.status === 404
@@ -221,7 +213,6 @@ async function loadService(){
     }
 
     document.title = `${service.title} — ReadOn`;
-
     $("#serviceTitle").textContent = service.title;
     $("#serviceDescription").textContent =
       service.description || service.short_description || "";
@@ -290,7 +281,7 @@ $("#demoForm").addEventListener("submit",async event=>{
       email:$("#businessEmail").value.trim(),
       address:$("#businessAddress").value.trim(),
       description:$("#businessDescription").value.trim(),
-      items:$("#businessItems").value.trim()
+      products:$("#businessItems").value.trim()
     }
   };
 
@@ -311,13 +302,17 @@ $("#demoForm").addEventListener("submit",async event=>{
       throw new Error(result.error || "ডেমো তৈরি করা সম্ভব হয়নি। আবার চেষ্টা করুন।");
     }
 
-    if(!result.id){
-      throw new Error("ডেমো তৈরি হয়েছে কি না নিশ্চিত হওয়া যায়নি।");
+    // Backend response: {ok:true, demo:{id:...}, demo_url:"..."}
+    const demoId = result.id || result.demo?.id;
+    const demoUrl = result.url || result.demo_url ||
+      (demoId ? `/demo.html?id=${encodeURIComponent(demoId)}` : "");
+
+    if(!demoId || !demoUrl){
+      console.error("Unexpected demo API response:",result);
+      throw new Error("Backend থেকে ডেমোর ID পাওয়া যায়নি।");
     }
 
     showDemoMessage("ডেমো তৈরি হয়েছে। এখন ডেমো পেজে নেওয়া হচ্ছে...","success");
-
-    const demoUrl = result.url || `/demo.html?id=${encodeURIComponent(result.id)}`;
     location.href = demoUrl;
 
   }catch(error){
