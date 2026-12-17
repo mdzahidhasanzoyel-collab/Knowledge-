@@ -216,10 +216,24 @@
 .about-band h2 em,.about-band .eyebrow{color:#8de0b1!important}
 .about-icon{color:#8de0b1!important}
 
-/* FOOTER */
-footer{background:var(--readon-black)!important;color:#dce9df!important}
-footer .brand{color:#fff!important}
-footer a:not(.brand){color:#8de0b1}
+/* FOOTER — WHITE BACKGROUND + READON BRAND */
+footer{
+  background:#fff!important;
+  color:var(--readon-black)!important;
+  border-top:1px solid var(--readon-line)!important;
+}
+footer .brand{
+  color:var(--readon-black)!important;
+}
+footer .brand-name-read{
+  color:var(--readon-black)!important;
+}
+footer .brand-name-on{
+  color:var(--readon-green)!important;
+}
+footer a:not(.brand){
+  color:var(--readon-green)!important;
+}
 
 /* MOBILE */
 @media(max-width:600px){
@@ -263,7 +277,7 @@ footer a:not(.brand){color:#8de0b1}
   <nav>
     <a href="#home" data-bn="হোম" data-en="Home">হোম</a>
     <a href="#latest" data-bn="সর্বশেষ" data-en="Latest">সর্বশেষ</a>
-    <a href="#services" data-bn="Our Services" data-en="Our Services">Our Services</a>
+    <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services">আমাদের সেবা</a>
     <a href="#writers" data-bn="লেখক" data-en="Writers">লেখক</a>
     <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About">আমাদের সম্পর্কে</a>
   </nav>
@@ -371,7 +385,9 @@ footer a:not(.brand){color:#8de0b1}
         <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
       </svg>
     </span>
-    <span>ReadOn</span>
+    <span class="brand-name">
+      <span class="brand-name-read">Read</span><span class="brand-name-on">On</span>
+    </span>
   </a>
   <span>© <span id="year"></span> ReadOn. All rights reserved. | Developed by <a href="https://orvanta-technologies.mdzahidhasanzoyel.workers.dev/" target="_blank" rel="noopener noreferrer">Orvanta Technologies</a></span>
 </footer>
