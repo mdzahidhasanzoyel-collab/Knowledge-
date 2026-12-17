@@ -6,6 +6,7 @@ let posts = [];
 let users = [];
 let heroSlides = [];
 let writerProfile = {};
+let services = [];
 
 const permissionLabels = {
   dashboard_view: "Dashboard দেখা",
@@ -119,9 +120,6 @@ window.addEventListener("resize", () => {
 /* WRITER PROFILE */
 
 function createProfileUI() {
-  // admin.html-এ Profile Menu ও Form আগে থেকেই আছে।
-  // তাই এখানে নতুন Menu বা Section তৈরি করা হবে না।
-
   const profilePage = $("#profilePage");
   const profileForm = $("#writerProfileForm");
 
@@ -130,7 +128,6 @@ function createProfileUI() {
     return;
   }
 
-  // Permission notice না থাকলে শুধু notice তৈরি হবে।
   if (!$("#profilePermissionNote")) {
     const note = document.createElement("div");
     note.id = "profilePermissionNote";
@@ -145,7 +142,6 @@ function createProfileUI() {
     }
   }
 
-  // Profile form submit event একবারই যুক্ত হবে।
   if (!profileForm.dataset.profileBound) {
     profileForm.dataset.profileBound = "true";
 
@@ -199,7 +195,6 @@ function updateProfilePreview() {
 
 function applyProfilePermission() {
   const allowed = has("writer_profile_edit");
-
   const note = $("#profilePermissionNote");
 
   const fields = [
@@ -421,7 +416,8 @@ const pageTitles = {
   comments: "Comments",
   reviews: "Reviews & Ratings",
   users: "Users & Permissions",
-  profile: "My Writer Profile"
+  profile: "My Writer Profile",
+  services: "Our Services"
 };
 
 const pagePermissions = {
@@ -435,6 +431,10 @@ const pagePermissions = {
 
 function canAccessPage(page) {
   if (page === "profile") return true;
+
+  if (page === "services") {
+    return isMainAdmin();
+  }
 
   if (page === "posts") {
     return has("article_write") || has("article_view_all");
@@ -502,6 +502,7 @@ function go(page) {
   if (page === "users") loadUsers();
   if (page === "hero") loadHeroSlides();
   if (page === "profile") loadWriterProfile();
+  if (page === "services") loadServices();
 
   if (window.lucide) lucide.createIcons();
 }
@@ -999,6 +1000,283 @@ window.deleteHeroSlide = async id => {
 
 $("#heroUploadBtn")?.addEventListener("click", uploadHeroImage);
 $("#heroRefreshBtn")?.addEventListener("click", loadHeroSlides);
+
+/* OUR SERVICES — MAIN ADMIN ONLY */
+
+function serviceMessage(message) {
+  msg("#serviceMsg", message);
+}
+
+function resetServiceForm() {
+  const form = $("#serviceForm");
+  if (!form) return;
+
+  form.reset();
+
+  if ($("#serviceId")) $("#serviceId").value = "";
+  if ($("#serviceStatus")) $("#serviceStatus").value = "published";
+  if ($("#serviceSortOrder")) $("#serviceSortOrder").value = "0";
+
+  if ($("#serviceSaveBtn")) {
+    $("#serviceSaveBtn").textContent = "Save Service";
+  }
+
+  serviceMessage("");
+}
+
+async function loadServices() {
+  if (!isMainAdmin()) return;
+
+  const list = $("#servicesList");
+
+  if (list) {
+    list.innerHTML = '<p class="muted">Services loading...</p>';
+  }
+
+  try {
+    const d = await api("/api/services?all=1");
+    services = d.services || [];
+    renderServices();
+  } catch (e) {
+    if (list) {
+      list.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+    }
+  }
+}
+
+function renderServices() {
+  const list = $("#servicesList");
+  if (!list) return;
+
+  if (!services.length) {
+    list.innerHTML = '<p class="muted">এখনো কোনো Service তৈরি করা হয়নি।</p>';
+    return;
+  }
+
+  list.innerHTML = `
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Slug</th>
+            <th>Status</th>
+            <th>Order</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${services.map(service => `
+            <tr>
+              <td>
+                <b>${esc(service.title)}</b>
+                <br>
+                <small>${esc(service.short_description || "")}</small>
+              </td>
+              <td>${esc(service.slug)}</td>
+              <td>
+                <span class="status ${service.status === "draft" ? "draft" : ""}">
+                  ${esc(service.status || "draft")}
+                </span>
+              </td>
+              <td>${Number(service.sort_order) || 0}</td>
+              <td>
+                <div class="actions">
+                  <button
+                    type="button"
+                    class="mini"
+                    onclick="editService('${esc(service.id)}')"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    class="mini delete"
+                    onclick="deleteService('${esc(service.id)}')"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  if (window.lucide) lucide.createIcons();
+}
+
+window.editService = id => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Service সম্পাদনা করতে পারবেন।");
+    return;
+  }
+
+  const service = services.find(item => String(item.id) === String(id));
+
+  if (!service) {
+    alert("Service পাওয়া যায়নি।");
+    return;
+  }
+
+  const values = {
+    serviceId: service.id,
+    serviceTitle: service.title,
+    serviceSlug: service.slug,
+    serviceShortDescription: service.short_description,
+    serviceDescription: service.description,
+    serviceImage: service.image_url,
+    serviceButtonText: service.button_text,
+    serviceButtonUrl: service.button_url,
+    serviceStatus: service.status || "draft",
+    serviceSortOrder: service.sort_order ?? 0
+  };
+
+  Object.entries(values).forEach(([id, value]) => {
+    const field = $("#" + id);
+    if (field) field.value = value ?? "";
+  });
+
+  if ($("#serviceSaveBtn")) {
+    $("#serviceSaveBtn").textContent = "Update Service";
+  }
+
+  serviceMessage("আপনি এখন এই Service সম্পাদনা করছেন।");
+
+  $("#serviceForm")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+};
+
+window.deleteService = async id => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Service Delete করতে পারবেন।");
+    return;
+  }
+
+  const service = services.find(item => String(item.id) === String(id));
+
+  if (!service) {
+    alert("Service পাওয়া যায়নি।");
+    return;
+  }
+
+  if (!confirm(`"${service.title}" Service স্থায়ীভাবে Delete করবেন?`)) {
+    return;
+  }
+
+  try {
+    serviceMessage("Service Delete হচ্ছে...");
+
+    await api("/api/services/" + encodeURIComponent(id), {
+      method: "DELETE"
+    });
+
+    serviceMessage("Service সফলভাবে Delete হয়েছে।");
+
+    resetServiceForm();
+    await loadServices();
+  } catch (e) {
+    serviceMessage("Delete Error: " + e.message);
+  }
+};
+
+async function saveService(e) {
+  e?.preventDefault();
+
+  if (!isMainAdmin()) {
+    serviceMessage("শুধু Main Admin Service তৈরি বা সম্পাদনা করতে পারবেন।");
+    return;
+  }
+
+  const title = $("#serviceTitle")?.value.trim() || "";
+  const slug = $("#serviceSlug")?.value.trim() || "";
+  const shortDescription = $("#serviceShortDescription")?.value.trim() || "";
+  const description = $("#serviceDescription")?.value.trim() || "";
+  const imageUrl = $("#serviceImage")?.value.trim() || "";
+  const buttonText = $("#serviceButtonText")?.value.trim() || "";
+  const buttonUrl = $("#serviceButtonUrl")?.value.trim() || "";
+  const status = $("#serviceStatus")?.value || "draft";
+  const sortOrder = Number($("#serviceSortOrder")?.value || 0);
+
+  if (!title) {
+    serviceMessage("Service Title লিখুন।");
+    $("#serviceTitle")?.focus();
+    return;
+  }
+
+  if (!slug) {
+    serviceMessage("Service Slug লিখুন।");
+    $("#serviceSlug")?.focus();
+    return;
+  }
+
+  if (!description) {
+    serviceMessage("Service-এর বিস্তারিত Description লিখুন।");
+    $("#serviceDescription")?.focus();
+    return;
+  }
+
+  const payload = {
+    title,
+    slug,
+    short_description: shortDescription,
+    description,
+    image_url: imageUrl,
+    button_text: buttonText,
+    button_url: buttonUrl,
+    status,
+    sort_order: Number.isFinite(sortOrder) ? sortOrder : 0
+  };
+
+  const id = $("#serviceId")?.value.trim();
+  const button = $("#serviceSaveBtn");
+
+  try {
+    if (button) {
+      button.disabled = true;
+      button.textContent = id ? "Updating..." : "Saving...";
+    }
+
+    if (id) {
+      await api("/api/services/" + encodeURIComponent(id), {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await api("/api/services", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+    }
+
+    serviceMessage(
+      status === "published"
+        ? "Service সফলভাবে Publish হয়েছে।"
+        : "Service Draft হিসেবে সংরক্ষণ হয়েছে।"
+    );
+
+    resetServiceForm();
+    await loadServices();
+  } catch (e) {
+    serviceMessage("Save Error: " + e.message);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = $("#serviceId")?.value
+        ? "Update Service"
+        : "Save Service";
+    }
+  }
+}
+
+$("#serviceForm")?.addEventListener("submit", saveService);
+$("#serviceResetBtn")?.addEventListener("click", resetServiceForm);
+$("#serviceRefreshBtn")?.addEventListener("click", loadServices);
 
 /* COMMENTS */
 
