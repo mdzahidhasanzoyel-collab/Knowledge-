@@ -42,52 +42,79 @@ function esc(value = "") {
 
 /* =========================================
    REACTION SVG ARTWORK
+   Green hand-drawn style, separate designs
 ========================================= */
 
 const reactionIcons = {
   like: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M18 21.5 25.5 8c1.2-2.2 4.6-1.5 4.8 1l.5 7.5h8.1c3.2 0 5.4 3 4.5 6l-4.2 14.2a5 5 0 0 1-4.8 3.6H18z" fill="#1877F2"/>
-      <path d="M5 21h10v19H5a2 2 0 0 1-2-2V23a2 2 0 0 1 2-2" fill="#1877F2"/>
-      <path d="M18 21.5 25.5 8c1.2-2.2 4.6-1.5 4.8 1l.5 7.5h8.1c3.2 0 5.4 3 4.5 6l-4.2 14.2a5 5 0 0 1-4.8 3.6H18z" fill="none" stroke="#0755B5" stroke-width="1.5"/>
+      <path d="M17 21.5 25 8.8c1.2-2 4.2-1.2 4.3 1.1l.3 7.2h8.1c3 0 4.8 2.8 4 5.6l-3.9 13.2a4.8 4.8 0 0 1-4.6 3.5H17z"
+        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M5 21h9.5v18H5a2 2 0 0 1-2-2V23a2 2 0 0 1 2-2Z"
+        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M21 25v10M27 23v12M33 23v11"
+        fill="none" stroke="#16845b" stroke-width="1.5" stroke-linecap="round" opacity=".65"/>
     </svg>`,
+
   love: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 41S5 29.5 5 16.8C5 7.8 16.2 4 24 13c7.8-9 19-5.2 19 3.8C43 29.5 24 41 24 41Z" fill="#F04465"/>
-      <path d="M12 16c1-3 4-4 7-3" fill="none" stroke="#FFB4C1" stroke-width="3" stroke-linecap="round"/>
+      <path d="M24 40S5 28.8 5 16.5C5 8.2 15.2 4.2 22 11.2l2 2.2 2-2.2C32.8 4.2 43 8.2 43 16.5 43 28.8 24 40 24 40Z"
+        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M12 16c.8-3 3.5-4.5 6.3-3.5"
+        fill="none" stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
+      <path d="M24 18c-3-3-7-1-7 2 0 3 7 7 7 7s7-4 7-7c0-3-4-5-7-2Z"
+        fill="#16845b" opacity=".18"/>
     </svg>`,
+
   angry: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="21" fill="#F5A623"/>
-      <path d="m11 16 11 4M37 16l-11 4" stroke="#6B3512" stroke-width="3.5" stroke-linecap="round"/>
-      <ellipse cx="16" cy="24" rx="2.5" ry="3.5" fill="#39210E"/>
-      <ellipse cx="32" cy="24" rx="2.5" ry="3.5" fill="#39210E"/>
-      <path d="M14 35c3-7 17-7 20 0-5 5-15 5-20 0Z" fill="#7D281B"/>
-      <path d="M18 34h12" stroke="#FFF1D6" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M24 4.5c10.8 0 19.5 8.7 19.5 19.5S34.8 43.5 24 43.5 4.5 34.8 4.5 24 13.2 4.5 24 4.5Z"
+        fill="none" stroke="#16845b" stroke-width="2.8"/>
+      <path d="m11.5 16.5 9 3M36.5 16.5l-9 3"
+        fill="none" stroke="#16845b" stroke-width="3" stroke-linecap="round"/>
+      <path d="M16 23v2M32 23v2"
+        stroke="#16845b" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M15 35c3-7 15-7 18 0"
+        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M19 34h10"
+        stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
     </svg>`,
+
   smile: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="21" fill="#FFD44F"/>
-      <ellipse cx="16" cy="20" rx="2.4" ry="3.2" fill="#593C13"/>
-      <ellipse cx="32" cy="20" rx="2.4" ry="3.2" fill="#593C13"/>
-      <path d="M12 28c2 9 22 9 24 0-5 3-19 3-24 0Z" fill="#713A25"/>
-      <path d="M17 31c4 3 10 3 14 0" stroke="#FFF" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="19.5"
+        fill="none" stroke="#16845b" stroke-width="2.8"/>
+      <path d="M15.5 19.5v3M32.5 19.5v3"
+        stroke="#16845b" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M13.5 27c2.2 8.5 18.8 11 21 0"
+        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M18 30c3 2.5 9 2.5 12 0"
+        fill="none" stroke="#16845b" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
     </svg>`,
+
   confusion: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="21" fill="#FFD15C"/>
-      <path d="M12 18c3-3 7-3 10-1M27 17c3-2 7-1 9 1" fill="none" stroke="#694515" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="17" cy="24" r="2.4" fill="#4A3216"/>
-      <circle cx="31" cy="24" r="2.4" fill="#4A3216"/>
-      <path d="M19 34c2-2 8-2 10 0" fill="none" stroke="#70431B" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M34 5c5-1 9 2 9 6 0 3-2 4-4 6l-1 2" fill="none" stroke="#A36C19" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="38" cy="23" r="1.5" fill="#A36C19"/>
+      <circle cx="22" cy="25" r="18.5"
+        fill="none" stroke="#16845b" stroke-width="2.8"/>
+      <path d="M12.5 17.5c2-2 5-2.5 7.5-1M26 16.5c2.5-1.5 5.5-1 7.5 1"
+        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="16.5" cy="24" r="1.7" fill="#16845b"/>
+      <circle cx="29.5" cy="24" r="1.7" fill="#16845b"/>
+      <path d="M18 34c2-2 7-2.5 9.5-.5"
+        fill="none" stroke="#16845b" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M34 5c4-1 7 1.5 7 4.5 0 2.5-2 3.7-4 5.2-.8.7-1.2 1.6-1.2 2.8"
+        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="35.8" cy="22" r="1.4" fill="#16845b"/>
     </svg>`,
+
   dua: `
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 42S6 29 6 15c0-6 5-10 11-8 3 1 5 4 7 7 2-3 4-6 7-7 6-2 11 2 11 8 0 14-18 27-18 27Z" fill="#20A477"/>
-      <path d="M15 29c1-4 3-8 5-10 1-1 3 0 3 2v5l4-4c2-2 4 0 3 2l-5 9c-2 3-7 3-10 0Z" fill="#E9FFF4"/>
-      <path d="M20 20c-1-3 0-6 2-7 2 1 3 4 2 7M28 20c1-3 0-6-2-7" fill="none" stroke="#E9FFF4" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M10 27c-2-2-2-5 0-7 2-2 4-1 6 1l5 5V12c0-2 1.3-3.5 3-3.5s3 1.5 3 3.5v12l3-4c1.4-1.8 3.2-2 4.5-.7 1.2 1.2 1 3-.1 4.5l-7 11c-1.5 2.3-3.4 3.7-6.5 3.7-4.5 0-7.2-3.4-10.9-11.5Z"
+        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M26 12V7M20 13l-2-4M31 14l3-4"
+        fill="none" stroke="#16845b" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M7 12c-2-2-2-4 0-6M41 12c2-2 2-4 0-6"
+        fill="none" stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
     </svg>`
 };
 
@@ -153,9 +180,6 @@ function injectReactionStyles() {
       height:20px;
       display:block;
       flex:none;
-      filter:grayscale(1) brightness(0) saturate(100%)
-        invert(39%) sepia(30%) saturate(1000%)
-        hue-rotate(105deg) brightness(90%);
     }
 
     .readon-reaction.is-selected{
@@ -590,9 +614,9 @@ function renderPosts(query = "") {
             <span>${Number(post.views) || 0} ${lang === "bn" ? "ভিউ" : "views"}</span>
           </div>
 
-          ${authorMarkup}
-
           ${reactionMarkup(post)}
+
+          ${authorMarkup}
 
           <a
             class="read-more"
