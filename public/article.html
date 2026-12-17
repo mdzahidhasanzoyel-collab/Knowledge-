@@ -4,77 +4,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff">
-<title>Knowledge Article</title>
-<meta name="description" content="Knowledge — জ্ঞান, গল্প ও অনুপ্রেরণা।">
+<meta name="theme-color" content="#101713">
+<title>ReadOn Article</title>
+<meta name="description" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।">
 <link rel="stylesheet" href="/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-serif}
-.topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-bottom:1px solid #edf1ed;min-height:65px;padding:12px 22px;display:flex;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#183c2c;font-size:23px;font-weight:700}
-.brand-mark{display:grid;place-items:center;width:32px;height:32px;min-width:32px;border-radius:10px;background:#16845b;color:#fff;flex-shrink:0}
+:root{--green:#16845b;--deep:#101713;--light:#eaf7ef;--line:#e5eee7;--muted:#77847b}
+body{margin:0;background:#fff;color:var(--deep);font-family:'Hind Siliguri',sans-serif}
+.topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);min-height:65px;padding:12px 22px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--deep);font-size:23px;font-weight:700}
+.brand-mark{display:grid;place-items:center;width:32px;height:32px;min-width:32px;border-radius:10px;background:var(--green);color:#fff;flex-shrink:0}
 .brand-mark svg{display:block;width:19px;height:19px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .brand small{display:block;font-size:10px;font-weight:500;color:#829087;line-height:1.3;margin-top:-2px}
-.green{color:#159765}
+.green{color:var(--green)}
 .head-actions{display:flex;align-items:center;gap:15px}
-.lang-btn,.admin-link{border:0;background:#eff8f2;color:#16845b;border-radius:8px;padding:9px 14px;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.lang-btn,.admin-link{border:0;background:var(--light);color:var(--green);border-radius:8px;padding:9px 14px;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
 .article-wrap{width:100%;max-width:850px;margin:45px auto 80px;padding:0 22px;min-height:65vh}
-.article-back{display:inline-block;margin-bottom:25px;color:#16845b;text-decoration:none;font-size:15px;font-weight:600}
-.post-category{display:inline-block;color:#16845b;background:#eff8f2;padding:5px 13px;border-radius:20px;font-size:13px;margin:0 0 12px}
-.article-wrap h1{color:#19382b;font-size:clamp(30px,5vw,46px);line-height:1.45;margin:0 0 12px;font-weight:700}
+.article-back{display:inline-block;margin-bottom:25px;color:var(--green);text-decoration:none;font-size:15px;font-weight:600}
+.post-category{display:inline-block;color:var(--green);background:var(--light);padding:5px 13px;border-radius:20px;font-size:13px;margin:0 0 12px}
+.article-wrap h1{color:var(--deep);font-size:clamp(30px,5vw,46px);line-height:1.45;margin:0 0 12px;font-weight:700}
 .article-meta{color:#85918a;font-size:13px;margin-bottom:15px}
 .author-line{display:flex;align-items:center;gap:11px;color:#52675b;font-size:14px;margin:0 0 20px;flex-wrap:wrap}
-.author-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#eff8f2;border:1px solid #e4eee6;flex-shrink:0}
-.author-avatar-placeholder{display:grid;place-items:center;color:#16845b;font-size:19px;font-weight:700}
+.author-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--light);border:1px solid var(--line);flex-shrink:0}
+.author-avatar-placeholder{display:grid;place-items:center;color:var(--green);font-size:19px;font-weight:700}
 .author-info{display:flex;flex-direction:column;gap:2px}
 .author-label{font-size:12px;color:#87938a}
-.author-link{color:#16845b;font-weight:700;text-decoration:none}
+.author-link{color:var(--green);font-weight:700;text-decoration:none}
 .author-link:hover{text-decoration:underline}
-.author-website{font-size:12px;color:#16845b;text-decoration:none;overflow-wrap:anywhere}
-.article-rating-summary{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#f5faf6;border:1px solid #e8f1e9;border-radius:12px;padding:12px 15px;margin:18px 0 22px}
+.author-website{font-size:12px;color:var(--green);text-decoration:none;overflow-wrap:anywhere}
+.article-rating-summary{display:flex;align-items:center;flex-wrap:wrap;gap:9px;background:#f1f8f3;border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin:18px 0 22px}
 .stars{color:#e5a400;letter-spacing:2px;font-size:19px}
-.rating-number{font-weight:700;color:#243d2f}
+.rating-number{font-weight:700;color:var(--deep)}
 .rating-count{color:#829087;font-size:13px}
 .article-image{display:block;width:100%;max-height:440px;object-fit:cover;border-radius:15px;margin:20px 0 30px;background:#f2f5f2}
-.article-body{font-size:18px;line-height:2;color:#39483f;white-space:pre-wrap;overflow-wrap:anywhere}
-.loading{text-align:center;padding:80px 10px;color:#16845b;font-size:18px}
+.article-body{font-size:18px;line-height:2;color:#29372f;white-space:pre-wrap;overflow-wrap:anywhere}
+.loading{text-align:center;padding:80px 10px;color:var(--green);font-size:18px}
+.loading:after{content:"";display:block;width:25px;height:25px;border:3px solid #dcefe3;border-top-color:var(--green);border-radius:50%;margin:15px auto 0;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .error{text-align:center;padding:70px 15px;color:#bd3d3d;font-size:17px}
-.article-footer{border-top:1px solid #edf1ed;margin-top:45px;padding-top:20px;color:#849087;font-size:13px;text-align:center}
-.reader-section{margin-top:45px;padding-top:28px;border-top:1px solid #edf1ed}
-.reader-section h2{color:#19382b;font-size:25px;margin:0 0 8px}
+.article-footer{border-top:1px solid var(--line);margin-top:45px;padding-top:20px;color:#849087;font-size:13px;text-align:center}
+.reader-section{margin-top:45px;padding-top:28px;border-top:1px solid var(--line)}
+.reader-section h2{color:var(--deep);font-size:25px;margin:0 0 8px}
 .section-description{color:#829087;font-size:14px;margin:0 0 22px}
-.reader-form{background:#f8fbf8;border:1px solid #e9f0e9;padding:20px;border-radius:14px;margin-bottom:25px}
-.reader-form label{display:block;font-weight:600;margin:13px 0 6px;color:#344b3c}
-.reader-form input,.reader-form textarea{display:block;width:100%;padding:12px 13px;border:1px solid #dce7de;border-radius:9px;background:#fff;color:#26352d;font-family:inherit;font-size:15px;outline:none}
-.reader-form input:focus,.reader-form textarea:focus{border-color:#159765}
+.reader-form{background:#f6faf7;border:1px solid var(--line);padding:20px;border-radius:14px;margin-bottom:25px}
+.reader-form label{display:block;font-weight:600;margin:13px 0 6px;color:#26382d}
+.reader-form input,.reader-form textarea{display:block;width:100%;padding:12px 13px;border:1px solid #dce7de;border-radius:9px;background:#fff;color:var(--deep);font-family:inherit;font-size:15px;outline:none}
+.reader-form input:focus,.reader-form textarea:focus{border-color:var(--green)}
 .reader-form textarea{min-height:105px;resize:vertical}
-.submit-btn{border:0;border-radius:9px;background:#16845b;color:white;padding:11px 20px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;margin-top:15px}
+.submit-btn{border:0;border-radius:9px;background:var(--green);color:white;padding:11px 20px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;margin-top:15px}
 .submit-btn:disabled{opacity:.6;cursor:not-allowed}
-.form-message{margin-top:12px;font-size:14px;color:#16845b}
+.form-message{margin-top:12px;font-size:14px;color:var(--green)}
 .star-picker{display:flex;gap:7px;margin-top:8px}
 .star-picker button{border:0;background:transparent;padding:0;font-size:32px;color:#d7ded8;cursor:pointer}
 .star-picker button.selected{color:#e5a400}
-.reader-item{padding:17px 0;border-bottom:1px solid #edf1ed}
+.reader-item{padding:17px 0;border-bottom:1px solid var(--line)}
 .reader-item:last-child{border-bottom:0}
-.reader-item strong{color:#263d30;font-size:15px}
+.reader-item strong{color:var(--deep);font-size:15px}
 .reader-item p{color:#526258;line-height:1.8;margin:8px 0 5px;overflow-wrap:anywhere}
 .reader-date{font-size:12px;color:#9aa49d}
 .empty-message{color:#87938a;padding:15px 0}
 .comment-replies{margin:15px 0 0 15px;padding-left:16px;border-left:3px solid #dcefe3}
-.reply-item{background:#f7fbf8;border:1px solid #e8f1e9;border-radius:10px;padding:12px 14px;margin:10px 0}
+.reply-item{background:#f4faf6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
 .reply-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.reply-badge{display:inline-block;background:#e8f6ed;color:#16845b;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+.reply-badge{display:inline-block;background:#e8f6ed;color:var(--green);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
 .reply-item p{margin:8px 0 5px;color:#526258;line-height:1.8;overflow-wrap:anywhere}
-.reply-form{margin-top:14px;padding:13px;background:#f8fbf8;border:1px solid #e9f0e9;border-radius:10px}
-.reply-form label{display:block;font-weight:600;color:#344b3c;margin-bottom:7px;font-size:14px}
-.reply-form textarea{display:block;width:100%;min-height:75px;resize:vertical;padding:10px 12px;border:1px solid #dce7de;border-radius:8px;background:#fff;color:#26352d;font-family:inherit;font-size:14px;outline:none}
-.reply-form textarea:focus{border-color:#159765}
-.reply-btn{border:0;border-radius:8px;background:#16845b;color:#fff;padding:8px 15px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-top:9px}
+.reply-form{margin-top:14px;padding:13px;background:#f6faf7;border:1px solid var(--line);border-radius:10px}
+.reply-form label{display:block;font-weight:600;color:#26382d;margin-bottom:7px;font-size:14px}
+.reply-form textarea{display:block;width:100%;min-height:75px;resize:vertical;padding:10px 12px;border:1px solid #dce7de;border-radius:8px;background:#fff;color:var(--deep);font-family:inherit;font-size:14px;outline:none}
+.reply-form textarea:focus{border-color:var(--green)}
+.reply-btn{border:0;border-radius:8px;background:var(--green);color:#fff;padding:8px 15px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-top:9px}
 .reply-btn:disabled{opacity:.6;cursor:not-allowed}
-.reply-message{margin-top:8px;font-size:13px;color:#16845b}
+.reply-message{margin-top:8px;font-size:13px;color:var(--green)}
 .reply-message.error-message{color:#bd3d3d}
 @media(max-width:600px){
 .topbar{padding:11px 14px}
@@ -98,12 +103,12 @@ body{margin:0;background:#fff;color:#26352d;font-family:'Hind Siliguri',sans-ser
 <header class="topbar">
 <a class="brand" href="/">
 <span class="brand-mark">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
 <path d="M12 7v14"/>
 <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
 </svg>
 </span>
-<span>Knowledge<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
+<span>ReadOn<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
 </a>
 <div class="head-actions">
 <button id="langBtn" class="lang-btn">English</button>
@@ -171,14 +176,12 @@ const author=getWriterName();
 if(!author)return "";
 
 const writerId=post.author_id;
-const writerLink=writerId
-?`/writer.html?id=${encodeURIComponent(writerId)}`
-:"";
+const writerLink=writerId?`/writer.html?id=${encodeURIComponent(writerId)}`:"";
 const photo=validImageUrl(post.writer_photo_url);
 const website=safeWebsiteUrl(post.writer_website_url);
 
 const avatar=photo
-?`<img class="author-avatar" src="${esc(photo)}" alt="${esc(author)}" onerror="this.style.display='none'">`
+?`<img class="author-avatar" src="${esc(photo)}" alt="${esc(author)}" loading="lazy" onerror="this.style.display='none'">`
 :`<span class="author-avatar author-avatar-placeholder">${esc(author.charAt(0).toUpperCase())}</span>`;
 
 const name=writerLink
@@ -208,7 +211,7 @@ const imageUrl=validImageUrl(post.image);
 const average=Number(post.rating_average||0);
 const reviewCount=Number(post.review_count||0);
 
-document.title=(title||"Knowledge")+" — Knowledge";
+document.title=(title||"ReadOn")+" — ReadOn";
 
 articleElement.innerHTML=`
 <a class="article-back" href="/">← ${lang==="bn"?"সব লেখা":"All articles"}</a>
@@ -225,9 +228,7 @@ ${renderAuthor()}
 <span class="rating-number">${average.toFixed(1)}/5</span>
 <span class="rating-count">(${reviewCount} ${lang==="bn"?"টি রিভিউ":"reviews"})</span>
 </div>
-${imageUrl?`
-<img class="article-image" src="${esc(imageUrl)}" alt="${esc(title)}" loading="eager" onerror="this.style.display='none'">
-`:""}
+${imageUrl?`<img class="article-image" src="${esc(imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" onerror="this.style.display='none'">`:""}
 <div class="article-body">${esc(articleBody||"")}</div>
 
 <section class="reader-section" id="reviewsSection">
@@ -263,13 +264,15 @@ ${[1,2,3,4,5].map(n=>`<button type="button" data-rating="${n}" aria-label="${n} 
 </section>
 
 <div class="article-footer">
-${lang==="bn"?"Knowledge — জ্ঞান ও তথ্যের বিশ্ব":"Knowledge — A World of Knowledge"}
+${lang==="bn"?"ReadOn — জ্ঞান ও অনুপ্রেরণার ঠিকানা":"ReadOn — Knowledge and Inspiration"}
 </div>
 `;
 
 setupRatingPicker();
 setupReviewForm();
 setupCommentForm();
+
+/* Reviews and comments load independently without delaying article display */
 loadReviews();
 loadComments();
 }
@@ -507,8 +510,7 @@ currentSlug=slug;
 
 const response=await fetch("/api/posts/"+encodeURIComponent(slug),{
 method:"GET",
-headers:{"Accept":"application/json"},
-cache:"no-store"
+headers:{"Accept":"application/json"}
 });
 const data=await response.json();
 if(!response.ok)throw new Error(data.error||"লেখাটি পাওয়া যায়নি।");
