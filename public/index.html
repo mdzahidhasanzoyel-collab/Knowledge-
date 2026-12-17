@@ -54,7 +54,7 @@
   }
 }
 
-/* FULL WIDTH HERO SLIDER - DESKTOP */
+/* HERO SLIDER */
 .hero{
   display:block !important;
   width:100% !important;
@@ -136,7 +136,6 @@
 
 /* MOBILE HERO */
 @media(max-width:600px){
-
   .hero{
     display:block !important;
     width:100% !important;
@@ -190,7 +189,6 @@
 
 /* DESKTOP AND LAPTOP */
 @media(min-width:601px){
-
   .hero{
     display:block !important;
     width:100% !important;
@@ -219,6 +217,90 @@
 
   .hero-fallback-art{
     display:none !important;
+  }
+}
+
+/* STATS: ONLY VIEWS AND ARTICLES */
+.stats-strip{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:30px;
+  padding:18px 5%;
+}
+
+.stats-strip > div{
+  text-align:center;
+}
+
+/* CATEGORY NAVIGATION */
+.category-section{
+  padding:8px 5% 24px;
+}
+
+.category-heading{
+  font-size:17px;
+  font-weight:700;
+  color:#17231d;
+  margin:0 0 13px;
+}
+
+.category-list{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+
+.category-chip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px 17px;
+  border:1px solid #dcebe2;
+  border-radius:30px;
+  background:#fff;
+  color:#16845b;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+  transition:all .2s ease;
+}
+
+.category-chip:hover,
+.category-chip.active{
+  background:#16845b;
+  border-color:#16845b;
+  color:#fff;
+}
+
+@media(max-width:600px){
+  .stats-strip{
+    justify-content:space-around;
+    gap:12px;
+    padding:14px 18px;
+  }
+
+  .category-section{
+    padding:8px 14px 20px;
+  }
+
+  .category-list{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    padding:2px 0 8px;
+    scrollbar-width:none;
+  }
+
+  .category-list::-webkit-scrollbar{
+    display:none;
+  }
+
+  .category-chip{
+    flex-shrink:0;
+    padding:7px 15px;
+    font-size:13px;
   }
 }
 
@@ -415,6 +497,7 @@
     </div>
   </section>
 
+  <!-- ONLY TWO STATS -->
   <section class="stats-strip">
     <div>
       <strong id="publicViews">—</strong>
@@ -422,11 +505,15 @@
     </div>
     <div>
       <strong id="postCount">—</strong>
-      <span data-bn="প্রকাশিত লেখা" data-en="Published articles">প্রকাশিত লেখা</span>
+      <span data-bn="মোট লেখা" data-en="Total articles">মোট লেখা</span>
     </div>
-    <div>
-      <strong>২</strong>
-      <span data-bn="ভাষায় পড়ুন" data-en="Languages">ভাষায় পড়ুন</span>
+  </section>
+
+  <!-- CATEGORY NAVIGATION -->
+  <section class="category-section" id="categories">
+    <h2 class="category-heading" data-bn="ক্যাটাগরি" data-en="Categories">ক্যাটাগরি</h2>
+    <div id="categoryList" class="category-list">
+      <span class="category-chip active" data-category="all">সব লেখা</span>
     </div>
   </section>
 
