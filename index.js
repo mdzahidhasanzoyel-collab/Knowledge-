@@ -99,9 +99,7 @@ function emptyReactionCounts() {
 async function getVisitor(req) {
   let visitor = getCookie(req, "knowledge_visitor");
   const fresh = !visitor;
-
   if (!visitor) visitor = randomId();
-
   return { visitor, fresh };
 }
 
@@ -407,14 +405,10 @@ function validServiceButtonUrl(value) {
 function validateService(data) {
   const title = String(data.title || "").trim();
   const slug = makeSlug(data.slug || title);
-  const shortDescription = String(
-    data.short_description || ""
-  ).trim();
+  const shortDescription = String(data.short_description || "").trim();
   const description = String(data.description || "").trim();
   const imageUrl = String(data.image_url || "").trim();
-  const buttonText = String(
-    data.button_text || "বিস্তারিত দেখুন"
-  ).trim();
+  const buttonText = String(data.button_text || "বিস্তারিত দেখুন").trim();
   const buttonUrl = String(data.button_url || "").trim();
   const status = data.status === "published" ? "published" : "draft";
   const sortOrder = Number(data.sort_order || 0);
@@ -422,19 +416,15 @@ function validateService(data) {
   if (!title || title.length > 150) {
     return { error: "Service Title দিন (সর্বোচ্চ ১৫০ অক্ষর)।" };
   }
-
   if (!slug || slug.length > 180) {
     return { error: "Service Slug সঠিক নয়।" };
   }
-
   if (shortDescription.length > 500) {
     return { error: "Short Description সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" };
   }
-
   if (description.length > 15000) {
     return { error: "Description সর্বোচ্চ ১৫০০০ অক্ষরের হতে পারবে।" };
   }
-
   if (
     imageUrl.length > 1000 ||
     buttonUrl.length > 1000 ||
@@ -443,11 +433,9 @@ function validateService(data) {
   ) {
     return { error: "Image URL অথবা Button URL সঠিক নয়।" };
   }
-
   if (buttonText.length > 80) {
     return { error: "Button Text সর্বোচ্চ ৮০ অক্ষরের হতে পারবে।" };
   }
-
   if (!Number.isFinite(sortOrder)) {
     return { error: "Sort Order সঠিক সংখ্যা হতে হবে।" };
   }
@@ -464,6 +452,145 @@ function validateService(data) {
       status,
       sort_order: Math.trunc(sortOrder)
     }
+  };
+}
+
+// Demo Website Builder helpers
+const DEMO_CATEGORIES = [
+  "restaurant",
+  "fashion",
+  "electronics",
+  "ecommerce",
+  "corporate",
+  "portfolio"
+];
+
+const DEMO_TEMPLATES = [
+  "universal",
+  "category"
+];
+
+function validateDemo(data) {
+  const businessName = String(data.business_name || "").trim();
+  const category = String(data.category || "").trim().toLowerCase();
+  const template = String(data.template || "category").trim().toLowerCase();
+
+  if (!businessName || businessName.length > 120) {
+    return { error: "Business Name দিন (সর্বোচ্চ ১২০ অক্ষর)।" };
+  }
+
+  if (!DEMO_CATEGORIES.includes(category)) {
+    return { error: "সঠিক Business Category নির্বাচন করুন।" };
+  }
+
+  if (!DEMO_TEMPLATES.includes(template)) {
+    return { error: "সঠিক Website Template নির্বাচন করুন।" };
+  }
+
+  const suppliedData = data.data && typeof data.data === "object" &&
+    !Array.isArray(data.data) ? data.data : {};
+
+  const allowedFields = [
+    "tagline",
+    "description",
+    "phone",
+    "email",
+    "address",
+    "logo_url",
+    "cover_url",
+    "primary_color",
+    "secondary_color",
+    "products",
+    "services",
+    "about",
+    "social_links",
+    "opening_hours",
+    "currency",
+    "owner_name"
+  ];
+
+  const cleanData = {};
+
+  for (const key of allowedFields) {
+    if (suppliedData[key] === undefined || suppliedData[key] === null) continue;
+
+    const value = suppliedData[key];
+
+    if (typeof value === "string") {
+      cleanData[key] = value.trim().slice(0, key === "description" || key === "about" ? 3000 : 1000);
+    } else if (Array.isArray(value)) {
+      cleanData[key] = value.slice(0, 30).map(item => {
+        if (typeof item === "string") return item.slice(0, 500);
+        if (item && typeof item === "object" && !Array.isArray(item)) {
+          const safeItem = {};
+          for (const [itemKey, itemValue] of Object.entries(item)) {
+            if (
+              typeof itemKey === "string" &&
+              ["name", "title", "description", "price", "image", "image_url", "category", "url"].includes(itemKey) &&
+              ["string", "number"].includes(typeof itemValue)
+            ) {
+              safeItem[itemKey] = String(itemValue).slice(0, 500);
+            }
+          }
+          return safeItem;
+        }
+        return null;
+      }).filter(Boolean);
+    } else if (typeof value === "object") {
+      const safeObject = {};
+      for (const [subKey, subValue] of Object.entries(value).slice(0, 20)) {
+        if (
+          typeof subKey === "string" &&
+          ["string", "number"].includes(typeof subValue)
+        ) {
+          safeObject[subKey.slice(0, 60)] = String(subValue).slice(0, 500);
+        }
+      }
+      cleanData[key] = safeObject;
+    } else if (typeof value === "number" || typeof value === "boolean") {
+      cleanData[key] = value;
+    }
+  }
+
+  const dataJson = JSON.stringify(cleanData);
+
+  if (dataJson.length > 16000) {
+    return { error: "Demo Website-এর তথ্য অনেক বড়। অনুগ্রহ করে তথ্য কমিয়ে দিন।" };
+  }
+
+  for (const field of ["logo_url", "cover_url"]) {
+    if (cleanData[field] && !validHttpUrl(cleanData[field])) {
+      return { error: "Logo অথবা Cover Image URL সঠিক নয়।" };
+    }
+  }
+
+  return {
+    value: {
+      business_name: businessName,
+      category,
+      template,
+      data_json: dataJson
+    }
+  };
+}
+
+function cleanDemo(demo) {
+  let data = {};
+  try {
+    data = JSON.parse(demo.data_json || "{}");
+  } catch {
+    data = {};
+  }
+
+  return {
+    id: demo.id,
+    business_name: demo.business_name,
+    category: demo.category,
+    template: demo.template,
+    data,
+    status: demo.status,
+    created_at: demo.created_at,
+    expires_at: demo.expires_at
   };
 }
 
@@ -484,18 +611,108 @@ async function handleApi(req, env, url) {
   // Public website statistics
   if (path === "/api/public-stats" && method === "GET") {
     const [views, articles] = await Promise.all([
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM page_views"
-      ).first(),
-
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM posts WHERE status = 'published'"
-      ).first()
+      env.DB.prepare("SELECT COUNT(*) AS n FROM page_views").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE status = 'published'").first()
     ]);
 
     return json({
       views: Number(views?.n || 0),
       articles: Number(articles?.n || 0)
+    });
+  }
+
+  // Public Demo Website creation
+  if (path === "/api/demo-sites" && method === "POST") {
+    const data = await body(req);
+    const validated = validateDemo(data);
+
+    if (validated.error) {
+      return json({ error: validated.error }, 400);
+    }
+
+    const ip = String(req.headers.get("CF-Connecting-IP") || "unknown");
+    const ipHash = await digest(ip);
+    
+    const recent = await env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM demo_sites
+      WHERE ip_hash = ?
+        AND created_at >= datetime('now', '-1 hour')
+    `).bind(ipHash).first();
+
+    if (Number(recent?.total || 0) >= 5) {
+      return json({
+        error: "এক ঘণ্টায় সর্বোচ্চ ৫টি Demo Website তৈরি করা যাবে। পরে আবার চেষ্টা করুন।"
+      }, 429);
+    }
+
+    const id = randomId();
+    const demo = validated.value;
+
+    await env.DB.prepare(`
+      INSERT INTO demo_sites (
+        id, business_name, category, template,
+        data_json, status, ip_hash, expires_at
+      )
+      VALUES (?, ?, ?, ?, ?, 'active', ?, datetime('now', '+7 days'))
+    `).bind(
+      id,
+      demo.business_name,
+      demo.category,
+      demo.template,
+      demo.data_json,
+      ipHash
+    ).run();
+
+    const saved = await env.DB.prepare(`
+      SELECT id, business_name, category, template,
+             data_json, status, created_at, expires_at
+      FROM demo_sites
+      WHERE id = ?
+    `).bind(id).first();
+
+    return json({
+      ok: true,
+      demo: cleanDemo(saved),
+      demo_url: `/demo.html?id=${encodeURIComponent(id)}`,
+      message: "Demo Website তৈরি হয়েছে।"
+    }, 201);
+  }
+
+  // Public Demo Website retrieval
+  const demoMatch = path.match(/^\/api\/demo-sites\/([^/]+)$/);
+
+  if (demoMatch && method === "GET") {
+    const id = decodeURIComponent(demoMatch[1]);
+
+    const demo = await env.DB.prepare(`
+      SELECT id, business_name, category, template,
+             data_json, status, created_at, expires_at
+      FROM demo_sites
+      WHERE id = ?
+    `).bind(id).first();
+
+    if (!demo) {
+      return json({ error: "Demo Website পাওয়া যায়নি।" }, 404);
+    }
+
+    if (
+      demo.status !== "active" ||
+      !demo.expires_at ||
+      new Date(demo.expires_at.replace(" ", "T") + "Z").getTime() <= Date.now()
+    ) {
+      if (demo.status === "active") {
+        await env.DB.prepare(`
+          UPDATE demo_sites SET status = 'expired'
+          WHERE id = ?
+        `).bind(id).run();
+      }
+
+      return json({ error: "এই Demo Website-এর মেয়াদ শেষ হয়েছে।" }, 410);
+    }
+
+    return json({
+      demo: cleanDemo(demo)
     });
   }
 
@@ -516,9 +733,7 @@ async function handleApi(req, env, url) {
         ORDER BY sort_order ASC, created_at DESC
       `).all();
 
-      return json({
-        services: (rows.results || []).map(cleanService)
-      });
+      return json({ services: (rows.results || []).map(cleanService) });
     }
 
     const rows = await env.DB.prepare(`
@@ -527,9 +742,7 @@ async function handleApi(req, env, url) {
       ORDER BY sort_order ASC, created_at DESC
     `).all();
 
-    return json({
-      services: (rows.results || []).map(cleanService)
-    });
+    return json({ services: (rows.results || []).map(cleanService) });
   }
 
   // Public single Service detail
@@ -543,10 +756,7 @@ async function handleApi(req, env, url) {
       WHERE slug = ? AND status = 'published'
     `).bind(slug).first();
 
-    if (!service) {
-      return json({ error: "Service not found" }, 404);
-    }
-
+    if (!service) return json({ error: "Service not found" }, 404);
     return json({ service: cleanService(service) });
   }
 
@@ -566,11 +776,7 @@ async function handleApi(req, env, url) {
   if (path === "/api/writers" && method === "GET") {
     const rows = await env.DB.prepare(`
       SELECT
-        u.id,
-        u.display_name,
-        u.bio,
-        u.photo_url,
-        u.website_url,
+        u.id, u.display_name, u.bio, u.photo_url, u.website_url,
         COUNT(p.id) AS article_count
       FROM users u
       LEFT JOIN posts p
@@ -585,9 +791,7 @@ async function handleApi(req, env, url) {
       ORDER BY article_count DESC, u.created_at ASC
     `).all();
 
-    return json({
-      writers: (rows.results || []).map(cleanProfile)
-    });
+    return json({ writers: (rows.results || []).map(cleanProfile) });
   }
 
   // Public writer profile
@@ -598,11 +802,7 @@ async function handleApi(req, env, url) {
 
     const writer = await env.DB.prepare(`
       SELECT
-        u.id,
-        u.display_name,
-        u.bio,
-        u.photo_url,
-        u.website_url,
+        u.id, u.display_name, u.bio, u.photo_url, u.website_url,
         COUNT(p.id) AS article_count
       FROM users u
       LEFT JOIN posts p
@@ -786,11 +986,9 @@ async function handleApi(req, env, url) {
     if (!displayName || displayName.length > 100) {
       return json({ error: "নাম লিখুন (সর্বোচ্চ ১০০ অক্ষর)।" }, 400);
     }
-
     if (bio.length > 2000) {
       return json({ error: "Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।" }, 400);
     }
-
     if (
       photoUrl.length > 1000 ||
       websiteUrl.length > 1000 ||
@@ -807,13 +1005,7 @@ async function handleApi(req, env, url) {
           photo_url = ?,
           website_url = ?
       WHERE id = ?
-    `).bind(
-      displayName,
-      bio,
-      photoUrl,
-      websiteUrl,
-      user.id
-    ).run();
+    `).bind(displayName, bio, photoUrl, websiteUrl, user.id).run();
 
     return json({
       ok: true,
@@ -838,18 +1030,15 @@ async function handleApi(req, env, url) {
           ${postSelect}
           ORDER BY p.created_at DESC
         `).all();
-
       } else if (can(user, env, "article_write")) {
         rows = await env.DB.prepare(`
           ${postSelect}
           WHERE p.author_id = ?
           ORDER BY p.created_at DESC
         `).bind(user.id).all();
-
       } else {
         return forbidden();
       }
-
     } else {
       rows = await env.DB.prepare(`
         ${postSelect}
@@ -877,7 +1066,6 @@ async function handleApi(req, env, url) {
       );
     }
 
-    // Attach reaction counts to public homepage posts
     if (!(user && status === "all")) {
       const { visitor, fresh } = await getVisitor(req);
       posts = await attachPostReactions(env, posts, visitor);
@@ -894,10 +1082,8 @@ async function handleApi(req, env, url) {
     return json({ posts });
   }
 
-  // Public post reactions: read, add, change or remove
-  const reactionMatch = path.match(
-    /^\/api\/posts\/([^/]+)\/reactions$/
-  );
+  // Public post reactions
+  const reactionMatch = path.match(/^\/api\/posts\/([^/]+)\/reactions$/);
 
   if (reactionMatch) {
     const slug = decodeURIComponent(reactionMatch[1]);
@@ -924,9 +1110,7 @@ async function handleApi(req, env, url) {
       const reaction = String(data.reaction || "").trim().toLowerCase();
 
       if (!REACTION_TYPES.includes(reaction)) {
-        return json({
-          error: "সঠিক Reaction নির্বাচন করুন।"
-        }, 400);
+        return json({ error: "সঠিক Reaction নির্বাচন করুন।" }, 400);
       }
 
       const existing = await env.DB.prepare(`
@@ -941,7 +1125,6 @@ async function handleApi(req, env, url) {
           DELETE FROM post_reactions
           WHERE post_id = ? AND visitor_id = ?
         `).bind(post.id, visitor).run();
-
         action = "removed";
       } else {
         await env.DB.prepare(`
@@ -953,29 +1136,19 @@ async function handleApi(req, env, url) {
           DO UPDATE SET
             reaction = excluded.reaction,
             created_at = CURRENT_TIMESTAMP
-        `).bind(
-          randomId(),
-          post.id,
-          visitor,
-          reaction
-        ).run();
+        `).bind(randomId(), post.id, visitor, reaction).run();
 
         action = existing ? "changed" : "added";
       }
 
       const result = await getReactionData(env, post.id, visitor);
-
-      return json({
-        ok: true,
-        action,
-        ...result
-      }, 200, cookieHeaders);
+      return json({ ok: true, action, ...result }, 200, cookieHeaders);
     }
 
     return json({ error: "Method not allowed" }, 405);
   }
 
-  // Public comments and replies for one article
+  // Public comments and replies
   const commentsMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
 
   if (commentsMatch && method === "GET") {
@@ -1015,7 +1188,6 @@ async function handleApi(req, env, url) {
     `).bind(post.id).all();
 
     const replyMap = {};
-
     for (const reply of replyRows.results || []) {
       if (!replyMap[reply.comment_id]) replyMap[reply.comment_id] = [];
       replyMap[reply.comment_id].push({
@@ -1129,7 +1301,6 @@ async function handleApi(req, env, url) {
     if (!slug || !name || !comment) {
       return json({ error: "নাম, Article এবং মন্তব্য লিখুন।" }, 400);
     }
-
     if (name.length > 80 || comment.length > 3000) {
       return json({
         error: "নাম সর্বোচ্চ ৮০ এবং মন্তব্য সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।"
@@ -1220,7 +1391,7 @@ async function handleApi(req, env, url) {
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
 
-  // Our Services: Create service (Main Admin only)
+  // Our Services: Create service
   if (path === "/api/services" && method === "POST") {
     if (!isMainAdmin(admin, env)) {
       return forbidden("শুধু Main Admin নতুন Service তৈরি করতে পারবেন।");
@@ -1228,10 +1399,7 @@ async function handleApi(req, env, url) {
 
     const data = await body(req);
     const validated = validateService(data);
-
-    if (validated.error) {
-      return json({ error: validated.error }, 400);
-    }
+    if (validated.error) return json({ error: validated.error }, 400);
 
     const service = validated.value;
     const id = randomId();
@@ -1262,7 +1430,6 @@ async function handleApi(req, env, url) {
         slug: service.slug,
         message: "Service সফলভাবে তৈরি হয়েছে।"
       }, 201);
-
     } catch (error) {
       console.error("CREATE SERVICE ERROR", String(error));
       return json({
@@ -1271,7 +1438,7 @@ async function handleApi(req, env, url) {
     }
   }
 
-  // Our Services: Update service (Main Admin only)
+  // Our Services: Update service
   const serviceUpdateMatch = path.match(/^\/api\/services\/([^/]+)$/);
 
   if (serviceUpdateMatch && method === "PUT") {
@@ -1280,36 +1447,24 @@ async function handleApi(req, env, url) {
     }
 
     const id = decodeURIComponent(serviceUpdateMatch[1]);
-
     const existing = await env.DB.prepare(
       "SELECT id FROM services WHERE id = ?"
     ).bind(id).first();
 
-    if (!existing) {
-      return json({ error: "Service not found" }, 404);
-    }
+    if (!existing) return json({ error: "Service not found" }, 404);
 
     const data = await body(req);
     const validated = validateService(data);
-
-    if (validated.error) {
-      return json({ error: validated.error }, 400);
-    }
+    if (validated.error) return json({ error: validated.error }, 400);
 
     const service = validated.value;
 
     try {
       await env.DB.prepare(`
         UPDATE services SET
-          title = ?,
-          slug = ?,
-          short_description = ?,
-          description = ?,
-          image_url = ?,
-          button_text = ?,
-          button_url = ?,
-          status = ?,
-          sort_order = ?,
+          title = ?, slug = ?, short_description = ?,
+          description = ?, image_url = ?, button_text = ?,
+          button_url = ?, status = ?, sort_order = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).bind(
@@ -1330,7 +1485,6 @@ async function handleApi(req, env, url) {
         slug: service.slug,
         message: "Service সফলভাবে আপডেট হয়েছে।"
       });
-
     } catch (error) {
       console.error("UPDATE SERVICE ERROR", String(error));
       return json({
@@ -1339,14 +1493,13 @@ async function handleApi(req, env, url) {
     }
   }
 
-  // Our Services: Delete service (Main Admin only)
+  // Our Services: Delete service
   if (serviceUpdateMatch && method === "DELETE") {
     if (!isMainAdmin(admin, env)) {
       return forbidden("শুধু Main Admin Service Delete করতে পারবেন।");
     }
 
     const id = decodeURIComponent(serviceUpdateMatch[1]);
-
     const result = await env.DB.prepare(
       "DELETE FROM services WHERE id = ?"
     ).bind(id).run();
@@ -1368,7 +1521,6 @@ async function handleApi(req, env, url) {
     }
 
     const config = await cloudinaryConfig(env);
-
     if (!config.ok) {
       return json({
         error: "Cloudinary configuration is incomplete.",
@@ -1422,9 +1574,7 @@ async function handleApi(req, env, url) {
       !publicId ||
       publicId.length > 300
     ) {
-      return json({
-        error: "Invalid Cloudinary image information."
-      }, 400);
+      return json({ error: "Invalid Cloudinary image information." }, 400);
     }
 
     const last = await env.DB.prepare(`
@@ -1499,7 +1649,6 @@ async function handleApi(req, env, url) {
     }
 
     const id = decodeURIComponent(heroDeleteSignMatch[1]);
-
     const slide = await env.DB.prepare(`
       SELECT object_key FROM hero_slides WHERE id = ?
     `).bind(id).first();
@@ -1543,9 +1692,7 @@ async function handleApi(req, env, url) {
   }
 
   // Reply to an approved comment
-  const commentReplyMatch = path.match(
-    /^\/api\/comments\/([^/]+)\/replies$/
-  );
+  const commentReplyMatch = path.match(/^\/api\/comments\/([^/]+)\/replies$/);
 
   if (commentReplyMatch && method === "POST") {
     const commentId = decodeURIComponent(commentReplyMatch[1]);
@@ -1709,7 +1856,6 @@ async function handleApi(req, env, url) {
     if (!can(admin, env, "comments_delete")) return forbidden();
 
     const id = decodeURIComponent(commentDeleteMatch[1]);
-
     await env.DB.prepare(
       "DELETE FROM comments WHERE id = ?"
     ).bind(id).run();
@@ -1738,7 +1884,6 @@ async function handleApi(req, env, url) {
     if (!can(admin, env, "reviews_delete")) return forbidden();
 
     const id = decodeURIComponent(reviewDeleteMatch[1]);
-
     await env.DB.prepare(
       "DELETE FROM reviews WHERE id = ?"
     ).bind(id).run();
@@ -1793,7 +1938,6 @@ async function handleApi(req, env, url) {
       ).run();
 
       return json({ ok: true, id, slug, status });
-
     } catch (error) {
       console.error("CREATE POST ERROR", String(error));
       return json({
@@ -1833,19 +1977,11 @@ async function handleApi(req, env, url) {
     try {
       await env.DB.prepare(`
         UPDATE posts SET
-          title_bn = ?,
-          title_en = ?,
-          slug = ?,
-          excerpt_bn = ?,
-          excerpt_en = ?,
-          body_bn = ?,
-          body_en = ?,
-          image = ?,
-          author_name = ?,
-          category = ?,
-          tags = ?,
-          status = ?,
-          updated_at = CURRENT_TIMESTAMP
+          title_bn = ?, title_en = ?, slug = ?,
+          excerpt_bn = ?, excerpt_en = ?,
+          body_bn = ?, body_en = ?, image = ?,
+          author_name = ?, category = ?, tags = ?,
+          status = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).bind(
         p.title_bn || "",
@@ -1864,7 +2000,6 @@ async function handleApi(req, env, url) {
       ).run();
 
       return json({ ok: true, status });
-
     } catch (error) {
       console.error("UPDATE POST ERROR", String(error));
       return json({
@@ -1878,7 +2013,6 @@ async function handleApi(req, env, url) {
     if (!can(admin, env, "article_delete")) return forbidden();
 
     const id = decodeURIComponent(path.split("/").pop());
-
     await env.DB.prepare(
       "DELETE FROM posts WHERE id = ?"
     ).bind(id).run();
@@ -1932,7 +2066,6 @@ async function handleApi(req, env, url) {
       `).bind(randomId(), email, stored, role).run();
 
       return json({ ok: true });
-
     } catch (error) {
       console.error("CREATE USER ERROR", String(error));
       return json({
@@ -1942,9 +2075,7 @@ async function handleApi(req, env, url) {
   }
 
   // Main Admin only: grant or revoke individual permissions
-  const permissionMatch = path.match(
-    /^\/api\/users\/([^/]+)\/permissions$/
-  );
+  const permissionMatch = path.match(/^\/api\/users\/([^/]+)\/permissions$/);
 
   if (permissionMatch && method === "PUT") {
     if (!isMainAdmin(admin, env)) {
@@ -1975,7 +2106,6 @@ async function handleApi(req, env, url) {
     }
 
     const clean = {};
-
     for (const key of PERMISSION_KEYS) {
       if (supplied[key] === true) clean[key] = true;
     }
@@ -1997,7 +2127,6 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         return await handleApi(req, env, url);
-
       } catch (error) {
         console.error("API ERROR", {
           path: url.pathname,
