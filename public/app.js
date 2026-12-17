@@ -4,12 +4,13 @@
 /* =========================================
    READON — FRONTEND
    Search + Writer Profile + Category Filter
-   Existing features preserved
+   Post Reactions + Existing features preserved
 ========================================= */
 
 let lang = localStorage.getItem("knowledge_lang") || "bn";
 let allPosts = [];
 let selectedCategory = "all";
+const reactionState = {};
 
 const $ = selector => document.querySelector(selector);
 
@@ -20,6 +21,15 @@ const menuBtn = $("#menuBtn");
 const nav = document.querySelector(".topbar nav");
 const categoryList = $("#categoryList");
 
+const REACTIONS = [
+  { id: "like", label: "Like", bn: "লাইক" },
+  { id: "love", label: "Love", bn: "ভালোবাসা" },
+  { id: "angry", label: "Angry", bn: "রাগ" },
+  { id: "smile", label: "Smile", bn: "হাসি" },
+  { id: "confusion", label: "Confusion", bn: "বিস্ময়" },
+  { id: "dua", label: "Dua", bn: "দোয়া" }
+];
+
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -28,6 +38,291 @@ function esc(value = "") {
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
+}
+
+/* =========================================
+   REACTION SVG ARTWORK
+   Filled custom SVG icons — no emoji
+========================================= */
+
+const reactionIcons = {
+  like: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M18 21.5 25.5 8c1.2-2.2 4.6-1.5 4.8 1l.5 7.5h8.1c3.2 0 5.4 3 4.5 6l-4.2 14.2a5 5 0 0 1-4.8 3.6H18z" fill="#1877F2"/>
+      <path d="M5 21h10v19H5a2 2 0 0 1-2-2V23a2 2 0 0 1 2-2" fill="#1877F2"/>
+      <path d="M18 21.5 25.5 8c1.2-2.2 4.6-1.5 4.8 1l.5 7.5h8.1c3.2 0 5.4 3 4.5 6l-4.2 14.2a5 5 0 0 1-4.8 3.6H18z" fill="none" stroke="#0755B5" stroke-width="1.5"/>
+    </svg>`,
+  love: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 41S5 29.5 5 16.8C5 7.8 16.2 4 24 13c7.8-9 19-5.2 19 3.8C43 29.5 24 41 24 41Z" fill="#F04465"/>
+      <path d="M12 16c1-3 4-4 7-3" fill="none" stroke="#FFB4C1" stroke-width="3" stroke-linecap="round"/>
+    </svg>`,
+  angry: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill="#F5A623"/>
+      <path d="m11 16 11 4M37 16l-11 4" stroke="#6B3512" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="16" cy="24" rx="2.5" ry="3.5" fill="#39210E"/>
+      <ellipse cx="32" cy="24" rx="2.5" ry="3.5" fill="#39210E"/>
+      <path d="M14 35c3-7 17-7 20 0-5 5-15 5-20 0Z" fill="#7D281B"/>
+      <path d="M18 34h12" stroke="#FFF1D6" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+  smile: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill="#FFD44F"/>
+      <ellipse cx="16" cy="20" rx="2.4" ry="3.2" fill="#593C13"/>
+      <ellipse cx="32" cy="20" rx="2.4" ry="3.2" fill="#593C13"/>
+      <path d="M12 28c2 9 22 9 24 0-5 3-19 3-24 0Z" fill="#713A25"/>
+      <path d="M17 31c4 3 10 3 14 0" stroke="#FFF" stroke-width="2" stroke-linecap="round"/>
+    </svg>`,
+  confusion: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill="#FFD15C"/>
+      <path d="M12 18c3-3 7-3 10-1M27 17c3-2 7-1 9 1" fill="none" stroke="#694515" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="17" cy="24" r="2.4" fill="#4A3216"/>
+      <circle cx="31" cy="24" r="2.4" fill="#4A3216"/>
+      <path d="M19 34c2-2 8-2 10 0" fill="none" stroke="#70431B" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M34 5c5-1 9 2 9 6 0 3-2 4-4 6l-1 2" fill="none" stroke="#A36C19" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="38" cy="23" r="1.5" fill="#A36C19"/>
+    </svg>`,
+  dua: `
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 42S6 29 6 15c0-6 5-10 11-8 3 1 5 4 7 7 2-3 4-6 7-7 6-2 11 2 11 8 0 14-18 27-18 27Z" fill="#20A477"/>
+      <path d="M15 29c1-4 3-8 5-10 1-1 3 0 3 2v5l4-4c2-2 4 0 3 2l-5 9c-2 3-7 3-10 0Z" fill="#E9FFF4"/>
+      <path d="M20 20c-1-3 0-6 2-7 2 1 3 4 2 7M28 20c1-3 0-6-2-7" fill="none" stroke="#E9FFF4" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+};
+
+function injectReactionStyles() {
+  if (document.getElementById("readon-reaction-styles")) return;
+
+  const style = document.createElement("style");
+  style.id = "readon-reaction-styles";
+  style.textContent = `
+    .readon-reactions{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:7px;
+      margin:13px 0 12px;
+      padding-top:11px;
+      border-top:1px solid #e8eee9;
+    }
+    .readon-reaction{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:5px;
+      min-height:34px;
+      padding:5px 9px;
+      border:1px solid #e5ebe7;
+      border-radius:22px;
+      background:#fff;
+      color:#53645a;
+      font:600 12px/1.2 inherit;
+      cursor:pointer;
+      transition:background .18s,border-color .18s,transform .18s;
+    }
+    .readon-reaction:hover{
+      background:#f0f8f3;
+      border-color:#a9d6bb;
+      transform:translateY(-1px);
+    }
+    .readon-reaction svg{
+      width:22px;
+      height:22px;
+      display:block;
+      flex:none;
+    }
+    .readon-reaction.is-selected{
+      background:#eaf7ef;
+      border-color:#16845b;
+      color:#126b49;
+    }
+    .readon-reaction-count{
+      font-size:12px;
+      font-weight:700;
+      min-width:8px;
+      text-align:center;
+    }
+    .readon-reaction[disabled]{
+      opacity:.6;
+      cursor:wait;
+    }
+    @media(max-width:480px){
+      .readon-reactions{gap:6px}
+      .readon-reaction{padding:5px 7px;min-height:32px}
+      .readon-reaction svg{width:20px;height:20px}
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function emptyReactionCounts() {
+  return Object.fromEntries(REACTIONS.map(item => [item.id, 0]));
+}
+
+function normaliseReactionData(data = {}) {
+  const source = data.counts || data.reactions || data.data?.counts || {};
+  const counts = emptyReactionCounts();
+
+  for (const item of REACTIONS) {
+    const value = source[item.id];
+    counts[item.id] = Math.max(0, Number(
+      typeof value === "object" ? value.count : value
+    ) || 0);
+  }
+
+  return {
+    counts,
+    myReaction:
+      data.my_reaction ||
+      data.myReaction ||
+      data.data?.my_reaction ||
+      null
+  };
+}
+
+function formatReactionCount(value) {
+  return Number(value || 0).toLocaleString(
+    lang === "bn" ? "bn-BD" : "en-US"
+  );
+}
+
+function reactionMarkup(post) {
+  const slug = String(post.slug || "");
+  const saved = reactionState[slug] || normaliseReactionData({
+    counts: post.reactions || {},
+    my_reaction: post.my_reaction || null
+  });
+
+  reactionState[slug] = saved;
+
+  return `
+    <div class="readon-reactions" data-reaction-post="${esc(slug)}"
+         aria-label="${lang === "bn" ? "পাঠকের প্রতিক্রিয়া" : "Reader reactions"}">
+      ${REACTIONS.map(item => `
+        <button
+          type="button"
+          class="readon-reaction ${saved.myReaction === item.id ? "is-selected" : ""}"
+          data-reaction="${item.id}"
+          aria-label="${item.label}"
+          aria-pressed="${saved.myReaction === item.id}"
+          title="${item.label}"
+        >
+          ${reactionIcons[item.id]}
+          <span class="readon-reaction-count" data-count="${item.id}">
+            ${formatReactionCount(saved.counts[item.id])}
+          </span>
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+
+function updateReactionMarkup(slug) {
+  const container = grid?.querySelector(
+    `[data-reaction-post="${CSS.escape(slug)}"]`
+  );
+
+  if (!container) return;
+
+  const state = reactionState[slug];
+  if (!state) return;
+
+  container.querySelectorAll("[data-reaction]").forEach(button => {
+    const id = button.dataset.reaction;
+    const selected = state.myReaction === id;
+
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+
+    const count = button.querySelector("[data-count]");
+    if (count) {
+      count.textContent = formatReactionCount(state.counts[id]);
+    }
+  });
+}
+
+async function loadPostReactions(post) {
+  if (!post.slug) return;
+
+  const slug = String(post.slug);
+
+  if (post.reactions || post.my_reaction) {
+    reactionState[slug] = normaliseReactionData({
+      counts: post.reactions || {},
+      my_reaction: post.my_reaction || null
+    });
+  }
+
+  try {
+    const response = await fetch(
+      `/api/posts/${encodeURIComponent(slug)}/reactions`,
+      {
+        method: "GET",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      }
+    );
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+    reactionState[slug] = normaliseReactionData(data);
+    updateReactionMarkup(slug);
+
+  } catch (error) {
+    console.warn("ReadOn reaction loading error:", error);
+  }
+}
+
+async function submitPostReaction(button) {
+  const container = button.closest("[data-reaction-post]");
+  if (!container) return;
+
+  const slug = container.dataset.reactionPost;
+  const reaction = button.dataset.reaction;
+
+  if (!slug || !REACTIONS.some(item => item.id === reaction)) return;
+
+  const buttons = container.querySelectorAll("[data-reaction]");
+  buttons.forEach(item => item.disabled = true);
+
+  try {
+    const response = await fetch(
+      `/api/posts/${encodeURIComponent(slug)}/reactions`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ reaction })
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "Reaction could not be saved.");
+    }
+
+    reactionState[slug] = normaliseReactionData(data);
+    updateReactionMarkup(slug);
+
+  } catch (error) {
+    console.error("ReadOn reaction error:", error);
+    alert(
+      lang === "bn"
+        ? "প্রতিক্রিয়া সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+        : "Could not save your reaction. Please try again."
+    );
+  } finally {
+    buttons.forEach(item => item.disabled = false);
+  }
 }
 
 /* Language */
@@ -248,6 +543,8 @@ function renderPosts(query = "") {
 
           ${authorMarkup}
 
+          ${reactionMarkup(post)}
+
           <a
             class="read-more"
             href="/article.html?slug=${encodeURIComponent(post.slug || "")}"
@@ -260,9 +557,21 @@ function renderPosts(query = "") {
     `;
   }).join("");
 
+  list.forEach(post => loadPostReactions(post));
+
   if (window.lucide) {
     window.lucide.createIcons({ root: grid });
   }
+}
+
+/* Reaction click handling */
+if (grid) {
+  grid.addEventListener("click", event => {
+    const button = event.target.closest("[data-reaction]");
+    if (!button || !grid.contains(button)) return;
+
+    submitPostReaction(button);
+  });
 }
 
 /* Category click handling */
@@ -775,6 +1084,7 @@ fetch("/api/track", {
   .catch(() => loadPublicStats());
 
 /* Initial setup */
+injectReactionStyles();
 setLang(lang);
 load();
 loadHeroSlides();
