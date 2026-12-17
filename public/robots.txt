@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://readon.zoyelogy.net/sitemap.xml
