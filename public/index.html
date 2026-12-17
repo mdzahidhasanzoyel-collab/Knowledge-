@@ -21,8 +21,7 @@
   --readon-deep:#0e6545;
   --readon-light:#eaf7ef;
   --readon-soft:#f5faf6;
-  --readon-line:#e2ece5;
-  --readon-muted:#718078;
+  --readon-line:#d5e3d9;
 }
 
 /* BRAND */
@@ -40,7 +39,7 @@
 }
 
 /* HEADER */
-.topbar{background:rgba(255,255,255,.97)!important;border-bottom:1px solid var(--readon-line)!important}
+.topbar{background:rgba(255,255,255,.97)!important;border-bottom:1.5px solid var(--readon-line)!important}
 .topbar .brand{color:var(--readon-black)!important}
 .topbar nav a{color:var(--readon-black)}
 .topbar nav a:hover{color:var(--readon-green)}
@@ -93,25 +92,66 @@
   .hero,.hero-art{display:block!important;width:100%!important;max-width:none!important}
   .hero-copy{display:none!important}
   .hero-slider{
-    display:block!important;width:100%!important;max-width:none!important;
-    min-height:280px!important;aspect-ratio:16 / 6!important;
-    margin:0!important;border-radius:0!important;
+    display:block!important;width:calc(100% - 48px)!important;
+    max-width:none!important;min-height:280px!important;
+    aspect-ratio:16 / 6!important;
+    margin:16px auto!important;border-radius:18px!important;
   }
 }
 
-/* STATISTICS */
+/* STATISTICS + SEARCH */
 .stats-strip{
-  display:flex;justify-content:flex-end;align-items:center;gap:30px;
-  padding:20px 5%;background:#fff;border-bottom:1px solid var(--readon-line);
+  display:flex;justify-content:flex-end;align-items:center;gap:24px;
+  padding:18px 5%;background:#fff;
+  border-bottom:1.5px solid var(--readon-line);
 }
 .stats-strip>div{
   min-width:125px;text-align:center;display:flex;flex-direction:column;gap:3px;
+  flex-shrink:0;
 }
 .stats-strip strong{
   color:var(--readon-black);font-family:Inter,'Hind Siliguri',sans-serif;
   font-size:25px;font-weight:800;line-height:1.3;
 }
-.stats-strip span{color:var(--readon-muted);font-size:13px;font-weight:500}
+.stats-strip span{color:#64736a;font-size:13px;font-weight:600}
+
+/* SEARCH BOX IN STATISTICS ROW */
+.stats-search{
+  flex:1 1 auto!important;
+  min-width:100px!important;
+  max-width:none!important;
+  height:48px!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:12px!important;
+  padding:0 17px!important;
+  margin:0 auto 0 0!important;
+  background:#fff!important;
+  border:2px solid #cbdcd0!important;
+  border-radius:10px!important;
+  box-shadow:0 2px 8px rgba(16,23,19,.035)!important;
+  transition:border-color .2s,box-shadow .2s!important;
+}
+.stats-search:focus-within{
+  border-color:var(--readon-green)!important;
+  box-shadow:0 0 0 3px rgba(22,132,91,.09)!important;
+}
+.stats-search>i{
+  flex-shrink:0!important;
+  color:var(--readon-green)!important;
+  width:20px!important;height:20px!important;
+}
+.stats-search input{
+  width:100%!important;min-width:0!important;
+  height:100%!important;padding:0!important;
+  border:0!important;outline:none!important;
+  background:transparent!important;
+  color:var(--readon-black)!important;
+  font-family:inherit!important;font-size:15px!important;
+  font-weight:500!important;
+  box-shadow:none!important;
+}
+.stats-search input::placeholder{color:#849188!important;opacity:1}
 
 /* CATEGORY */
 .category-section{padding:17px 5% 25px;background:#fff}
@@ -119,7 +159,7 @@
 .category-list{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .category-chip{
   display:inline-flex;align-items:center;justify-content:center;
-  padding:8px 17px;border:1px solid #dcebe2;border-radius:30px;
+  padding:8px 17px;border:1.5px solid #d1e2d7;border-radius:30px;
   background:#fff;color:var(--readon-green);font-family:inherit;
   font-size:14px;font-weight:600;cursor:pointer;transition:all .2s ease;
 }
@@ -128,9 +168,6 @@
 /* GENERAL */
 .section-heading h2,.category-heading,.about-band h2{color:var(--readon-black)}
 .eyebrow{color:var(--readon-green)!important}
-.search-box{border-color:var(--readon-line)!important}
-.search-box:focus-within{border-color:var(--readon-green)!important}
-.search-box input{color:var(--readon-black)!important}
 
 /* WRITER DIRECTORY */
 .writers-section{
@@ -143,7 +180,7 @@
 }
 .writer-card{
   display:flex;flex-direction:column;align-items:center;text-align:center;
-  padding:25px 18px;background:#fff;border:1px solid var(--readon-line);
+  padding:25px 18px;background:#fff;border:1.5px solid var(--readon-line);
   border-radius:16px;box-shadow:0 5px 22px rgba(16,23,19,.05);
   transition:transform .2s ease,box-shadow .2s ease;
 }
@@ -179,7 +216,7 @@
   gap:20px;
 }
 .service-card{
-  min-width:0;overflow:hidden;background:#fff;border:1px solid var(--readon-line);
+  min-width:0;overflow:hidden;background:#fff;border:1.5px solid var(--readon-line);
   border-radius:15px;box-shadow:0 5px 22px rgba(16,23,19,.05);
   transition:transform .2s ease,box-shadow .2s ease;
 }
@@ -199,7 +236,7 @@
 .service-card-link svg{width:15px;height:15px}
 .services-empty{
   grid-column:1/-1;padding:25px;text-align:center;color:var(--readon-muted);
-  background:#fff;border:1px solid var(--readon-line);border-radius:12px;
+  background:#fff;border:1.5px solid var(--readon-line);border-radius:12px;
 }
 @media(max-width:600px){
   .services-section{padding:35px 15px}
@@ -216,29 +253,29 @@
 .about-band h2 em,.about-band .eyebrow{color:#8de0b1!important}
 .about-icon{color:#8de0b1!important}
 
-/* FOOTER — WHITE BACKGROUND + READON BRAND */
+/* FOOTER */
 footer{
   background:#fff!important;
   color:var(--readon-black)!important;
-  border-top:1px solid var(--readon-line)!important;
+  border-top:1.5px solid var(--readon-line)!important;
 }
-footer .brand{
-  color:var(--readon-black)!important;
-}
-footer .brand-name-read{
-  color:var(--readon-black)!important;
-}
-footer .brand-name-on{
-  color:var(--readon-green)!important;
-}
-footer a:not(.brand){
-  color:var(--readon-green)!important;
-}
+footer .brand{color:var(--readon-black)!important}
+footer .brand-name-read{color:var(--readon-black)!important}
+footer .brand-name-on{color:var(--readon-green)!important}
+footer a:not(.brand){color:var(--readon-green)!important}
 
 /* MOBILE */
 @media(max-width:600px){
-  .stats-strip{justify-content:space-around;gap:12px;padding:14px 18px}
-  .stats-strip>div{min-width:0}
+  .stats-strip{
+    justify-content:space-around;gap:12px;
+    padding:14px 18px;flex-wrap:wrap;
+  }
+  .stats-search{
+    order:0!important;flex:1 1 100%!important;
+    width:100%!important;max-width:none!important;
+    height:44px!important;margin:0 0 5px!important;
+  }
+  .stats-strip>div{min-width:0;flex:1 1 0}
   .stats-strip strong{font-size:22px}
   .stats-strip span{font-size:12px}
   .category-section{padding:12px 14px 20px}
@@ -257,6 +294,9 @@ footer a:not(.brand){
 }
 @media(min-width:601px) and (max-width:900px){
   .writers-section{padding-left:35px!important}
+  .stats-strip{gap:18px;padding-left:3%;padding-right:3%}
+  .stats-search{height:46px!important}
+  .stats-strip>div{min-width:105px}
 }
 </style>
 </head>
@@ -310,6 +350,12 @@ footer a:not(.brand){
   </section>
 
   <section class="stats-strip">
+
+    <div class="search-box stats-search">
+      <i data-lucide="search"></i>
+      <input id="searchInput" placeholder="লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." aria-label="Search articles">
+    </div>
+
     <div><strong id="publicViews">—</strong><span data-bn="মোট পেজ ভিউ" data-en="Page views">মোট পেজ ভিউ</span></div>
     <div><strong id="postCount">—</strong><span data-bn="মোট লেখা" data-en="Total articles">মোট লেখা</span></div>
   </section>
@@ -327,10 +373,6 @@ footer a:not(.brand){
         <span class="eyebrow">READON JOURNAL</span>
         <h2 data-bn="সর্বশেষ <em>লেখা</em>" data-en="Latest <em>articles</em>">সর্বশেষ <em>লেখা</em></h2>
         <p data-bn="আপনার আগ্রহের বিষয় খুঁজে নিন।" data-en="Find something that interests you.">আপনার আগ্রহের বিষয় খুঁজে নিন।</p>
-      </div>
-      <div class="search-box">
-        <i data-lucide="search"></i>
-        <input id="searchInput" placeholder="লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." aria-label="Search articles">
       </div>
     </div>
     <div id="postsGrid" class="posts-grid">
