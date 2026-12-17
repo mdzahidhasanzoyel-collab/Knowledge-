@@ -4,15 +4,15 @@
 body{margin:0;background:#fff;color:var(--ink);font-family:"Hind Siliguri",Inter,sans-serif}
 a{color:inherit;text-decoration:none}
 .topbar{height:78px;padding:0 max(5vw,22px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:10}
-.brand{display:flex;align-items:center;gap:10px;font:800 23px Inter,sans-serif;letter-spacing:-1px}
-.brand small{display:block;font:500 10px "Hind Siliguri";letter-spacing:0;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:10px;font:800 26px Inter,sans-serif;letter-spacing:-1px}
+.brand small{display:block;font:700 11px "Hind Siliguri";letter-spacing:0;color:var(--muted)}
 .brand-mark{width:40px;height:40px;border-radius:12px;background:var(--green);color:white;display:grid;place-items:center}
 .brand-mark svg{width:22px}
 .green{color:var(--green)}
-nav{display:flex;gap:32px;font-size:15px;color:#536159}
+nav{display:flex;gap:32px;font-size:17px;font-weight:700;color:#26382e}
 nav a:hover,.admin-link:hover{color:var(--green)}
 .head-actions{display:flex;align-items:center;gap:15px}
-.lang-btn,.admin-link{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 13px;font:600 13px Inter;color:var(--ink);cursor:pointer}
+.lang-btn,.admin-link{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 13px;font:700 14px Inter;color:var(--ink);cursor:pointer}
 .admin-link{display:flex;gap:7px;align-items:center}
 .admin-link svg{width:16px;color:var(--green)}
 .menu-btn{display:none;background:none;border:0}
@@ -212,19 +212,91 @@ h1 em,h2 em{font-style:normal;color:var(--green)}
 .search-box{display:flex;align-items:center;gap:9px;border:1px solid var(--line);padding:10px 13px;border-radius:9px;width:240px}
 .search-box svg{width:17px;color:#84938a}
 .search-box input{border:0;outline:0;width:100%;font:14px "Hind Siliguri"}
-.posts-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.post-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:.2s;background:#fff}
+
+/* ARTICLE CARD ALIGNMENT */
+.posts-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:stretch}
+.post-card{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  height:100%;
+  border:1px solid var(--line);
+  border-radius:14px;
+  overflow:hidden;
+  transition:.2s;
+  background:#fff
+}
 .post-card:hover{transform:translateY(-4px);box-shadow:0 15px 35px #143b2510}
-.post-image{height:180px;background:linear-gradient(135deg,#e6f5eb,#f4faf6);display:grid;place-items:center;color:var(--green);overflow:hidden}
-.post-image img{width:100%;height:100%;object-fit:cover}
-.post-content{padding:18px}
+.post-image{
+  width:100%;
+  height:auto;
+  aspect-ratio:16/10;
+  flex:none;
+  background:linear-gradient(135deg,#e6f5eb,#f4faf6);
+  display:grid;
+  place-items:center;
+  color:var(--green);
+  overflow:hidden
+}
+.post-image img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center
+}
+.post-content{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  min-width:0;
+  padding:18px
+}
 .post-category{font-size:11px;color:var(--green);font-weight:700}
-.post-content h3{font-size:20px;line-height:1.4;margin:8px 0}
-.post-content p{color:var(--muted);font-size:14px;line-height:1.7;margin:0 0 15px}
-.post-meta{display:flex;justify-content:space-between;color:#849189;font:11px Inter}
+.post-content h3{
+  font-size:20px;
+  line-height:1.4;
+  margin:8px 0;
+  min-height:2.8em;
+  overflow-wrap:anywhere
+}
+.post-content p{
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.7;
+  margin:0 0 15px;
+  min-height:5.1em;
+  overflow-wrap:anywhere
+}
+.post-meta{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:18px;
+  margin-top:auto;
+  color:#849189;
+  font:11px Inter
+}
+.post-content .post-reactions,
+.post-content .reaction-row,
+.post-content .reactions,
+.post-content .reaction-list{
+  min-height:30px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px
+}
+.post-content .author-line,
+.post-content .post-author,
+.post-content .author-info{
+  overflow-wrap:anywhere;
+  min-width:0
+}
 .read-more{display:inline-flex;align-items:center;gap:6px;color:var(--green);font-weight:700;font-size:13px;margin-top:14px}
 .read-more svg{width:14px}
 .empty-state{grid-column:1/-1;text-align:center;padding:55px;color:var(--muted);background:#f8fbf9;border-radius:12px}
+
 .about-band{margin:0 max(8vw,24px) 70px;padding:36px 45px;background:#f0f8f3;border-radius:16px;display:flex;align-items:center;gap:25px}
 .about-icon{width:65px;height:65px;flex:none;background:#d9f0e2;color:var(--green);border-radius:16px;display:grid;place-items:center}
 .about-icon svg{width:30px}
@@ -235,21 +307,37 @@ footer .brand{font-size:19px}
 footer .brand-mark{width:33px;height:33px}
 footer a:last-child{color:var(--green)}
 
+@media(min-width:801px){
+  .hero{
+    padding:0 clamp(18px,3.5vw,52px)!important;
+  }
+  .hero-art{
+    padding:0!important;
+  }
+  .hero-slider{
+    border-radius:18px!important;
+    margin:18px auto!important;
+    width:100%!important;
+    overflow:hidden!important;
+  }
+}
+
 @media(max-width:800px){
-  nav{display:none;position:absolute;top:77px;left:0;right:0;background:white;padding:18px 25px;flex-direction:column;gap:16px;border-bottom:1px solid var(--line)}
+  nav{display:none;position:absolute;top:77px;left:0;right:0;background:white;padding:18px 25px;flex-direction:column;gap:16px;font-size:16px;font-weight:700}
   nav.open{display:flex}
   .menu-btn{display:block}
-  .posts-grid{grid-template-columns:repeat(2,1fr)}
+  .posts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .section-heading{align-items:start;gap:20px;flex-direction:column}
   .search-box{width:100%}
 }
 
 @media(max-width:540px){
   .topbar{height:68px}
-  .brand{font-size:20px}
+  .brand{font-size:20px;font-weight:800}
+  .brand small{font-weight:700}
   .brand-mark{width:36px;height:36px}
   .head-actions{gap:8px}
-  .admin-link{padding:8px}
+  .lang-btn,.admin-link{font-weight:700}
   .hero-slider{
     min-height:0!important;
     aspect-ratio:4/3!important;
@@ -264,6 +352,8 @@ footer a:last-child{color:var(--green)}
   .stats-strip span{font-size:11px}
   .section{padding:55px 20px}
   .posts-grid{grid-template-columns:1fr}
+  .post-content h3{min-height:0}
+  .post-content p{min-height:0}
   .about-band{margin:0 20px 45px;padding:25px;align-items:flex-start;flex-direction:column}
   .about-band h2{font-size:25px}
   footer{gap:12px;flex-wrap:wrap}
