@@ -17,22 +17,71 @@
     <a href="/" class="brand">📗 ReadOn</a>
     <p>Secure administration portal</p>
 
-    <div id="setupNote" class="notice">
-      প্রথমবার হলে Cloudflare Worker secrets সেট করে নিচের Admin credentials দিয়ে একবার Setup করুন।
+    <div id="loginPanel">
+      <div id="setupNote" class="notice">
+        প্রথমবার হলে Cloudflare Worker secrets সেট করে নিচের Admin credentials দিয়ে একবার Setup করুন।
+      </div>
+
+      <label for="email">Admin Email</label>
+      <input id="email" type="email" placeholder="admin@example.com" autocomplete="username">
+
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Your password" autocomplete="current-password">
+
+      <div class="login-actions">
+        <button id="loginBtn" class="btn" type="button">Sign in</button>
+        <button id="setupBtn" class="btn light" type="button">First-time setup</button>
+      </div>
+
+      <div id="loginMsg" class="msg" aria-live="polite"></div>
+
+      <button type="button" id="showRegistrationBtn" class="btn light" style="width:100%;margin-top:14px">
+        Create an account / Registration
+      </button>
     </div>
 
-    <label for="email">Admin Email</label>
-    <input id="email" type="email" placeholder="admin@example.com" autocomplete="username">
+    <!-- PUBLIC REGISTRATION -->
+    <div id="registrationPanel" class="hidden">
+      <div class="notice">
+        ReadOn-এ Writer/Editor হিসেবে কাজ করতে Registration করুন। আপনার আবেদন Main Admin যাচাই করবেন। সাধারণত ২৪ ঘণ্টার মধ্যে সিদ্ধান্ত জানানো হবে।
+        <br><br>
+        <strong>SMS OTP আপাতত চালু নেই।</strong> Admin-এর অনুমোদন ছাড়া অ্যাকাউন্ট ব্যবহার করা যাবে না।
+      </div>
 
-    <label for="password">Password</label>
-    <input id="password" type="password" placeholder="Your password" autocomplete="current-password">
+      <form id="registrationForm" class="editor-form">
+        <label for="registerName">আপনার পূর্ণ নাম</label>
+        <input id="registerName" type="text" maxlength="150" placeholder="আপনার নাম" required>
 
-    <div class="login-actions">
-      <button id="loginBtn" class="btn">Sign in</button>
-      <button id="setupBtn" class="btn light">First-time setup</button>
+        <label for="registerFatherName">পিতার নাম</label>
+        <input id="registerFatherName" type="text" maxlength="150" placeholder="পিতার নাম" required>
+
+        <label for="registerAddress">বর্তমান ঠিকানা</label>
+        <textarea id="registerAddress" rows="3" maxlength="500" placeholder="আপনার সম্পূর্ণ ঠিকানা" required></textarea>
+
+        <label for="registerEmail">Gmail / Email Address</label>
+        <input id="registerEmail" type="email" maxlength="190" placeholder="example@gmail.com" autocomplete="email" required>
+
+        <label for="registerPhone">মোবাইল নম্বর</label>
+        <input id="registerPhone" type="tel" maxlength="25" placeholder="01XXXXXXXXX" autocomplete="tel" required>
+
+        <label for="registerPassword">Password</label>
+        <input id="registerPassword" type="password" minlength="10" placeholder="কমপক্ষে ১০ অক্ষর" autocomplete="new-password" required>
+
+        <label for="registerConfirmPassword">Confirm Password</label>
+        <input id="registerConfirmPassword" type="password" minlength="10" placeholder="আবার Password লিখুন" autocomplete="new-password" required>
+
+        <button type="submit" class="btn" id="registrationSubmitBtn">
+          Submit Registration
+        </button>
+
+        <div id="registrationMsg" class="msg" aria-live="polite"></div>
+      </form>
+
+      <button type="button" id="showLoginBtn" class="btn light" style="width:100%;margin-top:12px">
+        ← Login-এ ফিরে যান
+      </button>
     </div>
 
-    <div id="loginMsg" class="msg" aria-live="polite"></div>
     <a href="/" class="back">← Website-এ ফিরে যান</a>
   </div>
 </div>
@@ -112,6 +161,12 @@
       <button class="nav" data-page="users">
         <i data-lucide="users"></i>
         <span>Users & Roles</span>
+      </button>
+
+      <!-- REGISTRATION APPROVAL -->
+      <button class="nav" data-page="registration-requests" id="registrationRequestsNav">
+        <i data-lucide="user-check"></i>
+        <span>Registration Requests</span>
       </button>
 
       <a class="nav" href="/" target="_blank" rel="noopener">
@@ -306,40 +361,19 @@
 
           <form id="writerProfileForm" class="editor-form">
             <label for="profileDisplayName">Writer Name</label>
-            <input
-              id="profileDisplayName"
-              type="text"
-              maxlength="100"
-              placeholder="আপনার নাম"
-              required
-            >
+            <input id="profileDisplayName" type="text" maxlength="100" placeholder="আপনার নাম" required>
 
             <label for="profileBio">About / Bio</label>
-            <textarea
-              id="profileBio"
-              rows="5"
-              maxlength="1000"
-              placeholder="নিজের সম্পর্কে সংক্ষেপে লিখুন..."
-            ></textarea>
+            <textarea id="profileBio" rows="5" maxlength="1000" placeholder="নিজের সম্পর্কে সংক্ষেপে লিখুন..."></textarea>
 
             <label for="profilePhotoUrl">Profile Photo URL</label>
-            <input
-              id="profilePhotoUrl"
-              type="url"
-              placeholder="https://example.com/photo.jpg"
-            >
+            <input id="profilePhotoUrl" type="url" placeholder="https://example.com/photo.jpg">
 
             <label for="profileWebsiteUrl">Website / Portfolio Link</label>
-            <input
-              id="profileWebsiteUrl"
-              type="url"
-              placeholder="https://example.com"
-            >
+            <input id="profileWebsiteUrl" type="url" placeholder="https://example.com">
 
             <div class="form-actions">
-              <button type="submit" class="btn" id="profileSaveBtn">
-                Save Writer Profile
-              </button>
+              <button type="submit" class="btn" id="profileSaveBtn">Save Writer Profile</button>
             </div>
 
             <div id="profileMsg" class="msg" aria-live="polite"></div>
@@ -367,12 +401,7 @@
           <input id="heroImageFile" type="file" accept="image/*">
 
           <label for="heroAltText">Image description (optional)</label>
-          <input
-            id="heroAltText"
-            type="text"
-            placeholder="ছবির সংক্ষিপ্ত বিবরণ"
-            maxlength="200"
-          >
+          <input id="heroAltText" type="text" placeholder="ছবির সংক্ষিপ্ত বিবরণ" maxlength="200">
 
           <button type="button" class="btn" id="heroUploadBtn">
             <i data-lucide="upload"></i>
@@ -419,67 +448,33 @@
           <div class="two">
             <div>
               <label for="serviceTitle">Service Name</label>
-              <input
-                id="serviceTitle"
-                type="text"
-                maxlength="180"
-                placeholder="যেমন: Website Development"
-                required
-              >
+              <input id="serviceTitle" type="text" maxlength="180" placeholder="যেমন: Website Development" required>
             </div>
 
             <div>
               <label for="serviceSlug">Service URL Slug</label>
-              <input
-                id="serviceSlug"
-                type="text"
-                maxlength="180"
-                placeholder="website-development"
-              >
+              <input id="serviceSlug" type="text" maxlength="180" placeholder="website-development">
             </div>
           </div>
 
           <label for="serviceShortDescription">Short Description</label>
-          <textarea
-            id="serviceShortDescription"
-            rows="3"
-            maxlength="500"
-            placeholder="Service সম্পর্কে সংক্ষিপ্ত পরিচিতি লিখুন..."
-          ></textarea>
+          <textarea id="serviceShortDescription" rows="3" maxlength="500" placeholder="Service সম্পর্কে সংক্ষিপ্ত পরিচিতি লিখুন..."></textarea>
 
           <label for="serviceDescription">Full Service Details</label>
-          <textarea
-            id="serviceDescription"
-            rows="10"
-            placeholder="Service-এর সম্পূর্ণ বিবরণ লিখুন..."
-            required
-          ></textarea>
+          <textarea id="serviceDescription" rows="10" placeholder="Service-এর সম্পূর্ণ বিবরণ লিখুন..." required></textarea>
 
           <label for="serviceImage">Service Image URL</label>
-          <input
-            id="serviceImage"
-            type="url"
-            placeholder="https://example.com/image.jpg"
-          >
+          <input id="serviceImage" type="url" placeholder="https://example.com/image.jpg">
 
           <div class="two">
             <div>
               <label for="serviceButtonText">Button Text (optional)</label>
-              <input
-                id="serviceButtonText"
-                type="text"
-                maxlength="80"
-                placeholder="যেমন: Contact Us"
-              >
+              <input id="serviceButtonText" type="text" maxlength="80" placeholder="যেমন: Contact Us">
             </div>
 
             <div>
               <label for="serviceButtonUrl">Button Link (optional)</label>
-              <input
-                id="serviceButtonUrl"
-                type="url"
-                placeholder="https://example.com/contact"
-              >
+              <input id="serviceButtonUrl" type="url" placeholder="https://example.com/contact">
             </div>
           </div>
 
@@ -494,23 +489,13 @@
 
             <div>
               <label for="serviceSortOrder">Display Order</label>
-              <input
-                id="serviceSortOrder"
-                type="number"
-                min="0"
-                step="1"
-                value="0"
-              >
+              <input id="serviceSortOrder" type="number" min="0" step="1" value="0">
             </div>
           </div>
 
           <div class="form-actions">
-            <button type="button" class="btn light" id="serviceResetBtn">
-              Clear Form
-            </button>
-            <button type="submit" class="btn" id="serviceSaveBtn">
-              Save Service
-            </button>
+            <button type="button" class="btn light" id="serviceResetBtn">Clear Form</button>
+            <button type="submit" class="btn" id="serviceSaveBtn">Save Service</button>
           </div>
 
           <div id="serviceMsg" class="msg" aria-live="polite"></div>
@@ -579,6 +564,32 @@
         <div id="userMsg" class="msg" aria-live="polite"></div>
       </div>
     </section>
+
+    <!-- REGISTRATION REQUESTS / MAIN ADMIN -->
+    <section id="registrationRequestsPage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Registration Requests</h2>
+          <button type="button" class="btn light" id="registrationRefreshBtn">
+            <i data-lucide="refresh-cw"></i>
+            Refresh
+          </button>
+        </div>
+
+        <p class="muted">
+          নতুন Writer/Editor Registration আবেদনগুলো এখানে দেখা যাবে।
+          Main Admin আবেদন যাচাই করে Approve অথবা Reject করতে পারবেন।
+          আবেদন আসার সঙ্গে সঙ্গেই Approve করা যাবে; ২৪ ঘণ্টা অপেক্ষা করার প্রয়োজন নেই।
+        </p>
+
+        <div id="registrationRequestsList">
+          <p class="muted">Registration requests loading...</p>
+        </div>
+
+        <div id="registrationRequestsMsg" class="msg" aria-live="polite"></div>
+      </div>
+    </section>
+
   </main>
 </div>
 
