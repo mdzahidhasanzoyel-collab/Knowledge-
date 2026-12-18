@@ -16,7 +16,6 @@
 
 <link rel="canonical" href="https://readon.zoyelogy.net/">
 
-<!-- Open Graph SEO -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ReadOn">
 <meta property="og:title" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা">
@@ -24,12 +23,10 @@
 <meta property="og:url" content="https://readon.zoyelogy.net/">
 <meta property="og:locale" content="bn_BD">
 
-<!-- Twitter SEO -->
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা">
 <meta name="twitter:description" content="বাংলা ভাষায় জ্ঞান, গল্প, শিক্ষা ও অনুপ্রেরণামূলক লেখা পড়ুন ReadOn-এ।">
 
-<!-- Website Structured Data -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -91,10 +88,89 @@
 .topbar nav a{color:var(--readon-black)}
 .topbar nav a:hover{color:var(--readon-green)}
 .lang-btn,.admin-link{background:var(--readon-light)!important;color:var(--readon-green)!important}
+
+.registration-link{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  gap:7px!important;padding:9px 16px!important;
+  border:0!important;border-radius:9px!important;
+  background:var(--readon-green)!important;color:#fff!important;
+  font-family:inherit!important;font-size:14px!important;font-weight:700!important;
+  cursor:pointer!important;white-space:nowrap!important;
+}
+.registration-link:hover{background:var(--readon-deep)!important;color:#fff!important}
+.registration-link svg{width:16px;height:16px}
+
 @media(max-width:600px){
   .topbar .lang-btn,.topbar .admin-link{display:none!important}
 }
 @media(min-width:601px){.topbar .admin-link{display:none!important}}
+
+/* REGISTRATION MODAL */
+.registration-modal{
+  display:none;position:fixed;inset:0;z-index:99999;
+  align-items:center;justify-content:center;
+  padding:18px;background:rgba(8,20,13,.68);
+  backdrop-filter:blur(4px);
+}
+.registration-modal.open{display:flex}
+.registration-dialog{
+  position:relative;width:100%;max-width:510px;max-height:90vh;
+  overflow-y:auto;background:#fff;border-radius:18px;
+  padding:27px 25px;box-shadow:0 20px 70px rgba(0,0,0,.25);
+}
+.registration-dialog h2{
+  margin:0 35px 5px 0;color:var(--readon-black);
+  font-size:25px;font-weight:700;
+}
+.registration-description{
+  margin:0 0 20px;color:#718078;font-size:14px;line-height:1.7;
+}
+.registration-close{
+  position:absolute;right:17px;top:16px;width:36px;height:36px;
+  display:grid;place-items:center;border:0;border-radius:9px;
+  background:var(--readon-light);color:var(--readon-green);
+  cursor:pointer;
+}
+.registration-close svg{width:20px;height:20px}
+.registration-form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.registration-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.registration-field.full{grid-column:1/-1}
+.registration-field label{
+  color:#25372d;font-size:13px;font-weight:700;
+}
+.registration-field input,.registration-field textarea{
+  width:100%;min-width:0;box-sizing:border-box;
+  padding:11px 12px;border:1.5px solid #d9e5dc;border-radius:9px;
+  outline:none;background:#fff;color:var(--readon-black);
+  font-family:inherit;font-size:14px;
+}
+.registration-field input:focus,.registration-field textarea:focus{
+  border-color:var(--readon-green);
+  box-shadow:0 0 0 3px rgba(22,132,91,.09);
+}
+.registration-field textarea{min-height:75px;resize:vertical}
+.registration-submit{
+  grid-column:1/-1;width:100%;margin-top:5px;padding:13px;
+  border:0;border-radius:9px;background:var(--readon-green);
+  color:#fff;font-family:inherit;font-size:15px;font-weight:700;
+  cursor:pointer;
+}
+.registration-submit:hover{background:var(--readon-deep)}
+.registration-submit:disabled{opacity:.65;cursor:not-allowed}
+.registration-message{
+  grid-column:1/-1;display:none;padding:11px 13px;
+  border-radius:8px;font-size:13px;line-height:1.6;
+}
+.registration-message.success{display:block;background:#e8f7ed;color:#17683e}
+.registration-message.error{display:block;background:#fff0ef;color:#b42318}
+
+@media(max-width:600px){
+  .registration-dialog{padding:23px 17px;border-radius:15px}
+  .registration-dialog h2{font-size:22px}
+  .registration-form{grid-template-columns:1fr;gap:11px}
+  .registration-field.full{grid-column:auto}
+  .registration-submit,.registration-message{grid-column:auto}
+}
 
 /* HERO SLIDER */
 .hero{
@@ -164,39 +240,23 @@
 
 /* SEARCH BOX IN STATISTICS ROW */
 .stats-search{
-  flex:1 1 auto!important;
-  min-width:100px!important;
-  max-width:none!important;
-  height:48px!important;
-  display:flex!important;
-  align-items:center!important;
-  gap:12px!important;
-  padding:0 17px!important;
-  margin:0 auto 0 0!important;
-  background:#fff!important;
-  border:2px solid #cbdcd0!important;
-  border-radius:10px!important;
-  box-shadow:0 2px 8px rgba(16,23,19,.035)!important;
+  flex:1 1 auto!important;min-width:100px!important;max-width:none!important;
+  height:48px!important;display:flex!important;align-items:center!important;
+  gap:12px!important;padding:0 17px!important;margin:0 auto 0 0!important;
+  background:#fff!important;border:2px solid #cbdcd0!important;
+  border-radius:10px!important;box-shadow:0 2px 8px rgba(16,23,19,.035)!important;
   transition:border-color .2s,box-shadow .2s!important;
 }
 .stats-search:focus-within{
   border-color:var(--readon-green)!important;
   box-shadow:0 0 0 3px rgba(22,132,91,.09)!important;
 }
-.stats-search>i{
-  flex-shrink:0!important;
-  color:var(--readon-green)!important;
-  width:20px!important;height:20px!important;
-}
+.stats-search>i{flex-shrink:0!important;color:var(--readon-green)!important;width:20px!important;height:20px!important}
 .stats-search input{
-  width:100%!important;min-width:0!important;
-  height:100%!important;padding:0!important;
-  border:0!important;outline:none!important;
-  background:transparent!important;
-  color:var(--readon-black)!important;
-  font-family:inherit!important;font-size:15px!important;
-  font-weight:500!important;
-  box-shadow:none!important;
+  width:100%!important;min-width:0!important;height:100%!important;padding:0!important;
+  border:0!important;outline:none!important;background:transparent!important;
+  color:var(--readon-black)!important;font-family:inherit!important;
+  font-size:15px!important;font-weight:500!important;box-shadow:none!important;
 }
 .stats-search input::placeholder{color:#849188!important;opacity:1}
 
@@ -217,9 +277,7 @@
 .eyebrow{color:var(--readon-green)!important}
 
 /* WRITER DIRECTORY */
-.writers-section{
-  padding:55px 0 55px clamp(22px,5vw,75px)!important;background:#fff;
-}
+.writers-section{padding:55px 0 55px clamp(22px,5vw,75px)!important;background:#fff}
 .writers-section>.section-heading,.writers-section>.writers-grid{margin-right:clamp(15px,4vw,55px)}
 .writers-grid{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
@@ -254,13 +312,10 @@
 }
 
 /* OUR SERVICES */
-.services-section{
-  padding:55px 5%;background:var(--readon-soft);
-}
+.services-section{padding:55px 5%;background:var(--readon-soft)}
 .services-section .section-heading{margin-bottom:25px}
 .services-grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
-  gap:20px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;
 }
 .service-card{
   min-width:0;overflow:hidden;background:#fff;border:1.5px solid var(--readon-line);
@@ -268,9 +323,7 @@
   transition:transform .2s ease,box-shadow .2s ease;
 }
 .service-card:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(16,23,19,.10)}
-.service-card img{
-  display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--readon-light);
-}
+.service-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--readon-light)}
 .service-card-content{padding:19px}
 .service-card h3{margin:0 0 8px;color:var(--readon-black);font-size:19px}
 .service-card p{margin:0;color:var(--readon-muted);font-size:14px;line-height:1.7;overflow-wrap:anywhere}
@@ -302,8 +355,7 @@
 
 /* FOOTER */
 footer{
-  background:#fff!important;
-  color:var(--readon-black)!important;
+  background:#fff!important;color:var(--readon-black)!important;
   border-top:1.5px solid var(--readon-line)!important;
 }
 footer .brand{color:var(--readon-black)!important}
@@ -313,22 +365,16 @@ footer a:not(.brand){color:var(--readon-green)!important}
 
 /* MOBILE */
 @media(max-width:600px){
-  .stats-strip{
-    justify-content:space-around;gap:12px;
-    padding:14px 18px;flex-wrap:wrap;
-  }
+  .stats-strip{justify-content:space-around;gap:12px;padding:14px 18px;flex-wrap:wrap}
   .stats-search{
-    order:0!important;flex:1 1 100%!important;
-    width:100%!important;max-width:none!important;
-    height:44px!important;margin:0 0 5px!important;
+    order:0!important;flex:1 1 100%!important;width:100%!important;
+    max-width:none!important;height:44px!important;margin:0 0 5px!important;
   }
   .stats-strip>div{min-width:0;flex:1 1 0}
   .stats-strip strong{font-size:22px}
   .stats-strip span{font-size:12px}
   .category-section{padding:12px 14px 20px}
-  .category-list{
-    flex-wrap:nowrap;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;
-  }
+  .category-list{flex-wrap:nowrap;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
   .category-list::-webkit-scrollbar{display:none}
   .category-chip{flex-shrink:0;padding:7px 15px;font-size:13px}
   .writers-section{padding:35px 0 35px 18px!important}
@@ -367,6 +413,10 @@ footer a:not(.brand){color:var(--readon-green)!important}
     <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services">আমাদের সেবা</a>
     <a href="#writers" data-bn="লেখক" data-en="Writers">লেখক</a>
     <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About">আমাদের সম্পর্কে</a>
+    <button type="button" class="registration-link" id="showRegistrationBtn">
+      <i data-lucide="user-plus"></i>
+      <span data-bn="নিবন্ধন" data-en="Registration">নিবন্ধন</span>
+    </button>
   </nav>
 
   <div class="head-actions">
@@ -375,6 +425,73 @@ footer a:not(.brand){color:var(--readon-green)!important}
     <button class="menu-btn" id="menuBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
   </div>
 </header>
+
+<!-- PUBLIC REGISTRATION MODAL -->
+<div class="registration-modal" id="registrationModal" aria-hidden="true">
+  <div class="registration-dialog" role="dialog" aria-modal="true" aria-labelledby="registrationTitle">
+    <button type="button" class="registration-close" id="closeRegistrationBtn" aria-label="Close">
+      <i data-lucide="x"></i>
+    </button>
+
+    <h2 id="registrationTitle" data-bn="ReadOn-এ নিবন্ধন" data-en="Register with ReadOn">ReadOn-এ নিবন্ধন</h2>
+    <p class="registration-description"
+       data-bn="আপনার তথ্য দিয়ে আবেদন করুন। Main Admin অনুমোদন করলে আপনি লগইন করতে পারবেন।"
+       data-en="Submit your details. You can log in after approval by the Main Admin.">
+      আপনার তথ্য দিয়ে আবেদন করুন। Main Admin অনুমোদন করলে আপনি লগইন করতে পারবেন।
+    </p>
+
+    <form id="publicRegistrationForm" class="registration-form">
+      <div class="registration-field">
+        <label for="publicRegisterName" data-bn="পূর্ণ নাম *" data-en="Full name *">পূর্ণ নাম *</label>
+        <input id="publicRegisterName" name="full_name" type="text" required maxlength="120"
+          autocomplete="name" placeholder="আপনার পূর্ণ নাম">
+      </div>
+
+      <div class="registration-field">
+        <label for="publicRegisterFather" data-bn="পিতার নাম *" data-en="Father's name *">পিতার নাম *</label>
+        <input id="publicRegisterFather" name="father_name" type="text" required maxlength="120"
+          placeholder="পিতার পূর্ণ নাম">
+      </div>
+
+      <div class="registration-field full">
+        <label for="publicRegisterAddress" data-bn="ঠিকানা *" data-en="Address *">ঠিকানা *</label>
+        <textarea id="publicRegisterAddress" name="address" required maxlength="500"
+          placeholder="আপনার বর্তমান ঠিকানা"></textarea>
+      </div>
+
+      <div class="registration-field">
+        <label for="publicRegisterEmail" data-bn="ইমেইল ঠিকানা *" data-en="Email address *">ইমেইল ঠিকানা *</label>
+        <input id="publicRegisterEmail" name="email" type="email" required maxlength="190"
+          autocomplete="email" placeholder="example@gmail.com">
+      </div>
+
+      <div class="registration-field">
+        <label for="publicRegisterPhone" data-bn="মোবাইল নম্বর *" data-en="Phone number *">মোবাইল নম্বর *</label>
+        <input id="publicRegisterPhone" name="phone" type="tel" required maxlength="25"
+          autocomplete="tel" placeholder="01XXXXXXXXX">
+      </div>
+
+      <div class="registration-field">
+        <label for="publicRegisterPassword" data-bn="পাসওয়ার্ড *" data-en="Password *">পাসওয়ার্ড *</label>
+        <input id="publicRegisterPassword" name="password" type="password" required minlength="10"
+          autocomplete="new-password" placeholder="কমপক্ষে ১০ অক্ষর">
+      </div>
+
+      <div class="registration-field">
+        <label for="publicRegisterConfirm" data-bn="পাসওয়ার্ড নিশ্চিত করুন *" data-en="Confirm password *">পাসওয়ার্ড নিশ্চিত করুন *</label>
+        <input id="publicRegisterConfirm" name="confirm_password" type="password" required minlength="10"
+          autocomplete="new-password" placeholder="আবার পাসওয়ার্ড লিখুন">
+      </div>
+
+      <div id="publicRegistrationMessage" class="registration-message" role="status" aria-live="polite"></div>
+
+      <button type="submit" id="publicRegistrationSubmit" class="registration-submit"
+        data-bn="নিবন্ধনের আবেদন পাঠান" data-en="Submit registration">
+        নিবন্ধনের আবেদন পাঠান
+      </button>
+    </form>
+  </div>
+</div>
 
 <main id="home">
 
@@ -397,7 +514,6 @@ footer a:not(.brand){color:var(--readon-green)!important}
   </section>
 
   <section class="stats-strip">
-
     <div class="search-box stats-search">
       <i data-lucide="search"></i>
       <input id="searchInput" placeholder="লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." aria-label="Search articles">
@@ -427,7 +543,6 @@ footer a:not(.brand){color:var(--readon-green)!important}
     </div>
   </section>
 
-  <!-- OUR SERVICES -->
   <section id="services" class="section services-section">
     <div class="section-heading">
       <div>
@@ -441,7 +556,6 @@ footer a:not(.brand){color:var(--readon-green)!important}
     </div>
   </section>
 
-  <!-- PUBLIC WRITER DIRECTORY -->
   <section id="writers" class="section writers-section">
     <div class="section-heading">
       <div>
@@ -484,6 +598,176 @@ footer a:not(.brand){color:var(--readon-green)!important}
 <script src="/app.js"></script>
 
 <script>
+/* PUBLIC REGISTRATION */
+(function(){
+  const modal=document.getElementById("registrationModal");
+  const openBtn=document.getElementById("showRegistrationBtn");
+  const closeBtn=document.getElementById("closeRegistrationBtn");
+  const form=document.getElementById("publicRegistrationForm");
+  const message=document.getElementById("publicRegistrationMessage");
+  const submitBtn=document.getElementById("publicRegistrationSubmit");
+
+  if(!modal||!openBtn||!closeBtn||!form)return;
+
+  const getLanguage=()=>{
+    return localStorage.getItem("knowledge_lang")==="en"?"en":"bn";
+  };
+
+  const translateRegistration=()=>{
+    const language=getLanguage();
+    modal.querySelectorAll("[data-bn][data-en]").forEach(element=>{
+      const value=element.getAttribute("data-"+language);
+      if(value!==null)element.textContent=value;
+    });
+
+    const placeholders={
+      bn:{
+        publicRegisterName:"আপনার পূর্ণ নাম",
+        publicRegisterFather:"পিতার পূর্ণ নাম",
+        publicRegisterAddress:"আপনার বর্তমান ঠিকানা",
+        publicRegisterEmail:"example@gmail.com",
+        publicRegisterPhone:"01XXXXXXXXX",
+        publicRegisterPassword:"কমপক্ষে ১০ অক্ষর",
+        publicRegisterConfirm:"আবার পাসওয়ার্ড লিখুন"
+      },
+      en:{
+        publicRegisterName:"Your full name",
+        publicRegisterFather:"Father's full name",
+        publicRegisterAddress:"Your current address",
+        publicRegisterEmail:"example@gmail.com",
+        publicRegisterPhone:"01XXXXXXXXX",
+        publicRegisterPassword:"At least 10 characters",
+        publicRegisterConfirm:"Enter password again"
+      }
+    };
+
+    Object.entries(placeholders[language]).forEach(([id,value])=>{
+      const input=document.getElementById(id);
+      if(input)input.placeholder=value;
+    });
+  };
+
+  const openModal=()=>{
+    translateRegistration();
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden","false");
+    document.body.style.overflow="hidden";
+    setTimeout(()=>document.getElementById("publicRegisterName").focus(),100);
+  };
+
+  const closeModal=()=>{
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden","true");
+    document.body.style.overflow="";
+  };
+
+  const showMessage=(text,type)=>{
+    message.textContent=text;
+    message.className="registration-message "+type;
+  };
+
+  openBtn.addEventListener("click",openModal);
+  closeBtn.addEventListener("click",closeModal);
+
+  modal.addEventListener("click",event=>{
+    if(event.target===modal)closeModal();
+  });
+
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&modal.classList.contains("open"))closeModal();
+  });
+
+  const languageButton=document.getElementById("langBtn");
+  if(languageButton){
+    languageButton.addEventListener("click",()=>{
+      setTimeout(translateRegistration,50);
+    });
+  }
+
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+
+    const fullName=document.getElementById("publicRegisterName").value.trim();
+    const fatherName=document.getElementById("publicRegisterFather").value.trim();
+    const address=document.getElementById("publicRegisterAddress").value.trim();
+    const email=document.getElementById("publicRegisterEmail").value.trim();
+    const phone=document.getElementById("publicRegisterPhone").value.trim();
+    const password=document.getElementById("publicRegisterPassword").value;
+    const confirmPassword=document.getElementById("publicRegisterConfirm").value;
+    const english=getLanguage()==="en";
+
+    if(password.length<10){
+      showMessage(english?"Password must be at least 10 characters.":"পাসওয়ার্ড কমপক্ষে ১০ অক্ষরের হতে হবে।","error");
+      return;
+    }
+
+    if(password!==confirmPassword){
+      showMessage(english?"Passwords do not match.":"দুটি পাসওয়ার্ড মিলছে না।","error");
+      return;
+    }
+
+    if(!fullName||!fatherName||!address||!email||!phone){
+      showMessage(english?"Please complete all required fields.":"সব প্রয়োজনীয় তথ্য পূরণ করুন।","error");
+      return;
+    }
+
+    submitBtn.disabled=true;
+    submitBtn.textContent=english?"Submitting...":"আবেদন পাঠানো হচ্ছে...";
+    message.className="registration-message";
+
+    try{
+      const response=await fetch("/api/register",{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Accept":"application/json"
+        },
+        body:JSON.stringify({
+          full_name:fullName,
+          father_name:fatherName,
+          address,
+          email,
+          phone,
+          password,
+          confirm_password:confirmPassword
+        })
+      });
+
+      const data=await response.json().catch(()=>({}));
+
+      if(!response.ok){
+        throw new Error(data.message||data.error||(english?"Registration could not be submitted. Please try again.":"আবেদন জমা দেওয়া যায়নি। আবার চেষ্টা করুন।"));
+      }
+
+      showMessage(
+        data.message||(english
+          ?"Your registration request has been submitted. Please wait for Main Admin approval."
+          :"আপনার নিবন্ধনের আবেদন জমা হয়েছে। Main Admin-এর অনুমোদনের জন্য অপেক্ষা করুন।"),
+        "success"
+      );
+
+      form.reset();
+
+      submitBtn.textContent=english?"Submitted successfully":"আবেদন জমা হয়েছে";
+
+      setTimeout(()=>{
+        closeModal();
+        submitBtn.disabled=false;
+        submitBtn.textContent=english?"Submit registration":"নিবন্ধনের আবেদন পাঠান";
+        message.className="registration-message";
+        message.textContent="";
+      },3500);
+
+    }catch(error){
+      showMessage(error.message|| (english?"Something went wrong. Please try again.":"সমস্যা হয়েছে। আবার চেষ্টা করুন।"),"error");
+      submitBtn.disabled=false;
+      submitBtn.textContent=english?"Submit registration":"নিবন্ধনের আবেদন পাঠান";
+    }
+  });
+
+  translateRegistration();
+})();
+
 /* PUBLIC WRITER DIRECTORY */
 (async function loadPublicWriters(){
   const grid=document.getElementById("writersGrid");
@@ -587,6 +871,8 @@ footer a:not(.brand){color:var(--readon-green)!important}
     grid.innerHTML='<div class="services-empty">সেবাগুলো এখন লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</div>';
   }
 })();
+
+if(window.lucide)window.lucide.createIcons();
 </script>
 
 </body>
