@@ -35,7 +35,8 @@ const defaultPermissions = {
 };
 
 function isMainAdmin() {
-  return currentUser?.is_main_admin === true;
+  const value = currentUser?.is_main_admin;
+  return value === true || value === 1 || value === "1";
 }
 
 function has(permission) {
@@ -45,6 +46,7 @@ function has(permission) {
 async function api(path, opts = {}) {
   const r = await fetch(path, {
     ...opts,
+    credentials: "same-origin",
     headers: {
       "content-type": "application/json",
       ...(opts.headers || {})
@@ -411,14 +413,19 @@ async function check() {
       currentUser = d.user;
       showApp();
     }
-  } catch {}
+  } catch (e) {
+    console.error("Session check failed:", e);
+  }
 }
 
 function showApp() {
-  $("#loginView").classList.add("hidden");
-  $("#appView").classList.remove("hidden");
+  if (!currentUser) return;
 
-  $("#adminEmail").textContent = currentUser.email;
+  $("#loginView")?.classList.add("hidden");
+  $("#appView")?.classList.remove("hidden");
+
+  const emailElement = $("#adminEmail");
+  if (emailElement) emailElement.textContent = currentUser.email || "";
 
   createProfileUI();
   applyPermissions();
@@ -444,31 +451,37 @@ function showApp() {
 
 /* LOGIN */
 
-$("#loginBtn").onclick = async () => {
+$("#loginBtn")?.addEventListener("click", async () => {
+  const button = $("#loginBtn");
+
   try {
-    const d = await api("/api/login", {
+    if (button) button.disabled = true;
+
+    await api("/api/login", {
       method: "POST",
       body: JSON.stringify({
-        email: $("#email").value.trim().toLowerCase(),
-        password: $("#password").value
+        email: $("#email")?.value.trim().toLowerCase(),
+        password: $("#password")?.value
       })
     });
 
-    currentUser = {
-      id: d.id,
-      email: d.email,
-      role: d.role,
-      permissions: d.permissions || {},
-      is_main_admin: d.is_main_admin === true
-    };
+    // Login response-এর বদলে authenticated session থেকে পূর্ণ user তথ্য নেওয়া হচ্ছে।
+    const session = await api("/api/me");
 
+    if (!session.user) {
+      throw Error("Login session পাওয়া যায়নি। আবার Login করুন।");
+    }
+
+    currentUser = session.user;
     showApp();
   } catch (e) {
     msg("#loginMsg", e.message);
+  } finally {
+    if (button) button.disabled = false;
   }
-};
+});
 
-$("#setupBtn").onclick = async () => {
+$("#setupBtn")?.addEventListener("click", async () => {
   try {
     await api("/api/setup", {
       method: "POST",
@@ -482,15 +495,15 @@ $("#setupBtn").onclick = async () => {
   } catch (e) {
     msg("#loginMsg", e.message);
   }
-};
+});
 
-$("#logoutBtn").onclick = async () => {
+$("#logoutBtn")?.addEventListener("click", async () => {
   try {
     await api("/api/logout", { method: "POST" });
   } finally {
     location.reload();
   }
-};
+});
 
 /* PERMISSION-BASED MENU */
 
@@ -572,9 +585,19 @@ function go(page) {
     x.classList.add("hidden");
   });
 
-  const target = $("#" + page + "Page");
+  // HTML ID: registrationRequestsPage
+  // Navigation key: registration-requests
+  const pageIdMap = {
+    "registration-requests": "registrationRequestsPage"
+  };
 
-  if (!target) return;
+  const targetId = pageIdMap[page] || `${page}Page`;
+  const target = document.getElementById(targetId);
+
+  if (!target) {
+    console.error("Page element পাওয়া যায়নি:", targetId);
+    return;
+  }
 
   target.classList.remove("hidden");
 
@@ -582,7 +605,8 @@ function go(page) {
     x.classList.toggle("active", x.dataset.page === page);
   });
 
-  $("#pageTitle").textContent = pageTitles[page] || page;
+  const pageTitle = $("#pageTitle");
+  if (pageTitle) pageTitle.textContent = pageTitles[page] || page;
 
   closeMobileMenu();
 
@@ -615,9 +639,14 @@ document.querySelectorAll("[data-goto]").forEach(b => {
 /* REGISTRATION REQUEST MANAGEMENT — MAIN ADMIN */
 
 async function loadRegistrationRequests() {
-  if (!isMainAdmin()) return;
-
   const list = $("#registrationRequestsList");
+
+  if (!isMainAdmin()) {
+    if (list) {
+      list.innerHTML = '<p class="msg">শুধু Main Admin Registration Requests দেখতে পারবেন।</p>';
+    }
+    return;
+  }
 
   if (list) {
     list.innerHTML = '<p class="muted">Registration requests loading...</p>';
@@ -628,20 +657,32 @@ async function loadRegistrationRequests() {
   try {
     const d = await api("/api/registration-requests");
 
-    registrationRequests = d.requests || [];
-
-    renderRegistrationRequests();
-  } catch (e) {
-    if (list) {
-      list.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+    if (!Array.isArray(d.requests)) {
+      throw Error("API থেকে Registration Requests-এর সঠিক তথ্য পাওয়া যায়নি।");
     }
+
+    registrationRequests = d.requests;
+    renderRegistrationRequests();
+
+  } catch (e) {
+    console.error("Registration Requests Load Error:", e);
+
+    if (list) {
+      list.innerHTML = `<p class="msg">Load Error: ${esc(e.message)}</p>`;
+    }
+
+    msg("#registrationRequestsMsg", "Registration Requests Load Error: " + e.message);
   }
 }
 
 function renderRegistrationRequests() {
   const list = $("#registrationRequestsList");
 
-  if (!list) return;
+  if (!list) {
+    console.error("registrationRequestsList element পাওয়া যায়নি।");
+    msg("#registrationRequestsMsg", "HTML-এর registrationRequestsList element পাওয়া যায়নি।");
+    return;
+  }
 
   if (!registrationRequests.length) {
     list.innerHTML = '<p class="muted">এখনো কোনো Registration Request জমা পড়েনি।</p>';
