@@ -267,6 +267,26 @@ async function auth(req, env) {
   };
 }
 
+// Registration table
+async function ensureRegistrationTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS registration_requests (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      father_name TEXT NOT NULL,
+      address TEXT NOT NULL,
+      email TEXT NOT NULL COLLATE NOCASE,
+      phone TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      permissions TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      reviewed_at TEXT,
+      reviewed_by TEXT
+    )
+  `).run();
+}
+
 const cleanPost = p => ({
   id: p.id,
   title_bn: p.title_bn,
@@ -619,6 +639,127 @@ async function handleApi(req, env, url) {
       views: Number(views?.n || 0),
       articles: Number(articles?.n || 0)
     });
+  }
+
+  // =====================================
+  // PUBLIC REGISTRATION
+  // SMS OTP is currently disabled.
+  // Admin approval is required.
+  // =====================================
+  if (path === "/api/register" && method === "POST") {
+    await ensureRegistrationTable(env);
+
+    const data = await body(req);
+
+    const fullName = String(data.full_name || data.name || "").trim();
+    const fatherName = String(data.father_name || "").trim();
+    const address = String(data.address || "").trim();
+    const email = String(data.email || "").trim().toLowerCase();
+    const phone = String(data.phone || "").trim();
+    const password = String(data.password || "");
+    const confirmPassword = String(
+      data.confirm_password || data.confirmPassword || ""
+    );
+
+    if (
+      !fullName ||
+      !fatherName ||
+      !address ||
+      !email ||
+      !phone ||
+      !password ||
+      !confirmPassword
+    ) {
+      return json({
+        error: "সবগুলো প্রয়োজনীয় তথ্য পূরণ করুন।"
+      }, 400);
+    }
+
+    if (fullName.length > 100) {
+      return json({ error: "নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (fatherName.length > 100) {
+      return json({ error: "পিতার নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (address.length > 500) {
+      return json({ error: "ঠিকানা সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) {
+      return json({ error: "সঠিক Email Address দিন।" }, 400);
+    }
+
+    if (phone.length < 8 || phone.length > 25) {
+      return json({ error: "সঠিক Phone Number দিন।" }, 400);
+    }
+
+    if (password.length < 10 || password.length > 128) {
+      return json({
+        error: "Password কমপক্ষে ১০ অক্ষরের হতে হবে।"
+      }, 400);
+    }
+
+    if (password !== confirmPassword) {
+      return json({ error: "Password ও Confirm Password মিলছে না।" }, 400);
+    }
+
+    const existingUser = await env.DB.prepare(`
+      SELECT id FROM users WHERE lower(email) = ?
+    `).bind(email).first();
+
+    if (existingUser) {
+      return json({
+        error: "এই Email দিয়ে ইতোমধ্যে একটি Account রয়েছে।"
+      }, 409);
+    }
+
+    const existingRequest = await env.DB.prepare(`
+      SELECT id, status
+      FROM registration_requests
+      WHERE lower(email) = ?
+      ORDER BY created_at DESC
+      LIMIT 1
+    `).bind(email).first();
+
+    if (existingRequest?.status === "pending") {
+      return json({
+        error: "আপনার Registration Request ইতোমধ্যে জমা হয়েছে। Admin-এর সিদ্ধান্তের জন্য অপেক্ষা করুন।"
+      }, 409);
+    }
+
+    const id = randomId();
+    const storedPassword = await passwordHash(password, randomId());
+
+    await env.DB.prepare(`
+      INSERT INTO registration_requests (
+        id,
+        full_name,
+        father_name,
+        address,
+        email,
+        phone,
+        password_hash,
+        status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+    `).bind(
+      id,
+      fullName,
+      fatherName,
+      address,
+      email,
+      phone,
+      storedPassword
+    ).run();
+
+    return json({
+      ok: true,
+      id,
+      status: "pending",
+      message: "আপনার Registration Request সফলভাবে জমা হয়েছে। ২৪ ঘণ্টার মধ্যে Admin-এর সিদ্ধান্ত জানানো হবে।"
+    }, 201);
   }
 
   // Public Demo Website creation
@@ -1390,6 +1531,196 @@ async function handleApi(req, env, url) {
   // All remaining management API routes require authentication.
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  // =====================================
+  // MAIN ADMIN: REGISTRATION REQUESTS
+  // =====================================
+  if (
+    path === "/api/registration-requests" &&
+    method === "GET"
+  ) {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Request দেখতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const rows = await env.DB.prepare(`
+      SELECT
+        id,
+        full_name,
+        father_name,
+        address,
+        email,
+        phone,
+        status,
+        permissions,
+        created_at,
+        reviewed_at,
+        reviewed_by,
+        datetime(created_at, '+24 hours') AS response_due_at
+      FROM registration_requests
+      ORDER BY
+        CASE WHEN status = 'pending' THEN 0 ELSE 1 END,
+        created_at DESC
+    `).all();
+
+    return json({
+      requests: (rows.results || []).map(request => ({
+        ...request,
+        permissions: getPermissions(request.permissions),
+        can_approve: request.status === "pending"
+      }))
+    });
+  }
+
+  const registrationApproveMatch = path.match(
+    /^\/api\/registration-requests\/([^/]+)\/approve$/
+  );
+
+  if (registrationApproveMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Approve করতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const id = decodeURIComponent(registrationApproveMatch[1]);
+    const request = await env.DB.prepare(`
+      SELECT *
+      FROM registration_requests
+      WHERE id = ? AND status = 'pending'
+    `).bind(id).first();
+
+    if (!request) {
+      return json({
+        error: "Pending Registration Request পাওয়া যায়নি।"
+      }, 404);
+    }
+
+    const existingUser = await env.DB.prepare(`
+      SELECT id FROM users WHERE lower(email) = ?
+    `).bind(String(request.email).toLowerCase()).first();
+
+    if (existingUser) {
+      return json({
+        error: "এই Email দিয়ে ইতোমধ্যে একটি User Account রয়েছে।"
+      }, 409);
+    }
+
+    const data = await body(req);
+    const supplied = data.permissions === undefined
+      ? {}
+      : data.permissions;
+
+    if (
+      !supplied ||
+      typeof supplied !== "object" ||
+      Array.isArray(supplied)
+    ) {
+      return json({ error: "Invalid permissions data." }, 400);
+    }
+
+    const permissions = {};
+    for (const key of PERMISSION_KEYS) {
+      if (supplied[key] === true) permissions[key] = true;
+    }
+
+    const userId = randomId();
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO users (
+            id,
+            email,
+            password_hash,
+            role,
+            permissions,
+            display_name
+          )
+          SELECT ?, email, password_hash, 'editor', ?, full_name
+          FROM registration_requests
+          WHERE id = ? AND status = 'pending'
+        `).bind(
+          userId,
+          JSON.stringify(permissions),
+          id
+        ),
+
+        env.DB.prepare(`
+          UPDATE registration_requests
+          SET
+            status = 'approved',
+            permissions = ?,
+            reviewed_at = CURRENT_TIMESTAMP,
+            reviewed_by = ?
+          WHERE id = ? AND status = 'pending'
+        `).bind(
+          JSON.stringify(permissions),
+          admin.id,
+          id
+        )
+      ]);
+
+      const createdUser = await env.DB.prepare(`
+        SELECT id FROM users WHERE id = ?
+      `).bind(userId).first();
+
+      if (!createdUser) {
+        return json({
+          error: "Registration Approve করা যায়নি। Request-এর Status আবার পরীক্ষা করুন।"
+        }, 409);
+      }
+
+      return json({
+        ok: true,
+        user_id: userId,
+        permissions,
+        message: "Registration Approve হয়েছে। User এখন Login করতে পারবেন।"
+      });
+    } catch (error) {
+      console.error("REGISTRATION APPROVE ERROR", String(error));
+
+      return json({
+        error: "User Account তৈরি করা যায়নি। Email আগে থেকেই ব্যবহৃত হতে পারে।"
+      }, 409);
+    }
+  }
+
+  const registrationRejectMatch = path.match(
+    /^\/api\/registration-requests\/([^/]+)\/reject$/
+  );
+
+  if (registrationRejectMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Reject করতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const id = decodeURIComponent(registrationRejectMatch[1]);
+
+    const result = await env.DB.prepare(`
+      UPDATE registration_requests
+      SET
+        status = 'rejected',
+        reviewed_at = CURRENT_TIMESTAMP,
+        reviewed_by = ?
+      WHERE id = ? AND status = 'pending'
+    `).bind(admin.id, id).run();
+
+    if (!result.meta?.changes) {
+      return json({
+        error: "Pending Registration Request পাওয়া যায়নি।"
+      }, 404);
+    }
+
+    return json({
+      ok: true,
+      message: "Registration Request Reject করা হয়েছে।"
+    });
+  }
 
   // Our Services: Create service
   if (path === "/api/services" && method === "POST") {
