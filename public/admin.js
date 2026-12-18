@@ -81,6 +81,111 @@ function dateFormat(value) {
   return isNaN(d) ? esc(value) : d.toLocaleString();
 }
 
+/* CLOUDINARY DIRECT GALLERY UPLOAD */
+
+function uploadMessage(selector, message) {
+  msg(selector, message);
+}
+
+async function uploadImageToCloudinary(endpoint, file, onProgress) {
+  if (!file) throw Error("প্রথমে Gallery থেকে একটি ছবি নির্বাচন করুন।");
+
+  if (!file.type || !file.type.startsWith("image/")) {
+    throw Error("শুধু Image File Upload করা যাবে।");
+  }
+
+  // Backend থেকে signed upload information নেওয়া হচ্ছে।
+  const signed = await api(endpoint, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+
+  const uploadUrl = signed.upload_url ||
+    (signed.cloud_name
+      ? `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloud_name)}/image/upload`
+      : "");
+
+  const apiKey = signed.api_key || signed.apiKey;
+  const timestamp = signed.timestamp;
+  const folder = signed.folder;
+  const signature = signed.signature;
+
+  if (!uploadUrl || !apiKey || !timestamp || !signature) {
+    const missing = Array.isArray(signed.missing)
+      ? signed.missing.join(", ")
+      : "";
+
+    throw Error(
+      signed.error ||
+      (missing
+        ? "Backend configuration missing: " + missing
+        : "Cloudinary Upload Signature পাওয়া যায়নি।")
+    );
+  }
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", apiKey);
+  form.append("timestamp", String(timestamp));
+
+  if (folder) form.append("folder", folder);
+
+  form.append("signature", signature);
+
+  // XMLHttpRequest ব্যবহার করা হয়েছে যাতে Upload Progress দেখা যায়।
+  const uploaded = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+
+    xhr.open("POST", uploadUrl);
+    xhr.responseType = "text";
+
+    xhr.upload.addEventListener("progress", event => {
+      if (event.lengthComputable && typeof onProgress === "function") {
+        const percent = Math.round((event.loaded / event.total) * 100);
+        onProgress(percent);
+      }
+    });
+
+    xhr.addEventListener("load", () => {
+      let result = {};
+
+      try {
+        result = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        reject(Error("Cloudinary থেকে সঠিক Response পাওয়া যায়নি।"));
+        return;
+      }
+
+      if (
+        xhr.status < 200 ||
+        xhr.status >= 300 ||
+        !result.secure_url ||
+        !result.public_id
+      ) {
+        reject(Error(
+          result.error?.message ||
+          "ছবি Cloudinary-তে Upload করা যায়নি।"
+        ));
+        return;
+      }
+
+      resolve(result);
+    });
+
+    xhr.addEventListener("error", () => {
+      reject(Error("Network Error: ছবি Upload করা যায়নি।"));
+    });
+
+    xhr.addEventListener("abort", () => {
+      reject(Error("ছবি Upload বাতিল হয়েছে।"));
+    });
+
+    xhr.send(form);
+  });
+
+  return uploaded;
+}
+
 /* REGISTRATION FORM */
 
 function showRegistrationPanel() {
@@ -259,6 +364,7 @@ function updateProfilePhotoPreview() {
   const url = input?.value.trim();
 
   preview.onerror = () => {
+    preview.onerror = null;
     preview.src = "https://placehold.co/160x160?text=Writer";
   };
 
@@ -289,7 +395,9 @@ function applyProfilePermission() {
     "#profileDisplayName",
     "#profileBio",
     "#profilePhotoUrl",
-    "#profileWebsiteUrl"
+    "#profileWebsiteUrl",
+    "#profilePhotoFile",
+    "#profilePhotoUploadBtn"
   ];
 
   fields.forEach(selector => {
@@ -312,6 +420,72 @@ function applyProfilePermission() {
     note.classList.toggle("hidden", false);
   }
 }
+
+/* WRITER PROFILE PHOTO GALLERY UPLOAD */
+
+async function uploadProfilePhoto() {
+  if (!has("writer_profile_edit")) {
+    uploadMessage("#profilePhotoUploadMsg", "Profile Photo পরিবর্তনের অনুমতি আপনার নেই।");
+    return;
+  }
+
+  const fileInput = $("#profilePhotoFile");
+  const button = $("#profilePhotoUploadBtn");
+  const file = fileInput?.files?.[0];
+
+  if (!file) {
+    uploadMessage("#profilePhotoUploadMsg", "প্রথমে Gallery থেকে একটি ছবি নির্বাচন করুন।");
+    return;
+  }
+
+  if (!file.type?.startsWith("image/")) {
+    uploadMessage("#profilePhotoUploadMsg", "শুধু Image File Upload করা যাবে।");
+    return;
+  }
+
+  try {
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Uploading...";
+    }
+
+    uploadMessage("#profilePhotoUploadMsg", "Upload প্রস্তুত হচ্ছে...");
+
+    const uploaded = await uploadImageToCloudinary(
+      "/api/profile-photo/sign",
+      file,
+      percent => uploadMessage(
+        "#profilePhotoUploadMsg",
+        `Profile Photo Upload হচ্ছে... ${percent}%`
+      )
+    );
+
+    const photoInput = $("#profilePhotoUrl");
+
+    if (photoInput) {
+      photoInput.value = uploaded.secure_url;
+      photoInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    if (fileInput) fileInput.value = "";
+
+    updateProfilePhotoPreview();
+
+    uploadMessage(
+      "#profilePhotoUploadMsg",
+      "ছবি Upload হয়েছে। Profile Save Writer Profile বাটনে ক্লিক করে সংরক্ষণ করুন।"
+    );
+  } catch (e) {
+    uploadMessage("#profilePhotoUploadMsg", "Upload Error: " + e.message);
+  } finally {
+    if (button) {
+      button.disabled = !has("writer_profile_edit");
+      button.textContent = "Upload Photo";
+    }
+  }
+}
+
+$("#profilePhotoUploadBtn")?.addEventListener("click", uploadProfilePhoto);
 
 async function loadWriterProfile() {
   if (!currentUser) return;
@@ -465,7 +639,6 @@ $("#loginBtn")?.addEventListener("click", async () => {
       })
     });
 
-    // Login response-এর বদলে authenticated session থেকে পূর্ণ user তথ্য নেওয়া হচ্ছে।
     const session = await api("/api/me");
 
     if (!session.user) {
@@ -572,6 +745,13 @@ function applyPermissions() {
     userForm.classList.toggle("hidden", !has("users_manage"));
   }
 
+  const articleUploadAllowed = has("article_write");
+
+  ["#articleImageFile", "#articleImageUploadBtn"].forEach(selector => {
+    const field = $(selector);
+    if (field) field.disabled = !articleUploadAllowed;
+  });
+
   applyProfilePermission();
 }
 
@@ -585,8 +765,6 @@ function go(page) {
     x.classList.add("hidden");
   });
 
-  // HTML ID: registrationRequestsPage
-  // Navigation key: registration-requests
   const pageIdMap = {
     "registration-requests": "registrationRequestsPage"
   };
@@ -663,7 +841,6 @@ async function loadRegistrationRequests() {
 
     registrationRequests = d.requests;
     renderRegistrationRequests();
-
   } catch (e) {
     console.error("Registration Requests Load Error:", e);
 
@@ -969,12 +1146,113 @@ function table(rows) {
   `;
 }
 
+function updateArticleImagePreview() {
+  const input = $("#image");
+  const preview = $("#articleImagePreview");
+
+  if (!preview) return;
+
+  const url = input?.value.trim();
+
+  if (!url) {
+    preview.removeAttribute("src");
+    preview.classList.add("hidden");
+    return;
+  }
+
+  preview.onerror = () => {
+    preview.classList.add("hidden");
+  };
+
+  preview.onload = () => {
+    preview.classList.remove("hidden");
+  };
+
+  preview.src = url;
+}
+
+$("#image")?.addEventListener("input", updateArticleImagePreview);
+
+/* ARTICLE IMAGE GALLERY UPLOAD */
+
+async function uploadArticleImage() {
+  if (!has("article_write")) {
+    uploadMessage("#articleImageUploadMsg", "Article Image Upload করার অনুমতি আপনার নেই।");
+    return;
+  }
+
+  const fileInput = $("#articleImageFile");
+  const button = $("#articleImageUploadBtn");
+  const file = fileInput?.files?.[0];
+
+  if (!file) {
+    uploadMessage("#articleImageUploadMsg", "প্রথমে Gallery থেকে একটি ছবি নির্বাচন করুন।");
+    return;
+  }
+
+  if (!file.type?.startsWith("image/")) {
+    uploadMessage("#articleImageUploadMsg", "শুধু Image File Upload করা যাবে।");
+    return;
+  }
+
+  try {
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Uploading...";
+    }
+
+    uploadMessage("#articleImageUploadMsg", "Upload প্রস্তুত হচ্ছে...");
+
+    const uploaded = await uploadImageToCloudinary(
+      "/api/article-image/sign",
+      file,
+      percent => uploadMessage(
+        "#articleImageUploadMsg",
+        `Article Image Upload হচ্ছে... ${percent}%`
+      )
+    );
+
+    const imageInput = $("#image");
+
+    if (imageInput) {
+      imageInput.value = uploaded.secure_url;
+      imageInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    if (fileInput) fileInput.value = "";
+
+    updateArticleImagePreview();
+
+    uploadMessage(
+      "#articleImageUploadMsg",
+      "ছবি Upload হয়েছে। Article Save করলে ছবিটি সংরক্ষিত হবে।"
+    );
+  } catch (e) {
+    uploadMessage("#articleImageUploadMsg", "Upload Error: " + e.message);
+  } finally {
+    if (button) {
+      button.disabled = !has("article_write");
+      button.textContent = "Upload Image";
+    }
+  }
+}
+
+$("#articleImageUploadBtn")?.addEventListener("click", uploadArticleImage);
+
 function resetForm() {
   $("#postForm").reset();
   $("#postId").value = "";
   $("#category").value = "সাধারণ";
   $("#editorTitle").textContent = "Write a new article";
   msg("#editorMsg", "");
+  msg("#articleImageUploadMsg", "");
+
+  if ($("#articleImageFile")) $("#articleImageFile").value = "";
+
+  updateArticleImagePreview();
+
+  const uploadButton = $("#articleImageUploadBtn");
+  if (uploadButton) uploadButton.disabled = !has("article_write");
 }
 
 window.editPost = id => {
@@ -1010,8 +1288,14 @@ window.editPost = id => {
   };
 
   for (const [k, v] of Object.entries(fields)) {
-    $("#" + k).value = v || "";
+    const field = $("#" + k);
+    if (field) field.value = v || "";
   }
+
+  if ($("#articleImageFile")) $("#articleImageFile").value = "";
+
+  updateArticleImagePreview();
+  msg("#articleImageUploadMsg", "");
 
   $("#editorTitle").textContent = "Edit article";
 };
@@ -1201,10 +1485,7 @@ async function uploadHeroImage() {
     return;
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    heroMessage("ছবির সাইজ 10 MB-এর বেশি হতে পারবে না।");
-    return;
-  }
+  // Client-side 10 MB limit রাখা হয়নি।
 
   uploadButton.disabled = true;
   heroMessage("Upload প্রস্তুত হচ্ছে...");
