@@ -7,6 +7,7 @@ let users = [];
 let heroSlides = [];
 let writerProfile = {};
 let services = [];
+let registrationRequests = [];
 
 const permissionLabels = {
   dashboard_view: "Dashboard দেখা",
@@ -77,6 +78,91 @@ function dateFormat(value) {
   const d = new Date(value);
   return isNaN(d) ? esc(value) : d.toLocaleString();
 }
+
+/* REGISTRATION FORM */
+
+function showRegistrationPanel() {
+  $("#loginPanel")?.classList.add("hidden");
+  $("#registrationPanel")?.classList.remove("hidden");
+  msg("#registrationMsg", "");
+}
+
+function showLoginPanel() {
+  $("#registrationPanel")?.classList.add("hidden");
+  $("#loginPanel")?.classList.remove("hidden");
+  msg("#loginMsg", "");
+}
+
+$("#showRegistrationBtn")?.addEventListener("click", showRegistrationPanel);
+$("#showLoginBtn")?.addEventListener("click", showLoginPanel);
+
+$("#registrationForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const fullName = $("#registerName")?.value.trim() || "";
+  const fatherName = $("#registerFatherName")?.value.trim() || "";
+  const address = $("#registerAddress")?.value.trim() || "";
+  const email = $("#registerEmail")?.value.trim().toLowerCase() || "";
+  const phone = $("#registerPhone")?.value.trim() || "";
+  const password = $("#registerPassword")?.value || "";
+  const confirmPassword = $("#registerConfirmPassword")?.value || "";
+
+  if (!fullName || !fatherName || !address || !email || !phone || !password || !confirmPassword) {
+    msg("#registrationMsg", "সবগুলো তথ্য পূরণ করুন।");
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    msg("#registrationMsg", "সঠিক Email Address লিখুন।");
+    return;
+  }
+
+  if (password.length < 10) {
+    msg("#registrationMsg", "Password কমপক্ষে ১০ অক্ষরের হতে হবে।");
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    msg("#registrationMsg", "দুটি Password মিলছে না।");
+    return;
+  }
+
+  const button = $("#registrationSubmitBtn");
+
+  try {
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Submitting...";
+    }
+
+    await api("/api/register", {
+      method: "POST",
+      body: JSON.stringify({
+        full_name: fullName,
+        father_name: fatherName,
+        address,
+        email,
+        phone,
+        password,
+        confirm_password: confirmPassword
+      })
+    });
+
+    $("#registrationForm")?.reset();
+
+    msg(
+      "#registrationMsg",
+      "আপনার Registration আবেদন সফলভাবে জমা হয়েছে। Main Admin আবেদন যাচাই করবেন। সাধারণত ২৪ ঘণ্টার মধ্যে সিদ্ধান্ত জানানো হবে। অনুমোদন পাওয়ার পর Login করতে পারবেন।"
+    );
+  } catch (e) {
+    msg("#registrationMsg", "Registration Error: " + e.message);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Submit Registration";
+    }
+  }
+});
 
 /* MOBILE SIDEBAR */
 
@@ -417,7 +503,8 @@ const pageTitles = {
   reviews: "Reviews & Ratings",
   users: "Users & Permissions",
   profile: "My Writer Profile",
-  services: "Our Services"
+  services: "Our Services",
+  "registration-requests": "Registration Requests"
 };
 
 const pagePermissions = {
@@ -431,6 +518,10 @@ const pagePermissions = {
 
 function canAccessPage(page) {
   if (page === "profile") return true;
+
+  if (page === "registration-requests") {
+    return isMainAdmin();
+  }
 
   if (page === "services") {
     return isMainAdmin();
@@ -503,6 +594,7 @@ function go(page) {
   if (page === "hero") loadHeroSlides();
   if (page === "profile") loadWriterProfile();
   if (page === "services") loadServices();
+  if (page === "registration-requests") loadRegistrationRequests();
 
   if (window.lucide) lucide.createIcons();
 }
@@ -519,6 +611,227 @@ document.querySelectorAll("[data-goto]").forEach(b => {
     go(b.dataset.goto);
   };
 });
+
+/* REGISTRATION REQUEST MANAGEMENT — MAIN ADMIN */
+
+async function loadRegistrationRequests() {
+  if (!isMainAdmin()) return;
+
+  const list = $("#registrationRequestsList");
+
+  if (list) {
+    list.innerHTML = '<p class="muted">Registration requests loading...</p>';
+  }
+
+  msg("#registrationRequestsMsg", "");
+
+  try {
+    const d = await api("/api/registration-requests");
+
+    registrationRequests = d.requests || [];
+
+    renderRegistrationRequests();
+  } catch (e) {
+    if (list) {
+      list.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+    }
+  }
+}
+
+function renderRegistrationRequests() {
+  const list = $("#registrationRequestsList");
+
+  if (!list) return;
+
+  if (!registrationRequests.length) {
+    list.innerHTML = '<p class="muted">এখনো কোনো Registration Request জমা পড়েনি।</p>';
+    return;
+  }
+
+  list.innerHTML = registrationRequests.map((request, index) => {
+    const status = String(request.status || "pending").toLowerCase();
+    const isPending = status === "pending";
+
+    let savedPermissions = {};
+
+    try {
+      savedPermissions = typeof request.permissions === "string"
+        ? JSON.parse(request.permissions || "{}")
+        : (request.permissions || {});
+    } catch {}
+
+    return `
+      <div class="panel registration-request-card" style="margin:16px 0;padding:18px">
+        <div class="panel-head">
+          <h3>${esc(request.full_name || "নাম পাওয়া যায়নি")}</h3>
+          <span class="status ${isPending ? "draft" : ""}">
+            ${esc(status.toUpperCase())}
+          </span>
+        </div>
+
+        <div class="registration-details" style="display:grid;gap:8px;margin:14px 0">
+          <p><strong>Father's Name:</strong> ${esc(request.father_name || "—")}</p>
+          <p><strong>Email:</strong> ${esc(request.email || "—")}</p>
+          <p><strong>Phone:</strong> ${esc(request.phone || "—")}</p>
+          <p><strong>Address:</strong> ${esc(request.address || "—")}</p>
+          <p><strong>Applied:</strong> ${dateFormat(request.created_at)}</p>
+          ${request.response_due_at
+            ? `<p><strong>Response due:</strong> ${dateFormat(request.response_due_at)}</p>`
+            : ""}
+          ${request.reviewed_at
+            ? `<p><strong>Reviewed:</strong> ${dateFormat(request.reviewed_at)}</p>`
+            : ""}
+        </div>
+
+        ${isPending ? `
+          <div class="registration-permissions" style="border-top:1px solid #ddd;padding-top:14px;margin-top:14px">
+            <h4>অনুমতি নির্বাচন করুন</h4>
+            <p class="muted">এই User কোন কোন কাজ করতে পারবেন তা নির্বাচন করুন।</p>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:12px 0">
+              ${Object.entries(permissionLabels).map(([key, label]) => `
+                <label style="display:flex;gap:8px;align-items:center">
+                  <input
+                    type="checkbox"
+                    data-registration-permission="${index}"
+                    data-key="${key}"
+                    ${savedPermissions[key] === true ||
+                      (!Object.keys(savedPermissions).length && defaultPermissions[key] === true)
+                      ? "checked"
+                      : ""}
+                  >
+                  <span>${esc(label)}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="form-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+            <button
+              type="button"
+              class="btn"
+              onclick="approveRegistration('${esc(request.id)}', ${index})"
+            >
+              Approve & Create Account
+            </button>
+
+            <button
+              type="button"
+              class="btn light"
+              onclick="rejectRegistration('${esc(request.id)}')"
+            >
+              Reject Request
+            </button>
+          </div>
+        ` : `
+          <p class="muted">
+            ${status === "approved"
+              ? "এই আবেদন Approve করা হয়েছে। User এখন Login করতে পারবেন।"
+              : "এই আবেদন Reject করা হয়েছে।"}
+          </p>
+        `}
+      </div>
+    `;
+  }).join("");
+
+  if (window.lucide) lucide.createIcons();
+}
+
+window.approveRegistration = async (id, index) => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Registration Approve করতে পারবেন।");
+    return;
+  }
+
+  const request = registrationRequests[index];
+
+  if (!request || String(request.id) !== String(id)) {
+    alert("Registration Request পাওয়া যায়নি। Refresh করে আবার চেষ্টা করুন।");
+    return;
+  }
+
+  const permissions = {};
+
+  document.querySelectorAll(
+    `[data-registration-permission="${index}"]`
+  ).forEach(input => {
+    if (input.checked) {
+      permissions[input.dataset.key] = true;
+    }
+  });
+
+  if (!confirm(
+    `${request.full_name} (${request.email})-এর Registration Approve করে Account তৈরি করবেন?`
+  )) {
+    return;
+  }
+
+  try {
+    msg("#registrationRequestsMsg", "Account তৈরি হচ্ছে...");
+
+    await api(
+      "/api/registration-requests/" + encodeURIComponent(id) + "/approve",
+      {
+        method: "POST",
+        body: JSON.stringify({ permissions })
+      }
+    );
+
+    msg(
+      "#registrationRequestsMsg",
+      "Registration Approve হয়েছে এবং User Account তৈরি হয়েছে।"
+    );
+
+    await loadRegistrationRequests();
+  } catch (e) {
+    msg("#registrationRequestsMsg", "Approval Error: " + e.message);
+  }
+};
+
+window.rejectRegistration = async id => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin Registration Reject করতে পারবেন।");
+    return;
+  }
+
+  const request = registrationRequests.find(
+    item => String(item.id) === String(id)
+  );
+
+  if (!request) {
+    alert("Registration Request পাওয়া যায়নি। Refresh করে আবার চেষ্টা করুন।");
+    return;
+  }
+
+  if (!confirm(
+    `${request.full_name} (${request.email})-এর Registration Reject করবেন?`
+  )) {
+    return;
+  }
+
+  try {
+    msg("#registrationRequestsMsg", "Request Reject হচ্ছে...");
+
+    await api(
+      "/api/registration-requests/" + encodeURIComponent(id) + "/reject",
+      {
+        method: "POST",
+        body: JSON.stringify({})
+      }
+    );
+
+    msg("#registrationRequestsMsg", "Registration Request Reject করা হয়েছে।");
+
+    await loadRegistrationRequests();
+  } catch (e) {
+    msg("#registrationRequestsMsg", "Reject Error: " + e.message);
+  }
+};
+
+$("#registrationRefreshBtn")?.addEventListener(
+  "click",
+  loadRegistrationRequests
+);
 
 /* DASHBOARD */
 
