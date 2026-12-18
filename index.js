@@ -1845,6 +1845,90 @@ async function handleApi(req, env, url) {
     });
   }
 
+  // =====================================
+  // ARTICLE IMAGE: CLOUDINARY SIGNATURE
+  // Requires article_write permission.
+  // =====================================
+  if (path === "/api/article-image/sign" && method === "POST") {
+    if (!can(admin, env, "article_write")) {
+      return forbidden("আপনার Article Image Upload করার অনুমতি নেই।");
+    }
+
+    const config = await cloudinaryConfig(env);
+
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/articles";
+    const params = {
+      folder,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // =====================================
+  // WRITER PROFILE PHOTO: CLOUDINARY SIGN
+  // Requires writer_profile_edit permission.
+  // =====================================
+  if (path === "/api/profile-photo/sign" && method === "POST") {
+    if (!can(admin, env, "writer_profile_edit")) {
+      return forbidden("আপনার Writer Profile Photo Upload করার অনুমতি নেই।");
+    }
+
+    const config = await cloudinaryConfig(env);
+
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/writers";
+    const params = {
+      folder,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
   // Main Admin: Cloudinary upload signature
   if (path === "/api/hero-slides/sign" && method === "POST") {
     if (!isMainAdmin(admin, env)) {
