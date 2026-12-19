@@ -1,4 +1,3 @@
-
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -2440,8 +2439,18 @@ async function handleApi(req, env, url) {
     if (!can(admin, env, "users_manage")) return forbidden();
 
     const rows = await env.DB.prepare(`
-      SELECT id, email, role, permissions, created_at
-      FROM users ORDER BY created_at
+      SELECT
+        id,
+        email,
+        role,
+        permissions,
+        created_at,
+        display_name,
+        bio,
+        photo_url,
+        website_url
+      FROM users
+      ORDER BY created_at
     `).all();
 
     return json({
@@ -2487,6 +2496,86 @@ async function handleApi(req, env, url) {
         error: "এই ইমেইলটি আগে থেকেই আছে অথবা User তৈরি করা যায়নি।"
       }, 400);
     }
+  }
+
+  // Main Admin only: edit another user's writer profile
+  const writerProfileMatch = path.match(
+    /^\/api\/users\/([^/]+)\/profile$/
+  );
+
+  if (writerProfileMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden(
+        "শুধু Main Admin অন্য User-এর Writer Profile পরিবর্তন করতে পারবেন।"
+      );
+    }
+
+    const targetId = decodeURIComponent(writerProfileMatch[1]);
+
+    const target = await env.DB.prepare(`
+      SELECT id, email FROM users WHERE id = ?
+    `).bind(targetId).first();
+
+    if (!target) {
+      return json({ error: "User not found" }, 404);
+    }
+
+    if (isMainAdmin(target, env)) {
+      return forbidden(
+        "Main Admin-এর Writer Profile এই জায়গা থেকে পরিবর্তন করা যাবে না।"
+      );
+    }
+
+    const data = await body(req);
+
+    const displayName = String(data.display_name || "").trim();
+    const bioText = String(data.bio || "").trim();
+    const photoUrl = String(data.photo_url || "").trim();
+    const websiteUrl = String(data.website_url || "").trim();
+
+    if (!displayName || displayName.length > 100) {
+      return json({
+        error: "Display Name দিতে হবে (সর্বোচ্চ ১০০ অক্ষরের)।"
+      }, 400);
+    }
+
+    if (bioText.length > 2000) {
+      return json({
+        error: "Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    if (
+      photoUrl.length > 1000 ||
+      websiteUrl.length > 1000 ||
+      !validHttpUrl(photoUrl) ||
+      !validHttpUrl(websiteUrl)
+    ) {
+      return json({
+        error: "সঠিক Photo URL অথবা Website URL দিন।"
+      }, 400);
+    }
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET
+        display_name = ?,
+        bio = ?,
+        photo_url = ?,
+        website_url = ?
+      WHERE id = ?
+    `).bind(
+      displayName,
+      bioText,
+      photoUrl,
+      websiteUrl,
+      targetId
+    ).run();
+
+    return json({
+      ok: true,
+      message: "Writer Profile আপডেট হয়েছে।"
+    });
   }
 
   // Main Admin only: grant or revoke individual permissions
