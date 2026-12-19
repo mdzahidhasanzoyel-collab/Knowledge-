@@ -1,4 +1,3 @@
-
 const $ = s => document.querySelector(s);
 
 let currentUser = null;
@@ -2117,10 +2116,16 @@ window.deleteReview = async id => {
   }
 };
 
-/* USERS & PERMISSIONS */
+/* USERS & PERMISSIONS + WRITER PROFILE MANAGEMENT */
 
 async function loadUsers() {
   if (!has("users_manage")) return;
+
+  const list = $("#usersList");
+
+  if (list) {
+    list.innerHTML = '<p class="muted">Users loading...</p>';
+  }
 
   try {
     const d = await api("/api/users");
@@ -2128,14 +2133,16 @@ async function loadUsers() {
 
     const canGrant = isMainAdmin();
 
-    $("#usersList").innerHTML = `
+    if (!list) return;
+
+    list.innerHTML = `
       <table class="table">
         <thead>
           <tr>
             <th>Email</th>
             <th>Role</th>
             <th>Created</th>
-            ${canGrant ? "<th>Permissions</th>" : ""}
+            ${canGrant ? "<th>Permissions & Writer Profile</th>" : ""}
           </tr>
         </thead>
         <tbody>
@@ -2149,6 +2156,8 @@ async function loadUsers() {
             } catch {}
 
             const isMain = u.is_main_admin === true ||
+              u.is_main_admin === 1 ||
+              u.is_main_admin === "1" ||
               u.email?.toLowerCase() === currentUser.email?.toLowerCase();
 
             return `
@@ -2156,13 +2165,15 @@ async function loadUsers() {
                 <td>${esc(u.email)}</td>
                 <td>${esc(u.role)}</td>
                 <td>${dateFormat(u.created_at)}</td>
+
                 ${canGrant ? `
                   <td>
                     ${isMain ? `
                       <span class="status">Main Admin</span>
                     ` : `
-                      <details>
-                        <summary class="mini">Manage Access</summary>
+                      <details style="margin-bottom:10px">
+                        <summary class="mini">Manage Permissions</summary>
+
                         <div style="min-width:240px;padding:12px">
                           ${Object.entries(permissionLabels).map(([key, label]) => `
                             <label style="display:flex;gap:8px;align-items:center;margin:8px 0">
@@ -2175,15 +2186,101 @@ async function loadUsers() {
                               <span>${esc(label)}</span>
                             </label>
                           `).join("")}
+
                           <button
+                            type="button"
                             class="mini"
                             onclick="saveUserPermissions(${index})"
                           >
                             Save Permissions
                           </button>
+
                           <p class="muted" style="font-size:12px">
                             নতুন User-এর প্রাথমিক অনুমতি: Article Write, Comments Read, Reviews Read।
                           </p>
+                        </div>
+                      </details>
+
+                      <details>
+                        <summary class="mini">Edit Writer Profile</summary>
+
+                        <div style="min-width:260px;max-width:420px;padding:12px">
+                          <div style="margin-bottom:12px">
+                            <label
+                              for="writer-display-${index}"
+                              style="display:block;font-weight:600;margin-bottom:5px"
+                            >
+                              Display Name
+                            </label>
+
+                            <input
+                              type="text"
+                              id="writer-display-${index}"
+                              value="${esc(u.display_name || "")}"
+                              maxlength="100"
+                              placeholder="Writer Name"
+                              style="width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:6px"
+                            >
+                          </div>
+
+                          <div style="margin-bottom:12px">
+                            <label
+                              for="writer-bio-${index}"
+                              style="display:block;font-weight:600;margin-bottom:5px"
+                            >
+                              Bio
+                            </label>
+
+                            <textarea
+                              id="writer-bio-${index}"
+                              maxlength="2000"
+                              rows="4"
+                              placeholder="Writer সম্পর্কে সংক্ষিপ্ত পরিচিতি"
+                              style="width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:6px"
+                            >${esc(u.bio || "")}</textarea>
+                          </div>
+
+                          <div style="margin-bottom:12px">
+                            <label
+                              for="writer-photo-${index}"
+                              style="display:block;font-weight:600;margin-bottom:5px"
+                            >
+                              Photo URL
+                            </label>
+
+                            <input
+                              type="url"
+                              id="writer-photo-${index}"
+                              value="${esc(u.photo_url || "")}"
+                              placeholder="https://example.com/photo.jpg"
+                              style="width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:6px"
+                            >
+                          </div>
+
+                          <div style="margin-bottom:12px">
+                            <label
+                              for="writer-website-${index}"
+                              style="display:block;font-weight:600;margin-bottom:5px"
+                            >
+                              Website URL
+                            </label>
+
+                            <input
+                              type="url"
+                              id="writer-website-${index}"
+                              value="${esc(u.website_url || "")}"
+                              placeholder="https://example.com"
+                              style="width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:6px"
+                            >
+                          </div>
+
+                          <button
+                            type="button"
+                            class="mini"
+                            onclick="saveUserWriterProfile(${index})"
+                          >
+                            Save Writer Profile
+                          </button>
                         </div>
                       </details>
                     `}
@@ -2195,8 +2292,14 @@ async function loadUsers() {
         </tbody>
       </table>
     `;
+
+    if (window.lucide) lucide.createIcons();
   } catch (e) {
     msg("#userMsg", e.message);
+
+    if (list) {
+      list.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
+    }
   }
 }
 
@@ -2207,7 +2310,8 @@ window.saveUserPermissions = async index => {
   }
 
   const user = users[index];
-  if (!user) return;
+
+  if (!user || user.is_main_admin) return;
 
   const permissions = {};
 
@@ -2230,6 +2334,70 @@ window.saveUserPermissions = async index => {
     await loadUsers();
   } catch (e) {
     msg("#userMsg", e.message);
+  }
+};
+
+/* MAIN ADMIN: EDIT ANOTHER USER'S WRITER PROFILE */
+
+window.saveUserWriterProfile = async index => {
+  if (!isMainAdmin()) {
+    alert("শুধু Main Admin অন্য User-এর Writer Profile পরিবর্তন করতে পারবেন।");
+    return;
+  }
+
+  const user = users[index];
+
+  if (!user || user.is_main_admin) {
+    alert("এই User-এর Writer Profile এখানে পরিবর্তন করা যাবে না।");
+    return;
+  }
+
+  const payload = {
+    display_name: document.getElementById(`writer-display-${index}`)?.value.trim() || "",
+    bio: document.getElementById(`writer-bio-${index}`)?.value.trim() || "",
+    photo_url: document.getElementById(`writer-photo-${index}`)?.value.trim() || "",
+    website_url: document.getElementById(`writer-website-${index}`)?.value.trim() || ""
+  };
+
+  if (!payload.display_name) {
+    alert("Display Name দিতে হবে।");
+    document.getElementById(`writer-display-${index}`)?.focus();
+    return;
+  }
+
+  if (payload.display_name.length > 100) {
+    alert("Display Name সর্বোচ্চ ১০০ অক্ষরের হতে পারবে।");
+    return;
+  }
+
+  if (payload.bio.length > 2000) {
+    alert("Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।");
+    return;
+  }
+
+  if (
+    (payload.photo_url && !/^https?:\/\/.+/i.test(payload.photo_url)) ||
+    (payload.website_url && !/^https?:\/\/.+/i.test(payload.website_url))
+  ) {
+    alert("Photo URL এবং Website URL অবশ্যই http:// অথবা https:// দিয়ে শুরু হতে হবে।");
+    return;
+  }
+
+  if (!confirm(`${user.email}-এর Writer Profile সংরক্ষণ করবেন?`)) return;
+
+  try {
+    msg("#userMsg", "Writer Profile আপডেট হচ্ছে...");
+
+    await api("/api/users/" + encodeURIComponent(user.id) + "/profile", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+
+    msg("#userMsg", "Writer Profile সফলভাবে আপডেট হয়েছে।");
+
+    await loadUsers();
+  } catch (e) {
+    msg("#userMsg", "Writer Profile Update Error: " + e.message);
   }
 };
 
