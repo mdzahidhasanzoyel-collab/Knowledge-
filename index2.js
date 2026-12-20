@@ -483,6 +483,34 @@ export async function handleExtendedApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
 
+  // Public global notification feed for the website header bell.
+  if (path === "/api/notifications" && method === "GET") {
+    try {
+      const requested = Number(url.searchParams.get("limit") || 30);
+      const limit = Number.isFinite(requested)
+        ? Math.max(1, Math.min(50, Math.floor(requested)))
+        : 30;
+
+      const rows = await env.DB.prepare(`
+        SELECT id, type, title, message, url, created_at
+        FROM notifications
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ?
+      `).bind(limit).all();
+
+      return json({
+        ok: true,
+        notifications: rows.results || []
+      });
+    } catch (error) {
+      console.error("NOTIFICATION FEED ERROR", String(error));
+      return json({
+        ok: false,
+        error: "Notification লোড করা যায়নি।"
+      }, 500);
+    }
+  }
+
   // Public VAPID key.
   if (path === "/api/push/public-key" && method === "GET") {
     try {
