@@ -1,119 +1,306 @@
 "use strict";
 
 (() => {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-    return;
+  const FEED_URL = "/api/notifications?limit=30";
+  const LAST_SEEN_KEY = "readon_notifications_last_seen";
+  const POLL_INTERVAL = 15000;
+
+  let notifications = [];
+  let initializedSeen = false;
+  let pollTimer = null;
+
+  const styles = `
+    #readonNotificationMount{position:relative;display:flex;align-items:center}
+    .readon-bell{position:relative;width:40px;height:40px;display:grid;place-items:center;border:1px solid #d5e3d9;border-radius:11px;background:#fff;color:#16845b;cursor:pointer}
+    .readon-bell:hover{background:#eaf7ef}
+    .readon-bell svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9}
+    .readon-bell-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:none;place-items:center;border:2px solid #fff;border-radius:20px;background:#e5484d;color:#fff;font:700 10px/1 Arial}
+    .readon-bell-count.show{display:grid}
+    .readon-panel{position:absolute;top:calc(100% + 12px);right:0;width:min(360px,calc(100vw - 24px));max-height:min(480px,70vh);overflow:auto;z-index:100010;background:#fff;border:1px solid #d5e3d9;border-radius:14px;box-shadow:0 14px 40px rgba(16,23,19,.18);display:none;color:#101713}
+    .readon-panel.open{display:block}
+    .readon-panel-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#fff;border-bottom:1px solid #e5eee8;z-index:1}
+    .readon-panel-head strong{font-size:16px}
+    .readon-panel-refresh{border:0;background:transparent;color:#16845b;font:600 12px inherit;cursor:pointer}
+    .readon-notice{display:block;padding:13px 16px;border-bottom:1px solid #edf2ee;color:#26372d;text-decoration:none}
+    .readon-notice:hover{background:#f5faf6}
+    .readon-notice-title{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+    .readon-notice-message{display:block;font-size:13px;line-height:1.55;color:#64736a;overflow-wrap:anywhere}
+    .readon-notice-time{display:block;margin-top:6px;font-size:11px;color:#8a968e}
+    .readon-empty{padding:25px 16px;text-align:center;color:#7a877f;font-size:13px}
+    .readon-enable{display:block;width:calc(100% - 28px);margin:12px 14px 14px;padding:11px;border:0;border-radius:9px;background:#16845b;color:#fff;font:600 13px inherit;cursor:pointer}
+    .readon-enable:disabled{opacity:.65;cursor:wait}
+    .readon-permission-help{padding:0 15px 14px;color:#8a5b13;font-size:12px;line-height:1.5}
+    @media(max-width:600px){.readon-panel{right:-48px}.readon-bell{width:36px;height:36px}}
+  `;
+
+  function addStyles() {
+    if (document.getElementById("readonNotificationStyles")) return;
+    const style = document.createElement("style");
+    style.id = "readonNotificationStyles";
+    style.textContent = styles;
+    document.head.appendChild(style);
   }
 
-  function decodeKey(value) {
-    const padding = "=".repeat((4 - value.length % 4) % 4);
-    const base64 = (value + padding)
-      .replace(/-/g, "+")
-      .replace(/_/g, "/");
-
-    const raw = atob(base64);
-
-    return Uint8Array.from(raw, char => char.charCodeAt(0));
-  }
-
-  function createButton() {
-    if (document.getElementById("readonPushButton")) return;
-
-    const button = document.createElement("button");
-    button.id = "readonPushButton";
-    button.type = "button";
-    button.textContent = "🔔 নোটিফিকেশন চালু করুন";
-
-    Object.assign(button.style, {
-      position: "fixed",
-      right: "15px",
-      bottom: "15px",
-      zIndex: "99999",
-      border: "0",
-      borderRadius: "30px",
-      padding: "12px 17px",
-      background: "#16845b",
-      color: "#fff",
-      fontSize: "14px",
-      fontWeight: "600",
-      boxShadow: "0 4px 15px rgba(0,0,0,.2)",
-      cursor: "pointer"
-    });
-
-    button.addEventListener("click", subscribe);
-
-    document.body.appendChild(button);
-  }
-
-  async function subscribe() {
-    const button = document.getElementById("readonPushButton");
-
+  function safeInternalUrl(value) {
     try {
-      button.disabled = true;
-      button.textContent = "অপেক্ষা করুন...";
-
-      const permission = await Notification.requestPermission();
-
-      if (permission !== "granted") {
-        throw new Error("নোটিফিকেশন অনুমতি দেওয়া হয়নি।");
-      }
-
-      const registration = await navigator.serviceWorker.register("/sw.js");
-
-      await navigator.serviceWorker.ready;
-
-      const keyResponse = await fetch("/api/push/public-key", {
-        cache: "no-store"
-      });
-
-      if (!keyResponse.ok) {
-        throw new Error("Push configuration পাওয়া যায়নি।");
-      }
-
-      const keyData = await keyResponse.json();
-
-      if (!keyData.publicKey) {
-        throw new Error("Push Public Key পাওয়া যায়নি।");
-      }
-
-      let subscription = await registration.pushManager.getSubscription();
-
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeKey(keyData.publicKey)
-        });
-      }
-
-      const response = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(subscription)
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.ok) {
-        throw new Error(result.error || "Subscription সংরক্ষণ হয়নি।");
-      }
-
-      button.textContent = "✓ নোটিফিকেশন চালু হয়েছে";
-      button.disabled = true;
-
-    } catch (error) {
-      console.error("ReadOn Push Error:", error);
-
-      button.disabled = false;
-      button.textContent = "🔔 আবার চেষ্টা করুন";
-
-      alert(error.message || "নোটিফিকেশন চালু করা যায়নি।");
+      const url = new URL(value || "/", location.origin);
+      return url.origin === location.origin ? url.pathname + url.search + url.hash : "/";
+    } catch {
+      return "/";
     }
   }
 
-  window.addEventListener("load", () => {
-    createButton();
-    navigator.serviceWorker.register("/sw.js").catch(console.error);
-  });
+  function timeLabel(value) {
+    if (!value) return "";
+    const date = new Date(value.includes?.("T") ? value : value.replace(" ", "T") + "Z");
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("bn-BD", {
+      dateStyle: "medium", timeStyle: "short"
+    }).format(date);
+  }
+
+  function getLastSeen() {
+    return localStorage.getItem(LAST_SEEN_KEY) || "";
+  }
+
+  function setLastSeen(value) {
+    if (value) localStorage.setItem(LAST_SEEN_KEY, value);
+  }
+
+  function updateCount() {
+    const count = document.querySelector(".readon-bell-count");
+    if (!count) return;
+    const lastSeen = getLastSeen();
+    const unread = initializedSeen
+      ? notifications.filter(item => item.created_at && item.created_at > lastSeen).length
+      : 0;
+    count.textContent = unread > 99 ? "99+" : String(unread);
+    count.classList.toggle("show", unread > 0);
+  }
+
+  function renderList() {
+    const list = document.querySelector(".readon-panel-list");
+    if (!list) return;
+    list.replaceChildren();
+
+    if (!notifications.length) {
+      const empty = document.createElement("div");
+      empty.className = "readon-empty";
+      empty.textContent = "এখনো কোনো নোটিফিকেশন নেই।";
+      list.appendChild(empty);
+      return;
+    }
+
+    notifications.forEach(item => {
+      const link = document.createElement("a");
+      link.className = "readon-notice";
+      link.href = safeInternalUrl(item.url);
+
+      const title = document.createElement("span");
+      title.className = "readon-notice-title";
+      title.textContent = item.title || "ReadOn";
+
+      const message = document.createElement("span");
+      message.className = "readon-notice-message";
+      message.textContent = item.message || "";
+
+      const time = document.createElement("span");
+      time.className = "readon-notice-time";
+      time.textContent = timeLabel(item.created_at);
+
+      link.append(title, message, time);
+      list.appendChild(link);
+    });
+  }
+
+  async function loadNotifications() {
+    try {
+      const response = await fetch(FEED_URL, {
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      if (!response.ok) throw new Error("Notification feed unavailable");
+      const result = await response.json();
+      if (!result.ok || !Array.isArray(result.notifications)) {
+        throw new Error(result.error || "Invalid notification response");
+      }
+
+      notifications = result.notifications;
+      const newest = notifications[0]?.created_at || "";
+
+      // First visit starts with a clean badge; old items remain visible in the feed.
+      if (!initializedSeen) {
+        if (!getLastSeen()) setLastSeen(newest);
+        initializedSeen = true;
+      }
+
+      updateCount();
+      renderList();
+    } catch (error) {
+      console.warn("ReadOn notification feed:", error);
+    }
+  }
+
+  function markRead() {
+    if (notifications[0]?.created_at) setLastSeen(notifications[0].created_at);
+    updateCount();
+  }
+
+  function decodeKey(value) {
+    const base64 = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+  }
+
+  async function subscribeToPush(button) {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      throw new Error("এই Browser-এ Push Notification সমর্থিত নয়।");
+    }
+
+    button.disabled = true;
+    button.textContent = "অপেক্ষা করুন...";
+
+    let permission = Notification.permission;
+    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error(permission === "denied"
+        ? "Browser Settings থেকে ReadOn-এর Notification Allow করুন।"
+        : "Notification অনুমতি দেওয়া হয়নি।");
+    }
+
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+
+    const keyResponse = await fetch("/api/push/public-key", { cache: "no-store" });
+    const keyData = await keyResponse.json();
+    if (!keyResponse.ok || !keyData.publicKey) {
+      throw new Error(keyData.error || "Push configuration পাওয়া যায়নি।");
+    }
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeKey(keyData.publicKey)
+      });
+    }
+
+    const response = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(subscription)
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || "Subscription সংরক্ষণ হয়নি।");
+    }
+
+    button.textContent = "✓ নোটিফিকেশন চালু হয়েছে";
+    setTimeout(() => {
+      if (button.isConnected) button.remove();
+    }, 1800);
+  }
+
+  async function syncExistingSubscription() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) ||
+        !("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) return;
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription)
+      });
+    } catch (error) {
+      console.warn("ReadOn push sync:", error);
+    }
+  }
+
+  function buildBell() {
+    const mount = document.getElementById("readonNotificationMount") ||
+      document.querySelector(".head-actions");
+    if (!mount || document.getElementById("readonNotificationBell")) return;
+
+    if (!mount.id) mount.id = "readonNotificationMount";
+
+    const bell = document.createElement("button");
+    bell.type = "button";
+    bell.id = "readonNotificationBell";
+    bell.className = "readon-bell";
+    bell.setAttribute("aria-label", "নোটিফিকেশন");
+    bell.setAttribute("aria-expanded", "false");
+    bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg><span class="readon-bell-count"></span>';
+
+    const panel = document.createElement("section");
+    panel.className = "readon-panel";
+    panel.id = "readonNotificationPanel";
+    panel.setAttribute("aria-label", "নোটিফিকেশন তালিকা");
+    panel.innerHTML = '<div class="readon-panel-head"><strong>নোটিফিকেশন</strong><button type="button" class="readon-panel-refresh">রিফ্রেশ</button></div><div class="readon-panel-list"></div>';
+
+    mount.append(bell, panel);
+
+    bell.addEventListener("click", async () => {
+      const open = !panel.classList.contains("open");
+      panel.classList.toggle("open", open);
+      bell.setAttribute("aria-expanded", String(open));
+      if (open) {
+        await loadNotifications();
+        markRead();
+        if (Notification.permission !== "granted") addEnableButton(panel);
+      }
+    });
+
+    panel.querySelector(".readon-panel-refresh").addEventListener("click", loadNotifications);
+
+    document.addEventListener("click", event => {
+      if (!mount.contains(event.target)) {
+        panel.classList.remove("open");
+        bell.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        panel.classList.remove("open");
+        bell.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  function addEnableButton(panel) {
+    if (panel.querySelector(".readon-enable")) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "readon-enable";
+    button.textContent = "🔔 নোটিফিকেশন চালু করুন";
+    button.addEventListener("click", async () => {
+      try {
+        await subscribeToPush(button);
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "আবার চেষ্টা করুন";
+        alert(error.message || "নোটিফিকেশন চালু করা যায়নি।");
+      }
+    });
+    panel.appendChild(button);
+  }
+
+  function init() {
+    addStyles();
+    buildBell();
+    loadNotifications();
+    syncExistingSubscription();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(loadNotifications, POLL_INTERVAL);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(console.error);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 })();

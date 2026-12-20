@@ -3,8 +3,19 @@
 const DEFAULT_TITLE = "ReadOn";
 const DEFAULT_URL = "/";
 
+function safeNotificationUrl(value) {
+  try {
+    const target = new URL(value || DEFAULT_URL, self.location.origin);
+    return target.origin === self.location.origin
+      ? target.href
+      : new URL(DEFAULT_URL, self.location.origin).href;
+  } catch {
+    return new URL(DEFAULT_URL, self.location.origin).href;
+  }
+}
+
 self.addEventListener("install", event => {
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", event => {
@@ -17,52 +28,39 @@ self.addEventListener("push", event => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = {
-      message: event.data ? event.data.text() : ""
-    };
+    data = { message: event.data ? event.data.text() : "" };
   }
 
-  const title = data.title || DEFAULT_TITLE;
-
+  const title = String(data.title || DEFAULT_TITLE).slice(0, 150);
   const options = {
-    body: data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।",
-    data: {
-      url: data.url || DEFAULT_URL
-    },
-    tag: data.tag || undefined,
+    body: String(data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।").slice(0, 500),
+    data: { url: safeNotificationUrl(data.url) },
+    tag: data.tag ? String(data.tag).slice(0, 100) : undefined,
     renotify: false,
     requireInteraction: false
+    // No "silent" or custom sound: the device/browser default notification sound applies.
   };
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
 
-  const target = new URL(
-    event.notification.data?.url || DEFAULT_URL,
-    self.location.origin
-  );
-
-  if (target.origin !== self.location.origin) {
-    return;
-  }
+  const targetUrl = safeNotificationUrl(event.notification.data?.url);
 
   event.waitUntil(
     self.clients.matchAll({
       type: "window",
       includeUncontrolled: true
-    }).then(clients => {
+    }).then(async clients => {
       for (const client of clients) {
-        if (client.url.startsWith(self.location.origin)) {
-          return client.navigate(target.href).then(() => client.focus());
+        if (new URL(client.url).origin === self.location.origin) {
+          await client.navigate(targetUrl);
+          return client.focus();
         }
       }
-
-      return self.clients.openWindow(target.href);
+      return self.clients.openWindow(targetUrl);
     })
   );
 });
