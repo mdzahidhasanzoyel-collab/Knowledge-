@@ -1,41 +1,2823 @@
-const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'https://readon.zoyelogy.net','access-control-allow-credentials':'true',...extra}});
-const uid=()=>crypto.randomUUID();
-const enc=new TextEncoder();
-const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
-const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function hashPassword(password,salt){const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:160000,hash:'SHA-256'},key,256);return `${salt}.${b64(bits)}`;}
-async function verifyPassword(password,stored){const [salt,expected]=String(stored||'').split('.');if(!salt||!expected)return false;const actual=(await hashPassword(password,salt)).split('.')[1];return actual===expected;}
-async function digest(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
-function cookie(req){return (req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('mistry_session='))?.slice(15)||'';}
-async function auth(req,env){const token=cookie(req);if(!token)return null;return await env.DB.prepare('SELECT u.id,u.email,u.phone,u.role,u.full_name,u.verification_status FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').bind(await digest(token),Date.now()).first();}
-const setCookie=t=>`mistry_session=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
-const clearCookie='mistry_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
-async function settings(env){return await env.DB.prepare('SELECT * FROM verification_settings WHERE id=1').first();}
-async function refreshVerified(env,userId){const s=await settings(env);const required=[];if(s.identity_enabled)required.push('identity');if(s.skill_enabled)required.push('skill');if(s.work_evidence_enabled)required.push('work_evidence');const account=await env.DB.prepare('SELECT phone_verified FROM users WHERE id=?').bind(userId).first();if(s.otp_enabled&&!account?.phone_verified){await env.DB.prepare("UPDATE users SET verification_status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(userId).run();return;}const rows=await env.DB.prepare("SELECT kind,status FROM verification_submissions WHERE user_id=? ORDER BY created_at DESC").bind(userId).all();const latest=new Map();for(const item of (rows.results||[])){if(!latest.has(item.kind))latest.set(item.kind,item.status);}const approved=new Set([...latest.entries()].filter(([,status])=>status==='approved').map(([kind])=>kind));const ok=required.length>0&&required.every(x=>approved.has(x));await env.DB.prepare('UPDATE users SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(ok?'verified':required.length?'pending':'not_required',userId).run();}
-async function body(req){try{return await req.json()}catch{return {}}}
-async function handle(req,env,url){const p=url.pathname.replace(/^\/mistry-api/,'')||'/';const m=req.method;
- if(m==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':'https://readon.zoyelogy.net','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PUT,DELETE,OPTIONS','access-control-allow-headers':'Content-Type'}});
- if(p==='/health'&&m==='GET')return json({ok:true,service:'Mistry Lagbe API'});
- if(p==='/auth/register'&&m==='POST'){const d=await body(req);const role=d.role;const name=String(d.full_name||'').trim();const phone=String(d.phone||'').trim();const email=String(d.email||'').trim().toLowerCase();const pass=String(d.password||'');if(!['customer','mistry'].includes(role)||name.length<2||phone.length<8||pass.length<8)return json({error:'নাম, সঠিক ফোন নম্বর এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন।'},400);const verify=await settings(env);if(verify.otp_enabled){const otp=String(d.otp||'');const row=await env.DB.prepare('SELECT * FROM phone_otps WHERE phone=?').bind(phone).first();if(!row||!row.verified_at||row.expires_at<Date.now()||!(await verifyPassword(otp,row.code_hash)))return json({error:'মোবাইল OTP যাচাই সম্পন্ন হয়নি বা কোডের মেয়াদ শেষ।'},400);}const id=uid();const pw=await hashPassword(pass,b64(crypto.getRandomValues(new Uint8Array(16))));try{await env.DB.prepare('INSERT INTO users(id,email,phone,password_hash,role,full_name,phone_verified) VALUES(?,?,?,?,?,?,?)').bind(id,email||null,phone,pw,role,name,verify.otp_enabled?1:0).run();if(role==='mistry')await env.DB.prepare('INSERT INTO profiles(user_id,display_name) VALUES(?,?)').bind(id,name).run();return json({ok:true,message:'অ্যাকাউন্ট তৈরি হয়েছে। এখন লগইন করুন।'} ,201);}catch(e){return json({error:'এই ফোন বা ইমেইল দিয়ে অ্যাকাউন্ট আগে থেকেই থাকতে পারে।'},409);}}
- if(p==='/auth/request-otp'&&m==='POST'){const d=await body(req);const phone=String(d.phone||'').trim();const st=await settings(env);if(!st.otp_enabled)return json({error:'OTP verification is currently disabled'},400);if(phone.length<8)return json({error:'সঠিক মোবাইল নম্বর দিন।'},400);const prior=await env.DB.prepare("SELECT CAST(strftime('%s',created_at) AS INTEGER)*1000 AS created_ms FROM phone_otps WHERE phone=?").bind(phone).first();if(prior?.created_ms&&Date.now()-prior.created_ms<60000)return json({error:'নতুন OTP পাঠানোর আগে ১ মিনিট অপেক্ষা করুন।'},429);if(!env.TWILIO_ACCOUNT_SID||!env.TWILIO_AUTH_TOKEN||!env.TWILIO_FROM_NUMBER)return json({error:'OTP চালু করতে Twilio credentials configure করতে হবে।'},503);const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');const hash=await hashPassword(code,b64(crypto.getRandomValues(new Uint8Array(16))));await env.DB.prepare('INSERT OR REPLACE INTO phone_otps(phone,code_hash,expires_at,verified_at,attempts) VALUES(?,?,?,NULL,0)').bind(phone,hash,Date.now()+300000).run();const to=phone.startsWith('+')?phone:phone.startsWith('0')?'+88'+phone:phone.startsWith('880')?'+'+phone:'+'+phone;const form=new URLSearchParams({To:to,From:env.TWILIO_FROM_NUMBER,Body:`Your Mistry Lagbe verification code is ${code}. It expires in 5 minutes.`});const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`,{method:'POST',headers:{Authorization:'Basic '+btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`),'content-type':'application/x-www-form-urlencoded'},body:form});if(!response.ok)return json({error:'OTP পাঠানো যায়নি। নম্বর ও SMS provider সেটিং যাচাই করুন।'},502);return json({ok:true,message:'OTP পাঠানো হয়েছে।'});}
- if(p==='/auth/verify-otp'&&m==='POST'){const d=await body(req);const phone=String(d.phone||'').trim();const otp=String(d.otp||'');const row=await env.DB.prepare('SELECT * FROM phone_otps WHERE phone=?').bind(phone).first();if(!row||row.expires_at<Date.now()||row.attempts>=5)return json({error:'OTP invalid বা expired'},400);const ok=await verifyPassword(otp,row.code_hash);if(!ok){await env.DB.prepare('UPDATE phone_otps SET attempts=attempts+1 WHERE phone=?').bind(phone).run();return json({error:'OTP সঠিক নয়।'},400);}await env.DB.prepare('UPDATE phone_otps SET verified_at=? WHERE phone=?').bind(Date.now(),phone).run();return json({ok:true,message:'মোবাইল নম্বর যাচাই হয়েছে।'});}
- if(p==='/auth/login'&&m==='POST'){const d=await body(req);const identity=String(d.identity||'').trim().toLowerCase();const pass=String(d.password||'');let u=await env.DB.prepare('SELECT * FROM users WHERE lower(email)=? OR phone=?').bind(identity,identity).first();if(!u&&identity===String(env.ADMIN_EMAIL||'').toLowerCase()&&pass===String(env.ADMIN_PASSWORD||'')&&env.ADMIN_PASSWORD){const id=uid();const pw=await hashPassword(pass,b64(crypto.getRandomValues(new Uint8Array(16))));await env.DB.prepare("INSERT OR IGNORE INTO users(id,email,phone,password_hash,role,full_name) VALUES(?,?,NULL,?,'admin','Mistry Lagbe Admin')").bind(id,identity,pw).run();u=await env.DB.prepare('SELECT * FROM users WHERE lower(email)=?').bind(identity).first();}if(!u||!(await verifyPassword(pass,u.password_hash)))return json({error:'লগইন তথ্য সঠিক নয়।'},401);const token=b64(crypto.getRandomValues(new Uint8Array(32)));await env.DB.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(await digest(token),u.id,Date.now()+2592000000).run();return json({ok:true,user:{id:u.id,role:u.role,full_name:u.full_name,verification_status:u.verification_status}},200,{'set-cookie':setCookie(token)});}
- if(p==='/auth/logout'&&m==='POST'){const t=cookie(req);if(t)await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await digest(t)).run();return json({ok:true},200,{'set-cookie':clearCookie});}
- if(p==='/auth/me'&&m==='GET'){const u=await auth(req,env);return u?json({user:u}):json({user:null},401);}
- if(p==='/mistries'&&m==='GET'){const q='%'+String(url.searchParams.get('q')||'').slice(0,80)+'%';const rows=await env.DB.prepare("SELECT u.id,u.full_name,u.verification_status,p.display_name,p.bio,p.photo_url,p.categories_json,p.areas_json,p.experience_years,p.starting_price,p.available FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.role='mistry' AND (u.full_name LIKE ? OR p.display_name LIKE ? OR p.categories_json LIKE ? OR p.areas_json LIKE ?) ORDER BY CASE u.verification_status WHEN 'verified' THEN 0 ELSE 1 END,p.available DESC LIMIT 60").bind(q,q,q,q).all();return json({mistries:rows.results||[]});}
- const profileMatch=p.match(/^\/mistries\/([\w-]+)$/);if(profileMatch&&m==='GET'){const row=await env.DB.prepare("SELECT u.id,u.full_name,u.verification_status,p.*,COALESCE((SELECT ROUND(AVG(r.rating),1) FROM reviews r WHERE r.mistry_id=u.id),0) AS rating_average,(SELECT COUNT(*) FROM reviews r WHERE r.mistry_id=u.id) AS review_count FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=? AND u.role='mistry'").bind(profileMatch[1]).first();return row?json({profile:row}):json({error:'Profile not found'},404);}
- if(p==='/profile'&&m==='PUT'){const u=await auth(req,env);if(!u||u.role!=='mistry')return json({error:'Mistry login required'},401);const d=await body(req);const fields={display_name:String(d.display_name||u.full_name).slice(0,100),bio:String(d.bio||'').slice(0,1200),photo_url:String(d.photo_url||'').slice(0,500),website_url:String(d.website_url||'').slice(0,300),whatsapp:String(d.whatsapp||'').slice(0,30),categories_json:JSON.stringify(Array.isArray(d.categories)?d.categories.slice(0,20):[]),areas_json:JSON.stringify(Array.isArray(d.areas)?d.areas.slice(0,50):[]),experience_years:Math.max(0,Math.min(60,Number(d.experience_years)||0)),starting_price:d.starting_price?Math.max(0,Number(d.starting_price)):null,available:d.available===false?0:1};await env.DB.prepare('UPDATE profiles SET display_name=?,bio=?,photo_url=?,website_url=?,whatsapp=?,categories_json=?,areas_json=?,experience_years=?,starting_price=?,available=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?').bind(...Object.values(fields),u.id).run();return json({ok:true});}
- if(p==='/bookings'&&m==='POST'){const u=await auth(req,env);if(!u||u.role!=='customer')return json({error:'Customer login required'},401);const d=await body(req);if(!d.mistry_id||!String(d.service_title||'').trim())return json({error:'Mistry এবং সার্ভিস নির্বাচন করুন।'},400);const id=uid();await env.DB.prepare('INSERT INTO bookings(id,customer_id,mistry_id,service_title,description,area,preferred_date) VALUES(?,?,?,?,?,?,?)').bind(id,u.id,d.mistry_id,String(d.service_title).slice(0,120),String(d.description||'').slice(0,2000),String(d.area||'').slice(0,120),d.preferred_date||null).run();await env.DB.prepare("INSERT INTO booking_events(id,booking_id,actor_id,new_status,note) VALUES(?,?,?,'pending','Booking created')").bind(uid(),id,u.id).run();return json({ok:true,id},201);}
- if(p==='/bookings'&&m==='GET'){const u=await auth(req,env);if(!u)return json({error:'Login required'},401);const sql=u.role==='admin'?'SELECT * FROM bookings ORDER BY created_at DESC LIMIT 200':u.role==='mistry'?'SELECT b.*,u.full_name customer_name FROM bookings b JOIN users u ON u.id=b.customer_id WHERE b.mistry_id=? ORDER BY b.created_at DESC LIMIT 100':'SELECT b.*,u.full_name mistry_name FROM bookings b JOIN users u ON u.id=b.mistry_id WHERE b.customer_id=? ORDER BY b.created_at DESC LIMIT 100';const rows=u.role==='admin'?await env.DB.prepare(sql).all():await env.DB.prepare(sql).bind(u.id).all();return json({bookings:rows.results||[]});}
- const bookingMatch=p.match(/^\/bookings\/([\w-]+)$/);if(bookingMatch&&m==='PUT'){const u=await auth(req,env);if(!u)return json({error:'Login required'},401);const d=await body(req);const b=await env.DB.prepare('SELECT * FROM bookings WHERE id=?').bind(bookingMatch[1]).first();if(!b||!(u.role==='admin'||u.id===b.mistry_id||u.id===b.customer_id))return json({error:'Not allowed'},403);const allowed=['accepted','rejected','scheduled','in_progress','completed','closed','cancelled'];if(!allowed.includes(d.status))return json({error:'Invalid status'},400);const transitions={pending:['accepted','rejected','cancelled'],accepted:['scheduled','cancelled'],scheduled:['in_progress','cancelled'],in_progress:['completed','cancelled'],completed:['closed'],rejected:[],cancelled:[],closed:[]};if(!transitions[b.status]?.includes(d.status))return json({error:'এই booking status থেকে পরবর্তী status পরিবর্তন করা যাবে না।'},409);if(u.role==='mistry'&&!['accepted','rejected','scheduled','in_progress','completed'].includes(d.status))return json({error:'Not allowed'},403);if(u.role==='customer'&&!['cancelled','closed'].includes(d.status))return json({error:'Not allowed'},403);await env.DB.prepare('UPDATE bookings SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(d.status,b.id).run();await env.DB.prepare('INSERT INTO booking_events(id,booking_id,actor_id,old_status,new_status,note) VALUES(?,?,?,?,?,?)').bind(uid(),b.id,u.id,b.status,d.status,String(d.note||'').slice(0,500)).run();return json({ok:true});}
- if(p==='/reviews'&&m==='POST'){const u=await auth(req,env);if(!u||u.role!=='customer')return json({error:'Customer login required'},401);const d=await body(req);const b=await env.DB.prepare("SELECT * FROM bookings WHERE id=? AND customer_id=? AND status IN ('completed','closed')").bind(d.booking_id,u.id).first();if(!b)return json({error:'Completed booking required'},400);try{await env.DB.prepare('INSERT INTO reviews(id,booking_id,customer_id,mistry_id,rating,comment) VALUES(?,?,?,?,?,?)').bind(uid(),b.id,u.id,b.mistry_id,Math.max(1,Math.min(5,Number(d.rating)||5)),String(d.comment||'').slice(0,1000)).run();return json({ok:true},201);}catch{return json({error:'এই কাজের review দেওয়া হয়েছে।'},409);}}
- if(p==='/admin/verification-settings'&&m==='GET'){const u=await auth(req,env);if(!u||u.role!=='admin')return json({error:'Admin only'},403);return json({settings:await settings(env)});}
- if(p==='/admin/verification-settings'&&m==='PUT'){const u=await auth(req,env);if(!u||u.role!=='admin')return json({error:'Admin only'},403);const d=await body(req);await env.DB.prepare('UPDATE verification_settings SET otp_enabled=?,identity_enabled=?,skill_enabled=?,work_evidence_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=1').bind(+!!d.otp_enabled,+!!d.identity_enabled,+!!d.skill_enabled,+!!d.work_evidence_enabled).run();const people=await env.DB.prepare("SELECT id FROM users WHERE role='mistry'").all();for(const person of (people.results||[]))await refreshVerified(env,person.id);return json({ok:true,settings:await settings(env)});}
- if(p==='/verification/submissions'&&m==='POST'){const u=await auth(req,env);if(!u||u.role!=='mistry')return json({error:'Mistry login required'},401);const d=await body(req);const s=await settings(env);const enabled={identity:s.identity_enabled,skill:s.skill_enabled,work_evidence:s.work_evidence_enabled};if(!enabled[d.kind])return json({error:'এই verification check বর্তমানে বন্ধ আছে।'},400);if(!['identity','skill','work_evidence'].includes(d.kind)||!d.asset_public_id)return json({error:'Invalid submission'},400);await env.DB.prepare('INSERT INTO verification_submissions(id,user_id,kind,asset_public_id,asset_url,resource_type) VALUES(?,?,?,?,?,?)').bind(uid(),u.id,d.kind,String(d.asset_public_id).slice(0,250),String(d.asset_url||'').slice(0,500),['image','video','raw'].includes(d.resource_type)?d.resource_type:'image').run();await env.DB.prepare("UPDATE users SET verification_status='pending' WHERE id=?").bind(u.id).run();return json({ok:true},201);}
- if(p==='/admin/verification-queue'&&m==='GET'){const u=await auth(req,env);if(!u||u.role!=='admin')return json({error:'Admin only'},403);const rows=await env.DB.prepare('SELECT v.*,u.full_name,u.phone FROM verification_submissions v JOIN users u ON u.id=v.user_id ORDER BY CASE v.status WHEN \'pending\' THEN 0 ELSE 1 END,v.created_at DESC LIMIT 200').all();return json({submissions:rows.results||[]});}
- const privateMatch=p.match(/^\/admin\/verification\/([\w-]+)\/private-url$/);if(privateMatch&&m==='POST'){const u=await auth(req,env);if(!u||u.role!=='admin')return json({error:'Admin only'},403);const v=await env.DB.prepare('SELECT * FROM verification_submissions WHERE id=?').bind(privateMatch[1]).first();if(!v)return json({error:'Not found'},404);if(!env.CLOUDINARY_CLOUD_NAME||!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:'Cloudinary not configured'},503);const resource=['image','video','raw'].includes(v.resource_type)?v.resource_type:'image';const form=new URLSearchParams({public_id:v.asset_public_id,expires_at:String(Math.floor(Date.now()/1000)+600),attachment:'true',type:'authenticated'});const response=await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/${resource}/private_download_url`,{method:'POST',headers:{Authorization:'Basic '+btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`),'content-type':'application/x-www-form-urlencoded'},body:form});const result=await response.json();if(!response.ok)return json({error:'Private preview URL could not be created'},502);return json({url:result.url||result.secure_url||result.download_url});}
- const reviewMatch=p.match(/^\/admin\/verification\/([\w-]+)$/);if(reviewMatch&&m==='PUT'){const u=await auth(req,env);if(!u||u.role!=='admin')return json({error:'Admin only'},403);const d=await body(req);if(!['approved','rejected'].includes(d.status))return json({error:'Invalid status'},400);const v=await env.DB.prepare('SELECT * FROM verification_submissions WHERE id=?').bind(reviewMatch[1]).first();if(!v)return json({error:'Not found'},404);await env.DB.prepare('UPDATE verification_submissions SET status=?,admin_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?').bind(d.status,String(d.note||'').slice(0,500),u.id,v.id).run();await refreshVerified(env,v.user_id);return json({ok:true});}
- if(p==='/uploads/signature'&&m==='POST'){const u=await auth(req,env);if(!u)return json({error:'Login required'},401);if(!env.CLOUDINARY_CLOUD_NAME||!env.CLOUDINARY_API_KEY||!env.CLOUDINARY_API_SECRET)return json({error:'Cloudinary is not configured'},503);const d=await body(req);const folder=String(d.folder||'');const allowed=u.role==='mistry'?['mistry-lagbe/profiles','mistry-lagbe/work-photos','mistry-lagbe/work-videos','mistry-lagbe/verification']:['mistry-lagbe/banners'];if(!allowed.includes(folder))return json({error:'Folder not allowed'},403);const timestamp=Math.floor(Date.now()/1000);const params={folder,timestamp};if(folder.includes('/verification')||folder.includes('/work-photos')||folder.includes('/work-videos'))params.type='authenticated';const toSign=Object.keys(params).sort().map(k=>`${k}=${params[k]}`).join('&')+env.CLOUDINARY_API_SECRET;const signature=await crypto.subtle.digest('SHA-1',enc.encode(toSign));const hex=[...new Uint8Array(signature)].map(x=>x.toString(16).padStart(2,'0')).join('');return json({cloud_name:env.CLOUDINARY_CLOUD_NAME,api_key:env.CLOUDINARY_API_KEY,timestamp,folder,signature:hex,type:params.type||'upload'});}
- return json({error:'Not found'},404);
+import { handleExtendedApi, createNotification } from "./index2.js";
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers
+    }
+  });
+
+const cookie = (name, value, maxAge = 86400) =>
+  `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+
+const randomId = () => crypto.randomUUID();
+
+const hex = buffer =>
+  [...new Uint8Array(buffer)]
+    .map(x => x.toString(16).padStart(2, "0"))
+    .join("");
+
+async function digest(value) {
+  return hex(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  ));
 }
-export default {async fetch(req,env){const url=new URL(req.url);if(url.pathname.startsWith('/mistry-api/'))return handle(req,env,url);return json({error:'Not found'},404);}};
+
+async function sha1(value) {
+  return hex(await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(value)
+  ));
+}
+
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt: new TextEncoder().encode(salt),
+    iterations: 100000,
+    hash: "SHA-256"
+  }, key, 256);
+
+  return `${salt}:${hex(bits)}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(":")) return false;
+  const separator = stored.indexOf(":");
+  const salt = stored.slice(0, separator);
+  return (await passwordHash(password, salt)) === stored;
+}
+
+async function body(req) {
+  try {
+    const data = await req.json();
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function getCookie(req, name) {
+  const raw = req.headers.get("Cookie") || "";
+  const item = raw.split(";")
+    .map(x => x.trim())
+    .find(x => x.startsWith(name + "="));
+  return item ? item.slice(name.length + 1) : "";
+}
+
+const REACTION_TYPES = [
+  "like",
+  "love",
+  "angry",
+  "smile",
+  "confusion",
+  "dua"
+];
+
+function emptyReactionCounts() {
+  return {
+    like: 0,
+    love: 0,
+    angry: 0,
+    smile: 0,
+    confusion: 0,
+    dua: 0
+  };
+}
+
+async function getVisitor(req) {
+  let visitor = getCookie(req, "knowledge_visitor");
+  const fresh = !visitor;
+  if (!visitor) visitor = randomId();
+  return { visitor, fresh };
+}
+
+async function getReactionData(env, postId, visitorId) {
+  const [countRows, mine] = await Promise.all([
+    env.DB.prepare(`
+      SELECT reaction, COUNT(*) AS total
+      FROM post_reactions
+      WHERE post_id = ?
+      GROUP BY reaction
+    `).bind(postId).all(),
+
+    env.DB.prepare(`
+      SELECT reaction
+      FROM post_reactions
+      WHERE post_id = ? AND visitor_id = ?
+    `).bind(postId, visitorId).first()
+  ]);
+
+  const counts = emptyReactionCounts();
+
+  for (const row of countRows.results || []) {
+    if (REACTION_TYPES.includes(row.reaction)) {
+      counts[row.reaction] = Number(row.total || 0);
+    }
+  }
+
+  return {
+    reactions: counts,
+    my_reaction: mine?.reaction || null
+  };
+}
+
+async function attachPostReactions(env, posts, visitorId) {
+  const countsByPost = {};
+  const mineByPost = {};
+
+  for (const post of posts) {
+    countsByPost[post.id] = emptyReactionCounts();
+  }
+
+  const [countRows, mineRows] = await Promise.all([
+    env.DB.prepare(`
+      SELECT post_id, reaction, COUNT(*) AS total
+      FROM post_reactions
+      GROUP BY post_id, reaction
+    `).all(),
+
+    env.DB.prepare(`
+      SELECT post_id, reaction
+      FROM post_reactions
+      WHERE visitor_id = ?
+    `).bind(visitorId).all()
+  ]);
+
+  for (const row of countRows.results || []) {
+    if (
+      countsByPost[row.post_id] &&
+      REACTION_TYPES.includes(row.reaction)
+    ) {
+      countsByPost[row.post_id][row.reaction] =
+        Number(row.total || 0);
+    }
+  }
+
+  for (const row of mineRows.results || []) {
+    if (countsByPost[row.post_id]) {
+      mineByPost[row.post_id] = row.reaction;
+    }
+  }
+
+  return posts.map(post => ({
+    ...post,
+    reactions: countsByPost[post.id] || emptyReactionCounts(),
+    my_reaction: mineByPost[post.id] || null
+  }));
+}
+
+const PERMISSION_KEYS = [
+  "dashboard_view",
+  "article_write",
+  "article_view_all",
+  "article_edit_all",
+  "article_publish",
+  "article_delete",
+  "comments_view",
+  "comments_moderate",
+  "comments_delete",
+  "comment_reply",
+  "reviews_view",
+  "reviews_delete",
+  "users_manage",
+  "footer_manage",
+  "settings_manage",
+  "writer_profile_edit"
+];
+
+function getPermissions(value) {
+  try {
+    const parsed = typeof value === "string"
+      ? JSON.parse(value || "{}")
+      : value || {};
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+
+    const result = {};
+    for (const key of PERMISSION_KEYS) {
+      if (parsed[key] === true) result[key] = true;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function isMainAdmin(user, env) {
+  const mainEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
+  return Boolean(
+    user &&
+    mainEmail &&
+    String(user.email || "").trim().toLowerCase() === mainEmail
+  );
+}
+
+function can(user, env, permission) {
+  if (!user) return false;
+  if (isMainAdmin(user, env)) return true;
+  return getPermissions(user.permissions)[permission] === true;
+}
+
+function forbidden(message = "আপনার এই কাজের অনুমতি নেই।") {
+  return json({ error: message }, 403);
+}
+
+async function auth(req, env) {
+  const token = getCookie(req, "knowledge_session");
+  if (!token) return null;
+
+  const row = await env.DB.prepare(`
+    SELECT
+      users.id,
+      users.email,
+      users.role,
+      users.permissions,
+      users.display_name,
+      users.bio,
+      users.photo_url,
+      users.website_url,
+      users.is_active
+    FROM sessions
+    JOIN users ON users.id = sessions.user_id
+    WHERE sessions.token_hash = ?
+      AND sessions.expires_at > ?
+  `)
+    .bind(await digest(token), Date.now())
+    .first();
+
+  if (!row || Number(row.is_active) !== 1) return null;
+
+  return {
+    ...row,
+    permissions: getPermissions(row.permissions),
+    is_main_admin: isMainAdmin(row, env)
+  };
+}
+
+// Registration table
+async function ensureRegistrationTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS registration_requests (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      father_name TEXT NOT NULL,
+      address TEXT NOT NULL,
+      email TEXT NOT NULL COLLATE NOCASE,
+      phone TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      permissions TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      reviewed_at TEXT,
+      reviewed_by TEXT
+    )
+  `).run();
+}
+
+const cleanPost = p => ({
+  id: p.id,
+  title_bn: p.title_bn,
+  title_en: p.title_en,
+  slug: p.slug,
+  excerpt_bn: p.excerpt_bn,
+  excerpt_en: p.excerpt_en,
+  body_bn: p.body_bn,
+  body_en: p.body_en,
+  image: p.image,
+  author_name: p.author_name || "",
+  author_id: p.author_id || "",
+  writer_display_name: p.writer_display_name || "",
+  writer_photo_url: p.writer_photo_url || "",
+  writer_bio: p.writer_bio || "",
+  writer_website_url: p.writer_website_url || "",
+  category: p.category,
+  tags: p.tags,
+  status: p.status,
+  views: p.views,
+  created_at: p.created_at,
+  rating_average: Number(p.rating_average || 0),
+  review_count: Number(p.review_count || 0)
+});
+
+const postSelect = `
+  SELECT
+    p.*,
+    u.display_name AS writer_display_name,
+    u.photo_url AS writer_photo_url,
+    u.bio AS writer_bio,
+    u.website_url AS writer_website_url,
+    COALESCE((
+      SELECT ROUND(AVG(r.rating), 1)
+      FROM reviews r WHERE r.post_id = p.id
+    ), 0) AS rating_average,
+    (
+      SELECT COUNT(*) FROM reviews r WHERE r.post_id = p.id
+    ) AS review_count
+  FROM posts p
+  LEFT JOIN users u ON u.id = p.author_id
+`;
+
+async function getPublishedPost(env, slug) {
+  return env.DB.prepare(`
+    ${postSelect}
+    WHERE p.slug = ?
+      AND p.status = 'published'
+      AND (p.author_id IS NULL OR u.is_active = 1)
+  `).bind(slug).first();
+}
+
+async function cloudinaryConfig(env) {
+  const names = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET"
+  ];
+
+  const missing = names.filter(name =>
+    !String(env[name] || "").trim()
+  );
+
+  return {
+    ok: missing.length === 0,
+    missing
+  };
+}
+
+async function cloudinarySignature(params, secret) {
+  const canonical = Object.keys(params)
+    .sort()
+    .map(key => `${key}=${params[key]}`)
+    .join("&");
+
+  return sha1(canonical + secret);
+}
+
+function cleanProfile(user) {
+  return {
+    id: user.id,
+    display_name: user.display_name || user.author_name || "লেখক",
+    bio: user.bio || "",
+    photo_url: user.photo_url || "",
+    website_url: user.website_url || "",
+    article_count: Number(user.article_count || 0)
+  };
+}
+
+function validHttpUrl(value) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+// Service helpers
+function cleanService(service) {
+  return {
+    id: service.id,
+    title: service.title,
+    slug: service.slug,
+    short_description: service.short_description || "",
+    description: service.description || "",
+    image_url: service.image_url || "",
+    button_text: service.button_text || "বিস্তারিত দেখুন",
+    button_url: service.button_url || "",
+    status: service.status,
+    sort_order: Number(service.sort_order || 0),
+    created_at: service.created_at,
+    updated_at: service.updated_at
+  };
+}
+
+function makeSlug(value) {
+  return String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}-]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function validServiceButtonUrl(value) {
+  if (!value) return true;
+
+  const text = String(value).trim();
+
+  if (text.startsWith("/") && !text.startsWith("//")) {
+    return !text.includes("\\");
+  }
+
+  return validHttpUrl(text);
+}
+
+function validateService(data) {
+  const title = String(data.title || "").trim();
+  const slug = makeSlug(data.slug || title);
+  const shortDescription = String(data.short_description || "").trim();
+  const description = String(data.description || "").trim();
+  const imageUrl = String(data.image_url || "").trim();
+  const buttonText = String(data.button_text || "বিস্তারিত দেখুন").trim();
+  const buttonUrl = String(data.button_url || "").trim();
+  const status = data.status === "published" ? "published" : "draft";
+  const sortOrder = Number(data.sort_order || 0);
+
+  if (!title || title.length > 150) {
+    return { error: "Service Title দিন (সর্বোচ্চ ১৫০ অক্ষর)।" };
+  }
+  if (!slug || slug.length > 180) {
+    return { error: "Service Slug সঠিক নয়।" };
+  }
+  if (shortDescription.length > 500) {
+    return { error: "Short Description সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" };
+  }
+  if (description.length > 15000) {
+    return { error: "Description সর্বোচ্চ ১৫০০০ অক্ষরের হতে পারবে।" };
+  }
+  if (
+    imageUrl.length > 1000 ||
+    buttonUrl.length > 1000 ||
+    !validHttpUrl(imageUrl) ||
+    !validServiceButtonUrl(buttonUrl)
+  ) {
+    return { error: "Image URL অথবা Button URL সঠিক নয়।" };
+  }
+  if (buttonText.length > 80) {
+    return { error: "Button Text সর্বোচ্চ ৮০ অক্ষরের হতে পারবে।" };
+  }
+  if (!Number.isFinite(sortOrder)) {
+    return { error: "Sort Order সঠিক সংখ্যা হতে হবে।" };
+  }
+
+  return {
+    value: {
+      title,
+      slug,
+      short_description: shortDescription,
+      description,
+      image_url: imageUrl,
+      button_text: buttonText || "বিস্তারিত দেখুন",
+      button_url: buttonUrl,
+      status,
+      sort_order: Math.trunc(sortOrder)
+    }
+  };
+}
+
+// Demo Website Builder helpers
+const DEMO_CATEGORIES = [
+  "restaurant",
+  "fashion",
+  "electronics",
+  "ecommerce",
+  "corporate",
+  "portfolio"
+];
+
+const DEMO_TEMPLATES = [
+  "universal",
+  "category"
+];
+
+function validateDemo(data) {
+  const businessName = String(data.business_name || "").trim();
+  const category = String(data.category || "").trim().toLowerCase();
+  const template = String(data.template || "category").trim().toLowerCase();
+
+  if (!businessName || businessName.length > 120) {
+    return { error: "Business Name দিন (সর্বোচ্চ ১২০ অক্ষর)।" };
+  }
+
+  if (!DEMO_CATEGORIES.includes(category)) {
+    return { error: "সঠিক Business Category নির্বাচন করুন।" };
+  }
+
+  if (!DEMO_TEMPLATES.includes(template)) {
+    return { error: "সঠিক Website Template নির্বাচন করুন।" };
+  }
+
+  const suppliedData = data.data && typeof data.data === "object" &&
+    !Array.isArray(data.data) ? data.data : {};
+
+  const allowedFields = [
+    "tagline",
+    "description",
+    "phone",
+    "email",
+    "address",
+    "logo_url",
+    "cover_url",
+    "primary_color",
+    "secondary_color",
+    "products",
+    "services",
+    "about",
+    "social_links",
+    "opening_hours",
+    "currency",
+    "owner_name"
+  ];
+
+  const cleanData = {};
+
+  for (const key of allowedFields) {
+    if (suppliedData[key] === undefined || suppliedData[key] === null) continue;
+
+    const value = suppliedData[key];
+
+    if (typeof value === "string") {
+      cleanData[key] = value.trim().slice(0, key === "description" || key === "about" ? 3000 : 1000);
+    } else if (Array.isArray(value)) {
+      cleanData[key] = value.slice(0, 30).map(item => {
+        if (typeof item === "string") return item.slice(0, 500);
+        if (item && typeof item === "object" && !Array.isArray(item)) {
+          const safeItem = {};
+          for (const [itemKey, itemValue] of Object.entries(item)) {
+            if (
+              typeof itemKey === "string" &&
+              ["name", "title", "description", "price", "image", "image_url", "category", "url"].includes(itemKey) &&
+              ["string", "number"].includes(typeof itemValue)
+            ) {
+              safeItem[itemKey] = String(itemValue).slice(0, 500);
+            }
+          }
+          return safeItem;
+        }
+        return null;
+      }).filter(Boolean);
+    } else if (typeof value === "object") {
+      const safeObject = {};
+      for (const [subKey, subValue] of Object.entries(value).slice(0, 20)) {
+        if (
+          typeof subKey === "string" &&
+          ["string", "number"].includes(typeof subValue)
+        ) {
+          safeObject[subKey.slice(0, 60)] = String(subValue).slice(0, 500);
+        }
+      }
+      cleanData[key] = safeObject;
+    } else if (typeof value === "number" || typeof value === "boolean") {
+      cleanData[key] = value;
+    }
+  }
+
+  const dataJson = JSON.stringify(cleanData);
+
+  if (dataJson.length > 16000) {
+    return { error: "Demo Website-এর তথ্য অনেক বড়। অনুগ্রহ করে তথ্য কমিয়ে দিন।" };
+  }
+
+  for (const field of ["logo_url", "cover_url"]) {
+    if (cleanData[field] && !validHttpUrl(cleanData[field])) {
+      return { error: "Logo অথবা Cover Image URL সঠিক নয়।" };
+    }
+  }
+
+  return {
+    value: {
+      business_name: businessName,
+      category,
+      template,
+      data_json: dataJson
+    }
+  };
+}
+
+function cleanDemo(demo) {
+  let data = {};
+  try {
+    data = JSON.parse(demo.data_json || "{}");
+  } catch {
+    data = {};
+  }
+
+  return {
+    id: demo.id,
+    business_name: demo.business_name,
+    category: demo.category,
+    template: demo.template,
+    data,
+    status: demo.status,
+    created_at: demo.created_at,
+    expires_at: demo.expires_at
+  };
+}
+
+async function handleApi(req, env, url) {
+  const extendedResponse = await handleExtendedApi(req, env, url);
+  if (extendedResponse) return extendedResponse;
+
+  const path = url.pathname;
+  const method = req.method;
+
+  // Health check
+  if (path === "/api/health" && method === "GET") {
+    await env.DB.prepare("SELECT 1 AS ok").first();
+    return json({
+      ok: true,
+      service: "Knowledge API",
+      database: "connected"
+    });
+  }
+
+  // Public website statistics
+  if (path === "/api/public-stats" && method === "GET") {
+    const [views, articles] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS n FROM page_views").first(),
+      env.DB.prepare(`
+        SELECT COUNT(*) AS n
+        FROM posts p
+        LEFT JOIN users u ON u.id = p.author_id
+        WHERE p.status = 'published'
+          AND (p.author_id IS NULL OR u.is_active = 1)
+      `).first()
+    ]);
+
+    return json({
+      views: Number(views?.n || 0),
+      articles: Number(articles?.n || 0)
+    });
+  }
+
+  // =====================================
+  // PUBLIC REGISTRATION
+  // SMS OTP is currently disabled.
+  // Admin approval is required.
+  // =====================================
+  if (path === "/api/register" && method === "POST") {
+    await ensureRegistrationTable(env);
+
+    const data = await body(req);
+
+    const fullName = String(data.full_name || data.name || "").trim();
+    const fatherName = String(data.father_name || "").trim();
+    const address = String(data.address || "").trim();
+    const email = String(data.email || "").trim().toLowerCase();
+    const phone = String(data.phone || "").trim();
+    const password = String(data.password || "");
+    const confirmPassword = String(
+      data.confirm_password || data.confirmPassword || ""
+    );
+
+    if (
+      !fullName ||
+      !fatherName ||
+      !address ||
+      !email ||
+      !phone ||
+      !password ||
+      !confirmPassword
+    ) {
+      return json({
+        error: "সবগুলো প্রয়োজনীয় তথ্য পূরণ করুন।"
+      }, 400);
+    }
+
+    if (fullName.length > 100) {
+      return json({ error: "নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (fatherName.length > 100) {
+      return json({ error: "পিতার নাম সর্বোচ্চ ১০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (address.length > 500) {
+      return json({ error: "ঠিকানা সর্বোচ্চ ৫০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) {
+      return json({ error: "সঠিক Email Address দিন।" }, 400);
+    }
+
+    if (phone.length < 8 || phone.length > 25) {
+      return json({ error: "সঠিক Phone Number দিন।" }, 400);
+    }
+
+    if (password.length < 10 || password.length > 128) {
+      return json({
+        error: "Password কমপক্ষে ১০ অক্ষরের হতে হবে।"
+      }, 400);
+    }
+
+    if (password !== confirmPassword) {
+      return json({ error: "Password ও Confirm Password মিলছে না।" }, 400);
+    }
+
+    const existingUser = await env.DB.prepare(`
+      SELECT id FROM users WHERE lower(email) = ?
+    `).bind(email).first();
+
+    if (existingUser) {
+      return json({
+        error: "এই Email দিয়ে ইতোমধ্যে একটি Account রয়েছে।"
+      }, 409);
+    }
+
+    const existingRequest = await env.DB.prepare(`
+      SELECT id, status
+      FROM registration_requests
+      WHERE lower(email) = ?
+      ORDER BY created_at DESC
+      LIMIT 1
+    `).bind(email).first();
+
+    if (existingRequest?.status === "pending") {
+      return json({
+        error: "আপনার Registration Request ইতোমধ্যে জমা হয়েছে। Admin-এর সিদ্ধান্তের জন্য অপেক্ষা করুন।"
+      }, 409);
+    }
+
+    const id = randomId();
+    const storedPassword = await passwordHash(password, randomId());
+
+    await env.DB.prepare(`
+      INSERT INTO registration_requests (
+        id,
+        full_name,
+        father_name,
+        address,
+        email,
+        phone,
+        password_hash,
+        status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+    `).bind(
+      id,
+      fullName,
+      fatherName,
+      address,
+      email,
+      phone,
+      storedPassword
+    ).run();
+
+    return json({
+      ok: true,
+      id,
+      status: "pending",
+      message: "আপনার Registration Request সফলভাবে জমা হয়েছে। ২৪ ঘণ্টার মধ্যে Admin-এর সিদ্ধান্ত জানানো হবে।"
+    }, 201);
+  }
+
+  // Public Demo Website creation
+  if (path === "/api/demo-sites" && method === "POST") {
+    const data = await body(req);
+    const validated = validateDemo(data);
+
+    if (validated.error) {
+      return json({ error: validated.error }, 400);
+    }
+
+    const ip = String(req.headers.get("CF-Connecting-IP") || "unknown");
+    const ipHash = await digest(ip);
+
+    const recent = await env.DB.prepare(`
+      SELECT COUNT(*) AS total
+      FROM demo_sites
+      WHERE ip_hash = ?
+        AND created_at >= datetime('now', '-1 hour')
+    `).bind(ipHash).first();
+
+    if (Number(recent?.total || 0) >= 5) {
+      return json({
+        error: "এক ঘণ্টায় সর্বোচ্চ ৫টি Demo Website তৈরি করা যাবে। পরে আবার চেষ্টা করুন।"
+      }, 429);
+    }
+
+    const id = randomId();
+    const demo = validated.value;
+
+    await env.DB.prepare(`
+      INSERT INTO demo_sites (
+        id, business_name, category, template,
+        data_json, status, ip_hash, expires_at
+      )
+      VALUES (?, ?, ?, ?, ?, 'active', ?, datetime('now', '+7 days'))
+    `).bind(
+      id,
+      demo.business_name,
+      demo.category,
+      demo.template,
+      demo.data_json,
+      ipHash
+    ).run();
+
+    const saved = await env.DB.prepare(`
+      SELECT id, business_name, category, template,
+             data_json, status, created_at, expires_at
+      FROM demo_sites
+      WHERE id = ?
+    `).bind(id).first();
+
+    return json({
+      ok: true,
+      demo: cleanDemo(saved),
+      demo_url: `/demo.html?id=${encodeURIComponent(id)}`,
+      message: "Demo Website তৈরি হয়েছে।"
+    }, 201);
+  }
+
+  // Public Demo Website retrieval
+  const demoMatch = path.match(/^\/api\/demo-sites\/([^/]+)$/);
+
+  if (demoMatch && method === "GET") {
+    const id = decodeURIComponent(demoMatch[1]);
+
+    const demo = await env.DB.prepare(`
+      SELECT id, business_name, category, template,
+             data_json, status, created_at, expires_at
+      FROM demo_sites
+      WHERE id = ?
+    `).bind(id).first();
+
+    if (!demo) {
+      return json({ error: "Demo Website পাওয়া যায়নি।" }, 404);
+    }
+
+    if (
+      demo.status !== "active" ||
+      !demo.expires_at ||
+      new Date(demo.expires_at.replace(" ", "T") + "Z").getTime() <= Date.now()
+    ) {
+      if (demo.status === "active") {
+        await env.DB.prepare(`
+          UPDATE demo_sites SET status = 'expired'
+          WHERE id = ?
+        `).bind(id).run();
+      }
+
+      return json({ error: "এই Demo Website-এর মেয়াদ শেষ হয়েছে।" }, 410);
+    }
+
+    return json({
+      demo: cleanDemo(demo)
+    });
+  }
+
+  // Public Services List / Main Admin Services List
+  if (path === "/api/services" && method === "GET") {
+    const showAll = url.searchParams.get("all") === "1";
+
+    if (showAll) {
+      const user = await auth(req, env);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      if (!isMainAdmin(user, env)) {
+        return forbidden("শুধু Main Admin Services পরিচালনা করতে পারবেন।");
+      }
+
+      const rows = await env.DB.prepare(`
+        SELECT * FROM services
+        ORDER BY sort_order ASC, created_at DESC
+      `).all();
+
+      return json({ services: (rows.results || []).map(cleanService) });
+    }
+
+    const rows = await env.DB.prepare(`
+      SELECT * FROM services
+      WHERE status = 'published'
+      ORDER BY sort_order ASC, created_at DESC
+    `).all();
+
+    return json({ services: (rows.results || []).map(cleanService) });
+  }
+
+  // Public single Service detail
+  const serviceMatch = path.match(/^\/api\/services\/([^/]+)$/);
+
+  if (serviceMatch && method === "GET") {
+    const slug = decodeURIComponent(serviceMatch[1]);
+
+    const service = await env.DB.prepare(`
+      SELECT * FROM services
+      WHERE slug = ? AND status = 'published'
+    `).bind(slug).first();
+
+    if (!service) return json({ error: "Service not found" }, 404);
+    return json({ service: cleanService(service) });
+  }
+
+  // Public Hero Slider
+  if (path === "/api/hero-slides" && method === "GET") {
+    const rows = await env.DB.prepare(`
+      SELECT id, image_url, alt_text, sort_order
+      FROM hero_slides
+      WHERE active = 1
+      ORDER BY sort_order ASC, created_at DESC
+    `).all();
+
+    return json({ slides: rows.results || [] });
+  }
+
+  // Public writer directory
+  if (path === "/api/writers" && method === "GET") {
+    const rows = await env.DB.prepare(`
+      SELECT
+        u.id, u.display_name, u.bio, u.photo_url, u.website_url,
+        COUNT(p.id) AS article_count
+      FROM users u
+      LEFT JOIN posts p
+        ON p.author_id = u.id AND p.status = 'published'
+      WHERE
+        u.is_active = 1
+        AND (
+          COALESCE(u.display_name, '') != ''
+          OR EXISTS (
+            SELECT 1 FROM posts x
+            WHERE x.author_id = u.id AND x.status = 'published'
+          )
+        )
+      GROUP BY u.id
+      ORDER BY article_count DESC, u.created_at ASC
+    `).all();
+
+    return json({ writers: (rows.results || []).map(cleanProfile) });
+  }
+
+  // Public writer profile
+  const writerMatch = path.match(/^\/api\/writers\/([^/]+)$/);
+
+  if (writerMatch && method === "GET") {
+    const id = decodeURIComponent(writerMatch[1]);
+
+    const writer = await env.DB.prepare(`
+      SELECT
+        u.id, u.display_name, u.bio, u.photo_url, u.website_url,
+        COUNT(p.id) AS article_count
+      FROM users u
+      LEFT JOIN posts p
+        ON p.author_id = u.id AND p.status = 'published'
+      WHERE u.id = ? AND u.is_active = 1
+      GROUP BY u.id
+    `).bind(id).first();
+
+    if (!writer) return json({ error: "Writer not found" }, 404);
+
+    const posts = await env.DB.prepare(`
+      ${postSelect}
+      WHERE p.author_id = ? AND p.status = 'published'
+      ORDER BY p.created_at DESC
+    `).bind(id).all();
+
+    return json({
+      writer: cleanProfile(writer),
+      posts: (posts.results || []).map(cleanPost)
+    });
+  }
+
+  // First-time Admin Setup
+  if (path === "/api/setup" && method === "POST") {
+    let setupStage = "checking_database";
+
+    try {
+      if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+        return json({ error: "Admin secrets are not configured." }, 500);
+      }
+
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM users"
+      ).first();
+
+      if (Number(count?.n || 0) > 0) {
+        return json({ error: "Admin setup has already been completed." }, 403);
+      }
+
+      setupStage = "checking_credentials";
+      const data = await body(req);
+      const email = String(data.email || "").trim().toLowerCase();
+      const configuredEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
+      const submittedPassword = String(data.password || "");
+
+      if (
+        !email ||
+        email !== configuredEmail ||
+        submittedPassword !== String(env.ADMIN_PASSWORD)
+      ) {
+        return json({
+          error: "Credentials do not match the configured admin credentials."
+        }, 401);
+      }
+
+      setupStage = "generating_password_hash";
+      const id = randomId();
+      const stored = await passwordHash(submittedPassword, randomId());
+
+      setupStage = "creating_admin";
+      await env.DB.prepare(`
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES (?, ?, ?, 'admin')
+      `).bind(id, email, stored).run();
+
+      return json({
+        ok: true,
+        message: "Admin account created. You can now sign in."
+      });
+
+    } catch (error) {
+      console.error("ADMIN SETUP ERROR", {
+        stage: setupStage,
+        message: String(error)
+      });
+
+      return json({
+        error: "Admin setup failed. Check Worker logs for the exact error."
+      }, 500);
+    }
+  }
+
+  // Login
+  if (path === "/api/login" && method === "POST") {
+    const data = await body(req);
+    const email = String(data.email || "").trim().toLowerCase();
+    const password = String(data.password || "");
+
+    const user = await env.DB.prepare(
+      "SELECT * FROM users WHERE lower(email) = ?"
+    ).bind(email).first();
+
+    if (user && Number(user.is_active) !== 1) {
+      return json({
+        error: "আপনার Account বর্তমানে Inactive। Main Admin-এর সঙ্গে যোগাযোগ করুন।"
+      }, 403);
+    }
+
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
+      return json({ error: "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।" }, 401);
+    }
+
+    const token = randomId() + randomId();
+    const expires = Date.now() + 7 * 86400000;
+
+    await env.DB.prepare(`
+      INSERT INTO sessions (token_hash, user_id, expires_at)
+      VALUES (?, ?, ?)
+    `).bind(await digest(token), user.id, expires).run();
+
+    return json({
+      ok: true,
+      email: user.email,
+      role: user.role,
+      display_name: user.display_name || "",
+      bio: user.bio || "",
+      photo_url: user.photo_url || "",
+      website_url: user.website_url || "",
+      permissions: getPermissions(user.permissions),
+      is_main_admin: isMainAdmin(user, env)
+    }, 200, {
+      "set-cookie": cookie("knowledge_session", token, 604800)
+    });
+  }
+
+  // Logout
+  if (path === "/api/logout" && method === "POST") {
+    const token = getCookie(req, "knowledge_session");
+
+    if (token) {
+      await env.DB.prepare(
+        "DELETE FROM sessions WHERE token_hash = ?"
+      ).bind(await digest(token)).run();
+    }
+
+    return json({ ok: true }, 200, {
+      "set-cookie": cookie("knowledge_session", "", 0)
+    });
+  }
+
+  // Current user
+  if (path === "/api/me" && method === "GET") {
+    const user = await auth(req, env);
+    if (!user) return json({ user: null });
+
+    return json({
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        display_name: user.display_name || "",
+        bio: user.bio || "",
+        photo_url: user.photo_url || "",
+        website_url: user.website_url || "",
+        permissions: user.permissions,
+        is_main_admin: user.is_main_admin,
+        can_edit_profile: can(user, env, "writer_profile_edit")
+      }
+    });
+  }
+
+  // Own writer profile: view and update
+  if (path === "/api/profile" && method === "GET") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Unauthorized" }, 401);
+
+    return json({
+      profile: cleanProfile(user),
+      can_edit_profile: can(user, env, "writer_profile_edit")
+    });
+  }
+
+  if (path === "/api/profile" && method === "PUT") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Unauthorized" }, 401);
+
+    if (!can(user, env, "writer_profile_edit")) {
+      return forbidden("আপনার Writer Profile সম্পাদনার অনুমতি নেই।");
+    }
+
+    const data = await body(req);
+    const displayName = String(data.display_name || "").trim();
+    const bio = String(data.bio || "").trim();
+    const photoUrl = String(data.photo_url || "").trim();
+    const websiteUrl = String(data.website_url || "").trim();
+
+    if (!displayName || displayName.length > 100) {
+      return json({ error: "নাম লিখুন (সর্বোচ্চ ১০০ অক্ষর)।" }, 400);
+    }
+    if (bio.length > 2000) {
+      return json({ error: "Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+    if (
+      photoUrl.length > 1000 ||
+      websiteUrl.length > 1000 ||
+      !validHttpUrl(photoUrl) ||
+      !validHttpUrl(websiteUrl)
+    ) {
+      return json({ error: "Photo ও Website URL সঠিক নয়।" }, 400);
+    }
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET display_name = ?,
+          bio = ?,
+          photo_url = ?,
+          website_url = ?
+      WHERE id = ?
+    `).bind(displayName, bio, photoUrl, websiteUrl, user.id).run();
+
+    return json({
+      ok: true,
+      message: "Writer Profile আপডেট হয়েছে।"
+    });
+  }
+
+  // Public posts list / authorized private article list
+  if (path === "/api/posts" && method === "GET") {
+    const user = await auth(req, env);
+    const status = url.searchParams.get("status");
+    const q = String(url.searchParams.get("q") || "").trim().slice(0, 150);
+
+    let rows;
+
+    if (user && status === "all") {
+      if (
+        can(user, env, "article_view_all") ||
+        can(user, env, "article_edit_all")
+      ) {
+        rows = await env.DB.prepare(`
+          ${postSelect}
+          ORDER BY p.created_at DESC
+        `).all();
+      } else if (can(user, env, "article_write")) {
+        rows = await env.DB.prepare(`
+          ${postSelect}
+          WHERE p.author_id = ?
+          ORDER BY p.created_at DESC
+        `).bind(user.id).all();
+      } else {
+        return forbidden();
+      }
+    } else {
+      rows = await env.DB.prepare(`
+        ${postSelect}
+        WHERE p.status = 'published'
+          AND (p.author_id IS NULL OR u.is_active = 1)
+        ORDER BY p.created_at DESC
+      `).all();
+    }
+
+    let posts = (rows.results || []).map(cleanPost);
+
+    if (q) {
+      const term = q.toLocaleLowerCase();
+      posts = posts.filter(p =>
+        [
+          p.title_bn,
+          p.title_en,
+          p.category,
+          p.author_name,
+          p.writer_display_name,
+          p.excerpt_bn,
+          p.excerpt_en
+        ].some(value =>
+          String(value || "").toLocaleLowerCase().includes(term)
+        )
+      );
+    }
+
+    if (!(user && status === "all")) {
+      const { visitor, fresh } = await getVisitor(req);
+      posts = await attachPostReactions(env, posts, visitor);
+
+      return json(
+        { posts },
+        200,
+        fresh
+          ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) }
+          : {}
+      );
+    }
+
+    return json({ posts });
+  }
+
+  // Public post reactions
+  const reactionMatch = path.match(/^\/api\/posts\/([^/]+)\/reactions$/);
+
+  if (reactionMatch) {
+    const slug = decodeURIComponent(reactionMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT p.id
+      FROM posts p
+      LEFT JOIN users u ON u.id = p.author_id
+      WHERE p.slug = ?
+        AND p.status = 'published'
+        AND (p.author_id IS NULL OR u.is_active = 1)
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const { visitor, fresh } = await getVisitor(req);
+    const cookieHeaders = fresh
+      ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) }
+      : {};
+
+    if (method === "GET") {
+      const result = await getReactionData(env, post.id, visitor);
+      return json(result, 200, cookieHeaders);
+    }
+
+    if (method === "POST") {
+      const data = await body(req);
+      const reaction = String(data.reaction || "").trim().toLowerCase();
+
+      if (!REACTION_TYPES.includes(reaction)) {
+        return json({ error: "সঠিক Reaction নির্বাচন করুন।" }, 400);
+      }
+
+      const existing = await env.DB.prepare(`
+        SELECT reaction FROM post_reactions
+        WHERE post_id = ? AND visitor_id = ?
+      `).bind(post.id, visitor).first();
+
+      let action;
+
+      if (existing?.reaction === reaction) {
+        await env.DB.prepare(`
+          DELETE FROM post_reactions
+          WHERE post_id = ? AND visitor_id = ?
+        `).bind(post.id, visitor).run();
+        action = "removed";
+      } else {
+        await env.DB.prepare(`
+          INSERT INTO post_reactions (
+            id, post_id, visitor_id, reaction
+          )
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(post_id, visitor_id)
+          DO UPDATE SET
+            reaction = excluded.reaction,
+            created_at = CURRENT_TIMESTAMP
+        `).bind(randomId(), post.id, visitor, reaction).run();
+
+        action = existing ? "changed" : "added";
+      }
+
+      const result = await getReactionData(env, post.id, visitor);
+      return json({ ok: true, action, ...result }, 200, cookieHeaders);
+    }
+
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  // Public comments and replies
+  const commentsMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
+
+  if (commentsMatch && method === "GET") {
+    const slug = decodeURIComponent(commentsMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT p.id, p.author_id
+      FROM posts p
+      LEFT JOIN users u ON u.id = p.author_id
+      WHERE p.slug = ?
+        AND p.status = 'published'
+        AND (p.author_id IS NULL OR u.is_active = 1)
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const viewer = await auth(req, env);
+    const canReply = Boolean(
+      viewer &&
+      (
+        isMainAdmin(viewer, env) ||
+        post.author_id === viewer.id ||
+        can(viewer, env, "comment_reply")
+      )
+    );
+
+    const rows = await env.DB.prepare(`
+      SELECT id, name, comment, created_at
+      FROM comments
+      WHERE post_id = ? AND status = 'approved'
+      ORDER BY created_at DESC
+      LIMIT 100
+    `).bind(post.id).all();
+
+    const replyRows = await env.DB.prepare(`
+      SELECT id, comment_id, name, reply, created_at
+      FROM comment_replies
+      WHERE post_id = ?
+      ORDER BY created_at ASC
+      LIMIT 500
+    `).bind(post.id).all();
+
+    const replyMap = {};
+    for (const reply of replyRows.results || []) {
+      if (!replyMap[reply.comment_id]) replyMap[reply.comment_id] = [];
+      replyMap[reply.comment_id].push({
+        id: reply.id,
+        name: reply.name,
+        reply: reply.reply,
+        created_at: reply.created_at
+      });
+    }
+
+    return json({
+      comments: (rows.results || []).map(comment => ({
+        ...comment,
+        replies: replyMap[comment.id] || [],
+        can_reply: canReply
+      }))
+    });
+  }
+
+  // Public reviews and rating summary
+  const reviewsMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
+
+  if (reviewsMatch && method === "GET") {
+    const slug = decodeURIComponent(reviewsMatch[1]);
+
+    const post = await env.DB.prepare(`
+      SELECT p.id
+      FROM posts p
+      LEFT JOIN users u ON u.id = p.author_id
+      WHERE p.slug = ?
+        AND p.status = 'published'
+        AND (p.author_id IS NULL OR u.is_active = 1)
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const [summary, rows] = await Promise.all([
+      env.DB.prepare(`
+        SELECT COALESCE(ROUND(AVG(rating), 1), 0) AS average,
+               COUNT(*) AS total
+        FROM reviews WHERE post_id = ?
+      `).bind(post.id).first(),
+
+      env.DB.prepare(`
+        SELECT id, name, rating, review, created_at
+        FROM reviews WHERE post_id = ?
+        ORDER BY created_at DESC LIMIT 100
+      `).bind(post.id).all()
+    ]);
+
+    return json({
+      average: Number(summary?.average || 0),
+      total: Number(summary?.total || 0),
+      reviews: rows.results || []
+    });
+  }
+
+  // Single published post
+  if (path.startsWith("/api/posts/") && method === "GET") {
+    const slug = decodeURIComponent(path.split("/").pop());
+    const row = await getPublishedPost(env, slug);
+
+    if (!row) return json({ error: "Post not found" }, 404);
+
+    await env.DB.prepare(
+      "UPDATE posts SET views = views + 1 WHERE id = ?"
+    ).bind(row.id).run();
+
+    return json({
+      post: cleanPost({
+        ...row,
+        views: Number(row.views || 0) + 1
+      })
+    });
+  }
+
+  // Visitor tracking
+  if (path === "/api/track" && method === "POST") {
+    let visitor = getCookie(req, "knowledge_visitor");
+    const fresh = !visitor;
+    if (!visitor) visitor = randomId();
+
+    const data = await body(req);
+
+    await env.DB.prepare(`
+      INSERT INTO page_views (visitor_id, path)
+      VALUES (?, ?)
+    `).bind(visitor, String(data.path || "/").slice(0, 300)).run();
+
+    return json(
+      { ok: true },
+      200,
+      fresh ? {
+        "set-cookie":
+          `knowledge_visitor=${visitor}; Secure; SameSite=Lax; Path=/; Max-Age=31536000`
+      } : {}
+    );
+  }
+
+  // Submit a public comment
+  const commentSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/comments$/);
+
+  if (
+    (path === "/api/comments" || commentSubmitMatch) &&
+    method === "POST"
+  ) {
+    const data = await body(req);
+    const slug = commentSubmitMatch
+      ? decodeURIComponent(commentSubmitMatch[1])
+      : String(data.slug || "").trim();
+
+    const name = String(data.name || "").trim();
+    const comment = String(data.comment || "").trim();
+
+    if (!slug || !name || !comment) {
+      return json({ error: "নাম, Article এবং মন্তব্য লিখুন।" }, 400);
+    }
+    if (name.length > 80 || comment.length > 3000) {
+      return json({
+        error: "নাম সর্বোচ্চ ৮০ এবং মন্তব্য সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    const post = await env.DB.prepare(`
+      SELECT p.id
+      FROM posts p
+      LEFT JOIN users u ON u.id = p.author_id
+      WHERE p.slug = ?
+        AND p.status = 'published'
+        AND (p.author_id IS NULL OR u.is_active = 1)
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO comments (id, post_id, name, comment, status)
+      VALUES (?, ?, ?, ?, 'approved')
+    `).bind(id, post.id, name, comment).run();
+
+    await createNotification(env, {
+      eventKey: `comment:${id}`,
+      type: "comment",
+      title: "নতুন Comment",
+      message: `${name}: ${comment}`.slice(0, 500),
+      url: `/article?slug=${encodeURIComponent(slug)}#comments`
+    });
+
+    return json({
+      ok: true,
+      id,
+      message: "আপনার মন্তব্য প্রকাশিত হয়েছে।"
+    }, 201);
+  }
+
+  // Submit a public review
+  const reviewSubmitMatch = path.match(/^\/api\/posts\/([^/]+)\/reviews$/);
+
+  if (
+    (path === "/api/reviews" || reviewSubmitMatch) &&
+    method === "POST"
+  ) {
+    const data = await body(req);
+    const slug = reviewSubmitMatch
+      ? decodeURIComponent(reviewSubmitMatch[1])
+      : String(data.slug || "").trim();
+
+    const name = String(data.name || "").trim();
+    const review = String(data.review || "").trim();
+    const rating = Number(data.rating);
+
+    if (
+      !slug || !name ||
+      !Number.isInteger(rating) ||
+      rating < 1 || rating > 5
+    ) {
+      return json({
+        error: "নাম, Article এবং ১ থেকে ৫ স্টারের রেটিং দিন।"
+      }, 400);
+    }
+
+    if (name.length > 80 || review.length > 2000) {
+      return json({
+        error: "নাম সর্বোচ্চ ৮০ এবং Review সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    const post = await env.DB.prepare(`
+      SELECT p.id
+      FROM posts p
+      LEFT JOIN users u ON u.id = p.author_id
+      WHERE p.slug = ?
+        AND p.status = 'published'
+        AND (p.author_id IS NULL OR u.is_active = 1)
+    `).bind(slug).first();
+
+    if (!post) return json({ error: "Post not found" }, 404);
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO reviews (id, post_id, name, rating, review)
+      VALUES (?, ?, ?, ?, ?)
+    `).bind(id, post.id, name, rating, review).run();
+
+    await createNotification(env, {
+      eventKey: `review:${id}`,
+      type: "review",
+      title: "নতুন Review",
+      message: `${name} Article-এ ${rating} স্টার Review দিয়েছেন।`,
+      url: `/article?slug=${encodeURIComponent(slug)}`
+    });
+
+    const summary = await env.DB.prepare(`
+      SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS total
+      FROM reviews WHERE post_id = ?
+    `).bind(post.id).first();
+
+    return json({
+      ok: true,
+      id,
+      average: Number(summary?.average || 0),
+      total: Number(summary?.total || 0)
+    }, 201);
+  }
+
+  // All remaining management API routes require authentication.
+  const admin = await auth(req, env);
+  if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  // =====================================
+  // MAIN ADMIN: REGISTRATION REQUESTS
+  // =====================================
+  if (
+    path === "/api/registration-requests" &&
+    method === "GET"
+  ) {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Request দেখতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const rows = await env.DB.prepare(`
+      SELECT
+        id,
+        full_name,
+        father_name,
+        address,
+        email,
+        phone,
+        status,
+        permissions,
+        created_at,
+        reviewed_at,
+        reviewed_by,
+        datetime(created_at, '+24 hours') AS response_due_at
+      FROM registration_requests
+      ORDER BY
+        CASE WHEN status = 'pending' THEN 0 ELSE 1 END,
+        created_at DESC
+    `).all();
+
+    return json({
+      requests: (rows.results || []).map(request => ({
+        ...request,
+        permissions: getPermissions(request.permissions),
+        can_approve: request.status === "pending"
+      }))
+    });
+  }
+
+  const registrationApproveMatch = path.match(
+    /^\/api\/registration-requests\/([^/]+)\/approve$/
+  );
+
+  if (registrationApproveMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Approve করতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const id = decodeURIComponent(registrationApproveMatch[1]);
+    const request = await env.DB.prepare(`
+      SELECT *
+      FROM registration_requests
+      WHERE id = ? AND status = 'pending'
+    `).bind(id).first();
+
+    if (!request) {
+      return json({
+        error: "Pending Registration Request পাওয়া যায়নি।"
+      }, 404);
+    }
+
+    const existingUser = await env.DB.prepare(`
+      SELECT id FROM users WHERE lower(email) = ?
+    `).bind(String(request.email).toLowerCase()).first();
+
+    if (existingUser) {
+      return json({
+        error: "এই Email দিয়ে ইতোমধ্যে একটি User Account রয়েছে।"
+      }, 409);
+    }
+
+    const data = await body(req);
+    const supplied = data.permissions === undefined
+      ? {}
+      : data.permissions;
+
+    if (
+      !supplied ||
+      typeof supplied !== "object" ||
+      Array.isArray(supplied)
+    ) {
+      return json({ error: "Invalid permissions data." }, 400);
+    }
+
+    const permissions = {};
+    for (const key of PERMISSION_KEYS) {
+      if (supplied[key] === true) permissions[key] = true;
+    }
+
+    const userId = randomId();
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO users (
+            id,
+            email,
+            password_hash,
+            role,
+            permissions,
+            display_name
+          )
+          SELECT ?, email, password_hash, 'editor', ?, full_name
+          FROM registration_requests
+          WHERE id = ? AND status = 'pending'
+        `).bind(
+          userId,
+          JSON.stringify(permissions),
+          id
+        ),
+
+        env.DB.prepare(`
+          UPDATE registration_requests
+          SET
+            status = 'approved',
+            permissions = ?,
+            reviewed_at = CURRENT_TIMESTAMP,
+            reviewed_by = ?
+          WHERE id = ? AND status = 'pending'
+        `).bind(
+          JSON.stringify(permissions),
+          admin.id,
+          id
+        )
+      ]);
+
+      const createdUser = await env.DB.prepare(`
+        SELECT id FROM users WHERE id = ?
+      `).bind(userId).first();
+
+      if (!createdUser) {
+        return json({
+          error: "Registration Approve করা যায়নি। Request-এর Status আবার পরীক্ষা করুন।"
+        }, 409);
+      }
+
+      await createNotification(env, {
+        eventKey: `account:${userId}`,
+        type: "account",
+        title: "নতুন Account",
+        message: `${request.full_name} ReadOn-এ যুক্ত হয়েছেন।`,
+        url: "/admin.html"
+      });
+
+      return json({
+        ok: true,
+        user_id: userId,
+        permissions,
+        message: "Registration Approve হয়েছে। User এখন Login করতে পারবেন।"
+      });
+    } catch (error) {
+      console.error("REGISTRATION APPROVE ERROR", String(error));
+
+      return json({
+        error: "User Account তৈরি করা যায়নি। Email আগে থেকেই ব্যবহৃত হতে পারে।"
+      }, 409);
+    }
+  }
+
+  const registrationRejectMatch = path.match(
+    /^\/api\/registration-requests\/([^/]+)\/reject$/
+  );
+
+  if (registrationRejectMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Registration Reject করতে পারবেন।");
+    }
+
+    await ensureRegistrationTable(env);
+
+    const id = decodeURIComponent(registrationRejectMatch[1]);
+
+    const result = await env.DB.prepare(`
+      UPDATE registration_requests
+      SET
+        status = 'rejected',
+        reviewed_at = CURRENT_TIMESTAMP,
+        reviewed_by = ?
+      WHERE id = ? AND status = 'pending'
+    `).bind(admin.id, id).run();
+
+    if (!result.meta?.changes) {
+      return json({
+        error: "Pending Registration Request পাওয়া যায়নি।"
+      }, 404);
+    }
+
+    return json({
+      ok: true,
+      message: "Registration Request Reject করা হয়েছে।"
+    });
+  }
+
+  // Our Services: Create service
+  if (path === "/api/services" && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin নতুন Service তৈরি করতে পারবেন।");
+    }
+
+    const data = await body(req);
+    const validated = validateService(data);
+    if (validated.error) return json({ error: validated.error }, 400);
+
+    const service = validated.value;
+    const id = randomId();
+
+    try {
+      await env.DB.prepare(`
+        INSERT INTO services (
+          id, title, slug, short_description, description,
+          image_url, button_text, button_url, status, sort_order
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        id,
+        service.title,
+        service.slug,
+        service.short_description,
+        service.description,
+        service.image_url,
+        service.button_text,
+        service.button_url,
+        service.status,
+        service.sort_order
+      ).run();
+
+      return json({
+        ok: true,
+        id,
+        slug: service.slug,
+        message: "Service সফলভাবে তৈরি হয়েছে।"
+      }, 201);
+    } catch (error) {
+      console.error("CREATE SERVICE ERROR", String(error));
+      return json({
+        error: "এই Service Slug আগে থেকেই আছে অথবা Service তৈরি করা যায়নি।"
+      }, 400);
+    }
+  }
+
+  // Our Services: Update service
+  const serviceUpdateMatch = path.match(/^\/api\/services\/([^/]+)$/);
+
+  if (serviceUpdateMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Service সম্পাদনা করতে পারবেন।");
+    }
+
+    const id = decodeURIComponent(serviceUpdateMatch[1]);
+    const existing = await env.DB.prepare(
+      "SELECT id FROM services WHERE id = ?"
+    ).bind(id).first();
+
+    if (!existing) return json({ error: "Service not found" }, 404);
+
+    const data = await body(req);
+    const validated = validateService(data);
+    if (validated.error) return json({ error: validated.error }, 400);
+
+    const service = validated.value;
+
+    try {
+      await env.DB.prepare(`
+        UPDATE services SET
+          title = ?, slug = ?, short_description = ?,
+          description = ?, image_url = ?, button_text = ?,
+          button_url = ?, status = ?, sort_order = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(
+        service.title,
+        service.slug,
+        service.short_description,
+        service.description,
+        service.image_url,
+        service.button_text,
+        service.button_url,
+        service.status,
+        service.sort_order,
+        id
+      ).run();
+
+      return json({
+        ok: true,
+        slug: service.slug,
+        message: "Service সফলভাবে আপডেট হয়েছে।"
+      });
+    } catch (error) {
+      console.error("UPDATE SERVICE ERROR", String(error));
+      return json({
+        error: "Service আপডেট করা যায়নি। Slug আগে থেকেই থাকতে পারে।"
+      }, 400);
+    }
+  }
+
+  // Our Services: Delete service
+  if (serviceUpdateMatch && method === "DELETE") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Service Delete করতে পারবেন।");
+    }
+
+    const id = decodeURIComponent(serviceUpdateMatch[1]);
+    const result = await env.DB.prepare(
+      "DELETE FROM services WHERE id = ?"
+    ).bind(id).run();
+
+    if (!result.meta?.changes) {
+      return json({ error: "Service not found" }, 404);
+    }
+
+    return json({
+      ok: true,
+      message: "Service সফলভাবে Delete হয়েছে।"
+    });
+  }
+
+  // =====================================
+  // ARTICLE IMAGE: CLOUDINARY SIGNATURE
+  // Requires article_write permission.
+  // =====================================
+  if (path === "/api/article-image/sign" && method === "POST") {
+    if (!can(admin, env, "article_write")) {
+      return forbidden("আপনার Article Image Upload করার অনুমতি নেই।");
+    }
+
+    const config = await cloudinaryConfig(env);
+
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/articles";
+    const params = {
+      folder,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // =====================================
+  // WRITER PROFILE PHOTO: CLOUDINARY SIGN
+  // Requires writer_profile_edit permission.
+  // =====================================
+  if (path === "/api/profile-photo/sign" && method === "POST") {
+    if (!can(admin, env, "writer_profile_edit")) {
+      return forbidden("আপনার Writer Profile Photo Upload করার অনুমতি নেই।");
+    }
+
+    const config = await cloudinaryConfig(env);
+
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/writers";
+    const params = {
+      folder,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // Main Admin: Cloudinary upload signature
+  if (path === "/api/hero-slides/sign" && method === "POST") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Hero Image Upload করতে পারবেন।");
+    }
+
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/hero";
+    const params = { folder, timestamp: String(timestamp) };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url:
+        `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // Save uploaded Cloudinary image information
+  if (path === "/api/hero-slides" && method === "POST") {
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const data = await body(req);
+    const imageUrl = String(data.image_url || "").trim();
+    const publicId = String(data.object_key || "").trim();
+    const altText = String(data.alt_text || "").trim().slice(0, 200);
+
+    const expectedPrefix =
+      `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+
+    if (
+      !imageUrl.startsWith(expectedPrefix) ||
+      !publicId ||
+      publicId.length > 300
+    ) {
+      return json({ error: "Invalid Cloudinary image information." }, 400);
+    }
+
+    const last = await env.DB.prepare(`
+      SELECT COALESCE(MAX(sort_order), -1) AS last_order
+      FROM hero_slides
+    `).first();
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO hero_slides (
+        id, image_url, object_key, alt_text, sort_order, active
+      )
+      VALUES (?, ?, ?, ?, ?, 1)
+    `).bind(
+      id,
+      imageUrl,
+      publicId,
+      altText,
+      Number(last?.last_order || 0) + 1
+    ).run();
+
+    return json({
+      ok: true,
+      id,
+      message: "Hero Image সফলভাবে সংরক্ষণ হয়েছে।"
+    }, 201);
+  }
+
+  // Update slider order and active status
+  if (path === "/api/hero-slides/order" && method === "PUT") {
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const data = await body(req);
+    const slides = data.slides;
+
+    if (!Array.isArray(slides) || slides.length > 50) {
+      return json({ error: "Invalid slider order." }, 400);
+    }
+
+    const statements = [];
+
+    for (let i = 0; i < slides.length; i++) {
+      const slide = slides[i];
+      if (!slide || typeof slide.id !== "string") continue;
+
+      statements.push(env.DB.prepare(`
+        UPDATE hero_slides
+        SET sort_order = ?, active = ?
+        WHERE id = ?
+      `).bind(i, slide.active === false ? 0 : 1, slide.id));
+    }
+
+    if (statements.length) await env.DB.batch(statements);
+    return json({ ok: true });
+  }
+
+  // Generate Cloudinary deletion signature
+  const heroDeleteSignMatch = path.match(
+    /^\/api\/hero-slides\/([^/]+)\/delete-sign$/
+  );
+
+  if (heroDeleteSignMatch && method === "POST") {
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({
+        error: "Cloudinary configuration is incomplete.",
+        missing: config.missing
+      }, 500);
+    }
+
+    const id = decodeURIComponent(heroDeleteSignMatch[1]);
+    const slide = await env.DB.prepare(`
+      SELECT object_key FROM hero_slides WHERE id = ?
+    `).bind(id).first();
+
+    if (!slide) return json({ error: "Hero Image not found." }, 404);
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const params = {
+      public_id: slide.object_key,
+      timestamp: String(timestamp)
+    };
+
+    const signature = await cloudinarySignature(
+      params,
+      env.CLOUDINARY_API_SECRET
+    );
+
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      public_id: slide.object_key,
+      timestamp,
+      signature
+    });
+  }
+
+  // Remove slider record after Cloudinary deletion
+  const heroDeleteMatch = path.match(/^\/api\/hero-slides\/([^/]+)$/);
+
+  if (heroDeleteMatch && method === "DELETE") {
+    if (!isMainAdmin(admin, env)) return forbidden();
+
+    const id = decodeURIComponent(heroDeleteMatch[1]);
+
+    await env.DB.prepare(
+      "DELETE FROM hero_slides WHERE id = ?"
+    ).bind(id).run();
+
+    return json({ ok: true });
+  }
+
+  // Reply to an approved comment
+  const commentReplyMatch = path.match(/^\/api\/comments\/([^/]+)\/replies$/);
+
+  if (commentReplyMatch && method === "POST") {
+    const commentId = decodeURIComponent(commentReplyMatch[1]);
+    const data = await body(req);
+    const reply = String(data.reply || "").trim();
+
+    if (!reply) return json({ error: "Reply লিখুন।" }, 400);
+    if (reply.length > 3000) {
+      return json({ error: "Reply সর্বোচ্চ ৩০০০ অক্ষরের হতে পারবে।" }, 400);
+    }
+
+    const comment = await env.DB.prepare(`
+      SELECT
+        comments.id,
+        comments.post_id,
+        comments.status,
+        posts.slug,
+        posts.status AS post_status,
+        posts.author_id,
+        posts.author_name,
+        post_author.is_active AS author_is_active
+      FROM comments
+      JOIN posts ON posts.id = comments.post_id
+      LEFT JOIN users post_author ON post_author.id = posts.author_id
+      WHERE comments.id = ?
+    `).bind(commentId).first();
+
+    if (!comment) return json({ error: "Comment not found" }, 404);
+
+    if (
+      comment.status !== "approved" ||
+      comment.post_status !== "published" ||
+      (comment.author_id && Number(comment.author_is_active) !== 1)
+    ) {
+      return json({ error: "এই Comment-এ Reply দেওয়া যাবে না।" }, 403);
+    }
+
+    const isAuthor = comment.author_id === admin.id;
+    const isMain = isMainAdmin(admin, env);
+    const hasReplyPermission = can(admin, env, "comment_reply");
+
+    if (!isMain && !isAuthor && !hasReplyPermission) {
+      return forbidden("আপনার Comment Reply দেওয়ার অনুমতি নেই।");
+    }
+
+    let displayName = admin.display_name || admin.email;
+
+    if (isMain && !isAuthor) {
+      displayName = "Main Admin";
+    } else if (isAuthor && comment.author_name) {
+      displayName = comment.author_name;
+    }
+
+    const id = randomId();
+
+    await env.DB.prepare(`
+      INSERT INTO comment_replies (
+        id, comment_id, post_id, user_id, name, reply
+      )
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(
+      id,
+      comment.id,
+      comment.post_id,
+      admin.id,
+      displayName,
+      reply
+    ).run();
+
+    await createNotification(env, {
+      eventKey: `reply:${id}`,
+      type: "reply",
+      title: "নতুন Comment Reply",
+      message: `${displayName}: ${reply}`.slice(0, 500),
+      url: `/article?slug=${encodeURIComponent(comment.slug)}#comments`
+    });
+
+    return json({
+      ok: true,
+      id,
+      message: "Reply সফলভাবে প্রকাশিত হয়েছে।"
+    }, 201);
+  }
+
+  // Dashboard statistics
+  if (path === "/api/stats" && method === "GET") {
+    if (!can(admin, env, "dashboard_view")) return forbidden();
+
+    const [
+      posts,
+      published,
+      views,
+      visitors,
+      recent,
+      pendingComments,
+      reviews
+    ] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS n FROM posts").first(),
+      env.DB.prepare(`
+        SELECT COUNT(*) AS n
+        FROM posts p
+        LEFT JOIN users u ON u.id = p.author_id
+        WHERE p.status = 'published'
+          AND (p.author_id IS NULL OR u.is_active = 1)
+      `).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM page_views").first(),
+      env.DB.prepare("SELECT COUNT(DISTINCT visitor_id) AS n FROM page_views").first(),
+      env.DB.prepare(`
+        SELECT id, title_bn, slug, views, status, created_at
+        FROM posts ORDER BY created_at DESC LIMIT 5
+      `).all(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM comments WHERE status = 'pending'").first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM reviews").first()
+    ]);
+
+    return json({
+      posts: posts.n,
+      published: published.n,
+      views: views.n,
+      visitors: visitors.n,
+      pending_comments: pendingComments.n,
+      reviews: reviews.n,
+      recent: recent.results || []
+    });
+  }
+
+  // List comments
+  if (path === "/api/comments" && method === "GET") {
+    if (!can(admin, env, "comments_view")) return forbidden();
+
+    const status = url.searchParams.get("status") || "pending";
+    let rows;
+
+    if (status === "all") {
+      rows = await env.DB.prepare(`
+        SELECT comments.*, posts.title_bn, posts.slug
+        FROM comments
+        JOIN posts ON posts.id = comments.post_id
+        ORDER BY comments.created_at DESC LIMIT 200
+      `).all();
+    } else {
+      rows = await env.DB.prepare(`
+        SELECT comments.*, posts.title_bn, posts.slug
+        FROM comments
+        JOIN posts ON posts.id = comments.post_id
+        WHERE comments.status = ?
+        ORDER BY comments.created_at DESC LIMIT 200
+      `).bind(status === "approved" ? "approved" : "pending").all();
+    }
+
+    return json({ comments: rows.results || [] });
+  }
+
+  // Approve or reject comment
+  const commentActionMatch = path.match(
+    /^\/api\/comments\/([^/]+)\/(approve|reject)$/
+  );
+
+  if (commentActionMatch && method === "POST") {
+    if (!can(admin, env, "comments_moderate")) return forbidden();
+
+    const id = decodeURIComponent(commentActionMatch[1]);
+    const status = commentActionMatch[2] === "approve"
+      ? "approved"
+      : "rejected";
+
+    await env.DB.prepare(`
+      UPDATE comments SET status = ? WHERE id = ?
+    `).bind(status, id).run();
+
+    return json({ ok: true, status });
+  }
+
+  // Delete comment
+  const commentDeleteMatch = path.match(/^\/api\/comments\/([^/]+)$/);
+
+  if (commentDeleteMatch && method === "DELETE") {
+    if (!can(admin, env, "comments_delete")) return forbidden();
+
+    const id = decodeURIComponent(commentDeleteMatch[1]);
+    await env.DB.prepare(
+      "DELETE FROM comments WHERE id = ?"
+    ).bind(id).run();
+
+    return json({ ok: true });
+  }
+
+  // List reviews
+  if (path === "/api/reviews" && method === "GET") {
+    if (!can(admin, env, "reviews_view")) return forbidden();
+
+    const rows = await env.DB.prepare(`
+      SELECT reviews.*, posts.title_bn, posts.slug
+      FROM reviews
+      JOIN posts ON posts.id = reviews.post_id
+      ORDER BY reviews.created_at DESC LIMIT 200
+    `).all();
+
+    return json({ reviews: rows.results || [] });
+  }
+
+  // Delete review
+  const reviewDeleteMatch = path.match(/^\/api\/reviews\/([^/]+)$/);
+
+  if (reviewDeleteMatch && method === "DELETE") {
+    if (!can(admin, env, "reviews_delete")) return forbidden();
+
+    const id = decodeURIComponent(reviewDeleteMatch[1]);
+    await env.DB.prepare(
+      "DELETE FROM reviews WHERE id = ?"
+    ).bind(id).run();
+
+    return json({ ok: true });
+  }
+
+  // Create post
+  if (path === "/api/posts" && method === "POST") {
+    if (!can(admin, env, "article_write")) return forbidden();
+
+    const p = await body(req);
+    const id = randomId();
+
+    const slug = String(
+      p.slug || p.title_bn || p.title_en || id
+    )
+      .toLowerCase()
+      .trim()
+      .replace(/[^\p{L}\p{N}-]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || id.slice(0, 8);
+
+    const status =
+      p.status === "published" && can(admin, env, "article_publish")
+        ? "published"
+        : "draft";
+
+    try {
+      await env.DB.prepare(`
+        INSERT INTO posts (
+          id, title_bn, title_en, slug,
+          excerpt_bn, excerpt_en,
+          body_bn, body_en, image,
+          author_name, category, tags, status, author_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        id,
+        p.title_bn || "নতুন পোস্ট",
+        p.title_en || "",
+        slug,
+        p.excerpt_bn || "",
+        p.excerpt_en || "",
+        p.body_bn || "",
+        p.body_en || "",
+        p.image || "",
+        String(p.author_name || admin.display_name || "").trim().slice(0, 100),
+        p.category || "সাধারণ",
+        p.tags || "",
+        status,
+        admin.id
+      ).run();
+
+      if (status === "published") {
+        await createNotification(env, {
+          eventKey: `article:${id}`,
+          type: "article",
+          title: "নতুন Article প্রকাশিত হয়েছে",
+          message: String(p.title_bn || p.title_en || "নতুন Article").slice(0, 500),
+          url: `/article?slug=${encodeURIComponent(slug)}`
+        });
+      }
+
+      return json({ ok: true, id, slug, status });
+    } catch (error) {
+      console.error("CREATE POST ERROR", String(error));
+      return json({
+        error: "এই slug আগে থেকেই আছে অথবা তথ্য অসম্পূর্ণ।"
+      }, 400);
+    }
+  }
+
+  // Update post
+  if (path.startsWith("/api/posts/") && method === "PUT") {
+    const id = decodeURIComponent(path.split("/").pop());
+
+    const existing = await env.DB.prepare(
+      "SELECT id, author_id, status, slug FROM posts WHERE id = ?"
+    ).bind(id).first();
+
+    if (!existing) return json({ error: "Post not found" }, 404);
+
+    const ownsPost = existing.author_id === admin.id;
+    const canEdit =
+      can(admin, env, "article_edit_all") ||
+      (ownsPost && can(admin, env, "article_write"));
+
+    if (!canEdit) {
+      return forbidden("আপনি শুধু নিজের আর্টিকেল সম্পাদনা করতে পারবেন।");
+    }
+
+    const p = await body(req);
+    let status = existing.status;
+
+    if (p.status === "published") {
+      if (can(admin, env, "article_publish")) status = "published";
+    } else if (p.status === "draft") {
+      status = "draft";
+    }
+
+    try {
+      await env.DB.prepare(`
+        UPDATE posts SET
+          title_bn = ?, title_en = ?, slug = ?,
+          excerpt_bn = ?, excerpt_en = ?,
+          body_bn = ?, body_en = ?, image = ?,
+          author_name = ?, category = ?, tags = ?,
+          status = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(
+        p.title_bn || "",
+        p.title_en || "",
+        p.slug || "",
+        p.excerpt_bn || "",
+        p.excerpt_en || "",
+        p.body_bn || "",
+        p.body_en || "",
+        p.image || "",
+        String(p.author_name || "").trim().slice(0, 100),
+        p.category || "সাধারণ",
+        p.tags || "",
+        status,
+        id
+      ).run();
+
+      if (existing.status !== "published" && status === "published") {
+        await createNotification(env, {
+          eventKey: `article:${id}`,
+          type: "article",
+          title: "নতুন Article প্রকাশিত হয়েছে",
+          message: String(p.title_bn || p.title_en || "নতুন Article").slice(0, 500),
+          url: `/article?slug=${encodeURIComponent(p.slug || existing.slug || "")}`
+        });
+      }
+
+      return json({ ok: true, status });
+    } catch (error) {
+      console.error("UPDATE POST ERROR", String(error));
+      return json({
+        error: "আর্টিকেল আপডেট করা যায়নি। Slug আগে থেকেই থাকতে পারে।"
+      }, 400);
+    }
+  }
+
+  // Delete post
+  if (path.startsWith("/api/posts/") && method === "DELETE") {
+    if (!can(admin, env, "article_delete")) return forbidden();
+
+    const id = decodeURIComponent(path.split("/").pop());
+    await env.DB.prepare(
+      "DELETE FROM posts WHERE id = ?"
+    ).bind(id).run();
+
+    return json({ ok: true });
+  }
+
+  // List users
+  if (path === "/api/users" && method === "GET") {
+    if (!can(admin, env, "users_manage")) return forbidden();
+
+    const rows = await env.DB.prepare(`
+      SELECT
+        id,
+        email,
+        role,
+        permissions,
+        created_at,
+        display_name,
+        bio,
+        photo_url,
+        website_url,
+        is_active
+      FROM users
+      ORDER BY created_at
+    `).all();
+
+    return json({
+      users: (rows.results || []).map(user => ({
+        ...user,
+        permissions: getPermissions(user.permissions),
+        is_main_admin: isMainAdmin(user, env)
+      }))
+    });
+  }
+
+  // Create user
+  if (path === "/api/users" && method === "POST") {
+    if (!can(admin, env, "users_manage")) return forbidden();
+
+    const p = await body(req);
+    const email = String(p.email || "").trim().toLowerCase();
+    const password = String(p.password || "");
+
+    if (!email || password.length < 10) {
+      return json({
+        error: "ইমেইল ও কমপক্ষে ১০ অক্ষরের পাসওয়ার্ড দিন।"
+      }, 400);
+    }
+
+    const role =
+      isMainAdmin(admin, env) && p.role === "admin"
+        ? "admin"
+        : "editor";
+
+    try {
+      const stored = await passwordHash(password, randomId());
+      const userId = randomId();
+
+      await env.DB.prepare(`
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES (?, ?, ?, ?)
+      `).bind(userId, email, stored, role).run();
+
+      await createNotification(env, {
+        eventKey: `account:${userId}`,
+        type: "account",
+        title: "নতুন Account",
+        message: `${email} ReadOn-এ যুক্ত হয়েছেন।`,
+        url: "/admin.html"
+      });
+
+      return json({ ok: true, user_id: userId });
+    } catch (error) {
+      console.error("CREATE USER ERROR", String(error));
+      return json({
+        error: "এই ইমেইলটি আগে থেকেই আছে অথবা User তৈরি করা যায়নি।"
+      }, 400);
+    }
+  }
+
+  // Main Admin only: edit another user's writer profile
+  const writerProfileMatch = path.match(
+    /^\/api\/users\/([^/]+)\/profile$/
+  );
+
+  if (writerProfileMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden(
+        "শুধু Main Admin অন্য User-এর Writer Profile পরিবর্তন করতে পারবেন।"
+      );
+    }
+
+    const targetId = decodeURIComponent(writerProfileMatch[1]);
+
+    const target = await env.DB.prepare(`
+      SELECT id, email FROM users WHERE id = ?
+    `).bind(targetId).first();
+
+    if (!target) {
+      return json({ error: "User not found" }, 404);
+    }
+
+    if (isMainAdmin(target, env)) {
+      return forbidden(
+        "Main Admin-এর Writer Profile এই জায়গা থেকে পরিবর্তন করা যাবে না।"
+      );
+    }
+
+    const data = await body(req);
+
+    const displayName = String(data.display_name || "").trim();
+    const bioText = String(data.bio || "").trim();
+    const photoUrl = String(data.photo_url || "").trim();
+    const websiteUrl = String(data.website_url || "").trim();
+
+    if (!displayName || displayName.length > 100) {
+      return json({
+        error: "Display Name দিতে হবে (সর্বোচ্চ ১০০ অক্ষরের)।"
+      }, 400);
+    }
+
+    if (bioText.length > 2000) {
+      return json({
+        error: "Bio সর্বোচ্চ ২০০০ অক্ষরের হতে পারবে।"
+      }, 400);
+    }
+
+    if (
+      photoUrl.length > 1000 ||
+      websiteUrl.length > 1000 ||
+      !validHttpUrl(photoUrl) ||
+      !validHttpUrl(websiteUrl)
+    ) {
+      return json({
+        error: "সঠিক Photo URL অথবা Website URL দিন।"
+      }, 400);
+    }
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET
+        display_name = ?,
+        bio = ?,
+        photo_url = ?,
+        website_url = ?
+      WHERE id = ?
+    `).bind(
+      displayName,
+      bioText,
+      photoUrl,
+      websiteUrl,
+      targetId
+    ).run();
+
+    return json({
+      ok: true,
+      message: "Writer Profile আপডেট হয়েছে।"
+    });
+  }
+
+  // Main Admin only: grant or revoke individual permissions
+  const permissionMatch = path.match(/^\/api\/users\/([^/]+)\/permissions$/);
+
+  if (permissionMatch && method === "PUT") {
+    if (!isMainAdmin(admin, env)) {
+      return forbidden("শুধু Main Admin Permission পরিবর্তন করতে পারবেন।");
+    }
+
+    const targetId = decodeURIComponent(permissionMatch[1]);
+
+    const target = await env.DB.prepare(
+      "SELECT id, email FROM users WHERE id = ?"
+    ).bind(targetId).first();
+
+    if (!target) return json({ error: "User not found" }, 404);
+
+    if (isMainAdmin(target, env)) {
+      return forbidden("Main Admin-এর Permission পরিবর্তন করা যাবে না।");
+    }
+
+    const data = await body(req);
+    const supplied = data.permissions;
+
+    if (
+      !supplied ||
+      typeof supplied !== "object" ||
+      Array.isArray(supplied)
+    ) {
+      return json({ error: "Invalid permissions data." }, 400);
+    }
+
+    const clean = {};
+    for (const key of PERMISSION_KEYS) {
+      if (supplied[key] === true) clean[key] = true;
+    }
+
+    await env.DB.prepare(
+      "UPDATE users SET permissions = ? WHERE id = ?"
+    ).bind(JSON.stringify(clean), targetId).run();
+
+    return json({ ok: true, permissions: clean });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+
+    // =====================================
+    // READON XML SITEMAP
+    // Homepage + Published Articles
+    // =====================================
+    if (url.pathname === "/sitemap.xml" && req.method === "GET") {
+      try {
+        const result = await env.DB.prepare(`
+          SELECT p.slug
+          FROM posts p
+          LEFT JOIN users u ON u.id = p.author_id
+          WHERE p.status = 'published'
+            AND (p.author_id IS NULL OR u.is_active = 1)
+          ORDER BY p.created_at DESC
+        `).all();
+
+        const posts = result.results || [];
+
+        const xmlEscape = value =>
+          String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&apos;");
+
+        const urls = [
+          "https://readon.zoyelogy.net/",
+          ...posts
+            .filter(post => post.slug)
+            .map(post =>
+              `https://readon.zoyelogy.net/article?slug=${encodeURIComponent(post.slug)}`
+            )
+        ];
+
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(pageUrl => `  <url>
+    <loc>${xmlEscape(pageUrl)}</loc>
+  </url>`).join("\n")}
+</urlset>`;
+
+        return new Response(xml, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=3600"
+          }
+        });
+      } catch (error) {
+        console.error("SITEMAP ERROR:", String(error));
+
+        return new Response("Sitemap temporarily unavailable", {
+          status: 500,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8"
+          }
+        });
+      }
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await handleApi(req, env, url);
+      } catch (error) {
+        console.error("API ERROR", {
+          path: url.pathname,
+          method: req.method,
+          message: String(error),
+          stack: error?.stack
+        });
+
+        return json({ error: "Server error" }, 500);
+      }
+    }
+
+    return env.ASSETS.fetch(req);
+  }
+};
