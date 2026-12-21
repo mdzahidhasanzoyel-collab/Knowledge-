@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="bn">
 <head>
@@ -829,47 +830,67 @@ footer a:not(.brand){color:var(--readon-green)!important}
     "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
   })[char]);
 
+  let services=[];
+
   try{
     const response=await fetch("/api/services",{
       method:"GET",
+      cache:"no-store",
       headers:{"Accept":"application/json"}
     });
+
     if(!response.ok)throw new Error("Services API unavailable");
 
     const data=await response.json();
-    const services=Array.isArray(data)?data:(Array.isArray(data.services)?data.services:[]);
-
-    if(!services.length){
-      grid.innerHTML='<div class="services-empty">এখনো কোনো সেবা প্রকাশ করা হয়নি।</div>';
-      return;
-    }
-
-    grid.innerHTML=services.map(service=>{
-      const title=service.title||"Service";
-      const description=service.short_description||"";
-      const image=service.image_url||"";
-      const slug=service.slug||"";
-      const button=service.button_text||"বিস্তারিত দেখুন";
-
-      return `
-        <article class="service-card">
-          ${image?`<img src="${escapeHTML(image)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async">`:''}
-          <div class="service-card-content">
-            <h3>${escapeHTML(title)}</h3>
-            <p>${escapeHTML(description)}</p>
-            <a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">
-              ${escapeHTML(button)}
-              <i data-lucide="arrow-right"></i>
-            </a>
-          </div>
-        </article>
-      `;
-    }).join("");
-
-    if(window.lucide)window.lucide.createIcons({root:grid});
+    services=Array.isArray(data)
+      ?data
+      :(Array.isArray(data.services)?data.services:[]);
   }catch(error){
     console.error("Services loading error:",error);
-    grid.innerHTML='<div class="services-empty">সেবাগুলো এখন লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</div>';
+  }
+
+  const serviceCards=services.map(service=>{
+    const title=service.title||"Service";
+    const description=service.short_description||"";
+    const image=service.image_url||"";
+    const slug=service.slug||"";
+    const button=service.button_text||"বিস্তারিত দেখুন";
+
+    return `
+      <article class="service-card">
+        ${image?`<img src="${escapeHTML(image)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async">`:''}
+        <div class="service-card-content">
+          <h3>${escapeHTML(title)}</h3>
+          <p>${escapeHTML(description)}</p>
+          <a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">
+            ${escapeHTML(button)}
+            <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  const mistryCard=`
+    <article class="service-card">
+      <div class="service-card-content">
+        <div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px">
+          <i data-lucide="hammer" style="width:27px;height:27px"></i>
+        </div>
+        <h3>মিস্ত্রি লাগবে</h3>
+        <p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p>
+        <a class="service-card-link" href="/mistry-lagbe/">
+          সেবা নিন
+          <i data-lucide="arrow-right"></i>
+        </a>
+      </div>
+    </article>
+  `;
+
+  grid.innerHTML=serviceCards+mistryCard;
+
+  if(window.lucide){
+    window.lucide.createIcons({root:grid});
   }
 })();
 
