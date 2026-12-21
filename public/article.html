@@ -59,6 +59,9 @@ body{margin:0;background:#fff;color:#101713;font-family:'Hind Siliguri',sans-ser
 .article-wrap h1{color:#101713;font-size:clamp(30px,5vw,46px);line-height:1.45;margin:0 0 12px;font-weight:800}
 
 .article-meta{color:#59675e;font-size:13px;font-weight:600;margin-bottom:15px}
+.article-share-button{display:inline-flex;align-items:center;gap:8px;margin:0 0 20px;padding:10px 16px;border:1px solid #cfe5d5;border-radius:9px;background:#f1f8f3;color:var(--green);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.article-share-button:hover{background:#e5f4e9}
+.article-share-button svg{width:17px;height:17px}
 .author-line{display:flex;align-items:center;gap:11px;color:#101713;font-size:14px;font-weight:700;margin:0 0 20px;flex-wrap:wrap}
 .author-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--light);border:1px solid var(--line);flex-shrink:0}
 .author-avatar-placeholder{display:grid;place-items:center;color:var(--green);font-size:19px;font-weight:700}
@@ -360,6 +363,10 @@ ${esc(formatDate(post.created_at))} ·
 ${Number(post.views||0).toLocaleString(lang==="bn"?"bn-BD":"en-US")}
 ${lang==="bn"?"ভিউ":"views"}
 </div>
+<button type="button" class="article-share-button" id="articleShareButton">
+<span aria-hidden="true">↗</span>
+${lang==="bn"?"শেয়ার করুন":"Share article"}
+</button>
 ${renderAuthor()}
 <div class="article-rating-summary">
 <span class="stars">${stars(average)}</span>
@@ -406,12 +413,52 @@ ${lang==="bn"?"ReadOn — জ্ঞান ও অনুপ্রেরণার 
 </div>
 `;
 
+const articleShareButton=document.querySelector("#articleShareButton");
+if(articleShareButton){
+articleShareButton.addEventListener("click",()=>shareCurrentArticle(title));
+}
+
 setupRatingPicker();
 setupReviewForm();
 setupCommentForm();
 
 loadReviews();
 loadComments();
+}
+
+/* SHARE ARTICLE */
+async function shareCurrentArticle(title){
+const shareUrl=window.location.href;
+const shareTitle=title||"ReadOn";
+
+if(navigator.share){
+try{
+await navigator.share({title:shareTitle,text:shareTitle,url:shareUrl});
+return;
+}catch(error){
+if(error&&error.name==="AbortError")return;
+}
+}
+
+try{
+if(navigator.clipboard&&window.isSecureContext){
+await navigator.clipboard.writeText(shareUrl);
+}else{
+const field=document.createElement("textarea");
+field.value=shareUrl;
+field.setAttribute("readonly","");
+field.style.position="absolute";
+field.style.left="-9999px";
+document.body.appendChild(field);
+field.select();
+const copied=document.execCommand("copy");
+field.remove();
+if(!copied)throw new Error("Copy failed");
+}
+alert(lang==="bn"?"লেখার লিংক কপি হয়েছে।":"Article link copied.");
+}catch(error){
+window.prompt(lang==="bn"?"লেখার লিংক কপি করুন:":"Copy article link:",shareUrl);
+}
 }
 
 /* RATING PICKER */
