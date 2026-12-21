@@ -1,13 +1,16 @@
+
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mistry-lagbe-api",
   "main": "./worker/index.js",
   "compatibility_date": "2025-12-01",
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "mistry-lagbe-db",
-    "database_id": "REPLACE_WITH_MISTRY_D1_ID"
-  }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mistry-lagbe-db",
+      "database_id": "8fe0fc1e-0fd4-4237-8056-d5408ab8aeee"
+    }
+  ],
   "vars": {
     "APP_ORIGIN": "https://readon.zoyelogy.net"
   },
