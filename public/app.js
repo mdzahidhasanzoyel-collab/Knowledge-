@@ -200,6 +200,15 @@ function injectReactionStyles() {
       cursor:wait;
     }
 
+    .readon-share-button{
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      margin:10px 0 0 8px;padding:9px 14px;border:1px solid #cfe5d5;
+      border-radius:9px;background:#f1f8f3;color:#16845b;font:600 13px inherit;
+      cursor:pointer;
+    }
+    .readon-share-button svg{width:16px;height:16px}
+    .readon-share-button:hover{background:#e5f4e9}
+
     @media(max-width:480px){
       .readon-reactions{
         gap:3px;
@@ -625,6 +634,15 @@ function renderPosts(query = "") {
             ${lang === "bn" ? "বিস্তারিত পড়ুন" : "Read article"}
             <i data-lucide="arrow-up-right"></i>
           </a>
+          <button
+            type="button"
+            class="readon-share-button"
+            data-share-url="/article?slug=${encodeURIComponent(post.slug || "")}" 
+            data-share-title="${esc(title || "ReadOn") }"
+          >
+            <i data-lucide="share-2"></i>
+            ${lang === "bn" ? "শেয়ার করুন" : "Share"}
+          </button>
         </div>
       </article>
     `;
@@ -637,9 +655,50 @@ function renderPosts(query = "") {
   }
 }
 
-/* Reaction click handling */
+/* Share article */
+async function shareReadOnArticle(title, url) {
+  const shareUrl = new URL(url, window.location.origin).href;
+  const shareTitle = title || "ReadOn";
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: shareTitle, text: shareTitle, url: shareUrl });
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+    }
+  }
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(shareUrl);
+    } else {
+      const field = document.createElement("textarea");
+      field.value = shareUrl;
+      field.setAttribute("readonly", "");
+      field.style.position = "absolute";
+      field.style.left = "-9999px";
+      document.body.appendChild(field);
+      field.select();
+      const copied = document.execCommand("copy");
+      field.remove();
+      if (!copied) throw new Error("Copy failed");
+    }
+    alert(lang === "bn" ? "লেখার লিংক কপি হয়েছে।" : "Article link copied.");
+  } catch (error) {
+    window.prompt(lang === "bn" ? "লেখার লিংক কপি করুন:" : "Copy article link:", shareUrl);
+  }
+}
+
+/* Reaction and share click handling */
 if (grid) {
   grid.addEventListener("click", event => {
+    const shareButton = event.target.closest("[data-share-url]");
+    if (shareButton && grid.contains(shareButton)) {
+      shareReadOnArticle(shareButton.dataset.shareTitle, shareButton.dataset.shareUrl);
+      return;
+    }
+
     const button = event.target.closest("[data-reaction]");
     if (!button || !grid.contains(button)) return;
 
