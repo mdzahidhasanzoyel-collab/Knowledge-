@@ -1,60 +1,42 @@
-# Knowledge — Professional Blog (Cloudflare Worker + D1)
+# Mistry Lagbe — ReadOn Our Services Add-on
 
-এই প্রজেক্টে আছে বাংলা ডিফল্ট UI, English toggle, responsive blog, secure admin login, post editor, draft/publish, user roles, post views এবং visitor/page-view analytics।
+Mistry Lagbe is a separate marketplace module that lives under the ReadOn domain. It has its own Worker, D1 database, authentication/session cookies, migrations, and Cloudinary configuration. It does not modify ReadOn's existing Worker or `knowledge-db`.
 
-## গুরুত্বপূর্ণ নিরাপত্তা
-Admin password source code-এ রাখা হয়নি। Cloudflare Worker-এর encrypted Secret হিসেবে সেট করতে হবে। প্রথমবারের Admin setup-এ এই project-এর জন্য আপনার নির্ধারিত credentials ব্যবহার করুন:
-- Email: `admin@knowlage.com`
-- Password: `knowledge26`
+## URL plan
+- Public app: `https://readon.zoyelogy.net/mistry-lagbe/`
+- API: `https://readon.zoyelogy.net/mistry-api/*`
+- Admin: `https://readon.zoyelogy.net/mistry-lagbe/admin.html`
 
-এগুলো Cloudflare Worker secrets হিসেবে সেট করুন। অন্য কাউকে দেবেন না এবং পরে শক্তিশালী পাসওয়ার্ডে পরিবর্তন করুন।
+## Important deployment architecture
+The existing ReadOn Worker serves the `public/` directory. Copy this package's `public/mistry-lagbe/` directory into the existing repository's `public/mistry-lagbe/`. The Mistry Worker is deployed separately and handles only `/mistry-api/*`. Configure that route in Cloudflare for `readon.zoyelogy.net` and point it to the new `mistry-lagbe-api` Worker. Do not edit ReadOn's `wrangler.jsonc`, `index.js`, or `knowledge-db` for this API separation.
 
-## Deploy করার ধাপ
+## Deploy the API Worker
+1. Create a new Cloudflare D1 database named `mistry-lagbe-db`.
+2. Run `migrations/0001_init.sql` against that database.
+3. In `worker/wrangler.jsonc`, replace `REPLACE_WITH_MISTRY_D1_ID` with the new D1 ID.
+4. From this package folder, run `cd worker && npm install && npx wrangler deploy`.
+5. Set secrets on the new Worker: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Never put the Cloudinary API secret in browser code. If OTP is enabled, also set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER`.
+6. Add the Cloudflare route `readon.zoyelogy.net/mistry-api/*` to the new `mistry-lagbe-api` Worker.
+7. Copy `public/mistry-lagbe/` into ReadOn's existing `public/` directory and deploy the existing ReadOn Worker normally.
 
-### 1) GitHub
-1. ZIP extract করুন।
-2. সব ফাইল GitHub-এর একটি নতুন repository-তে upload করুন (folder structure ঠিক রাখবেন)।
-3. GitHub repository-টি Cloudflare-এ connect করুন।
+## First admin
+The first admin account is bootstrapped from Worker secrets. Set a unique strong `ADMIN_PASSWORD` before deploying. Sign in at `/mistry-lagbe/admin.html`.
 
-### 2) Cloudflare D1 Database
-1. Cloudflare Dashboard → Workers & Pages → D1 SQL Database → Create database.
-2. Database name দিন `knowledge-db`.
-3. তৈরি হলে Database ID copy করুন।
-4. GitHub project-এর `wrangler.jsonc` ফাইলে `REPLACE_WITH_YOUR_D1_DATABASE_ID`-এর জায়গায় আসল ID বসান।
-5. `Settings` / `Bindings` থেকে Worker-এর D1 binding name `DB` এবং database `knowledge-db` যুক্ত আছে কি না নিশ্চিত করুন।
+## Verification switches
+Admin settings control OTP, identity/NID, skill evidence, and work-photo evidence independently. A disabled check is not required. A user is marked verified only after all currently enabled checks have been approved. OTP delivery is integrated through Twilio when configured; until all three Twilio secrets are set, do not enable OTP in production. The API exposes the verification state and secure upload-signature endpoint, but production SMS delivery and private-document review storage require provider configuration.
 
-### 3) Worker secrets
-Cloudflare Worker → Settings → Variables and Secrets → Add secret:
-- `ADMIN_EMAIL` = `admin@knowlage.com`
-- `ADMIN_PASSWORD` = `knowledge26`
+## Cloudinary
+Create a separate Cloudinary environment for Mistry Lagbe. Suggested folders: `mistry-lagbe/profiles`, `mistry-lagbe/work-photos`, `mistry-lagbe/work-videos`, `mistry-lagbe/verification`, `mistry-lagbe/banners`. Verification assets must be uploaded as authenticated/private assets and must never be exposed through public profile URLs.
 
-Secret হিসেবে সংরক্ষণ করুন, সাধারণ variable নয়।
+## Scope
+This is the initial deployable foundation: registration/login for customer and Mistry, public Mistry directory/profile, service-area and category fields, booking requests, review records, admin verification queue/settings, and Cloudinary signed upload parameters. Payment collection, maps/geocoding, automated SMS, and push notifications require external provider credentials and are not represented as working until those integrations are configured.
 
-### 4) Database table তৈরি
-Cloudflare Dashboard → D1 → `knowledge-db` → Console-এ `migrations/0001_init.sql` ফাইলের সম্পূর্ণ SQL paste করে Execute করুন। একবারই চালাতে হবে।
+## ReadOn-এর Our Services-এ কার্ড যোগ
+1. বর্তমান ReadOn Admin (`https://readon.zoyelogy.net/admin.html`) খুলুন।
+2. **Our Services** পেজে নতুন Service যোগ করুন।
+3. Title: `মিস্ত্রি লাগবে — Mistry Lagbe` দিন। Description-এ সার্ভিসের সংক্ষিপ্ত বিবরণ লিখুন।
+4. Button URL হিসেবে `https://readon.zoyelogy.net/mistry-lagbe/` দিন এবং Button Text `মিস্ত্রি খুঁজুন` দিন।
+5. Publish/Save করুন। ReadOn-এর বর্তমান homepage dynamic Our Services API থেকে কার্ডটি দেখাবে।
 
-### 5) Deploy
-Cloudflare Worker deploy করুন। Build command দরকার নেই; `wrangler.jsonc` ও `src/index.js` project-এর deploy configuration।
-প্রথম deploy-এর পর `https://YOUR-WORKER.workers.dev/admin.html` খুলুন।
-- Email ও Password লিখুন।
-- **First-time setup** একবার চাপুন।
-- তারপর **Sign in** চাপুন।
-
-Setup সফল হলে আর নতুন করে Admin setup করা যাবে না। এরপর website-এর `/` address খুলুন।
-
-## Features
-- Home page, article cards, search, category display
-- বাংলা/English UI switch
-- বাংলা ও English title, excerpt ও body
-- Admin dashboard: total page views, unique browser visitor IDs, article count
-- Post create/edit/delete, draft/publish
-- Admin/Editor account creation
-- Each published article view count
-
-## সীমাবদ্ধতা / নোট
-- Visitor analytics cookie-ভিত্তিক unique browser ID ব্যবহার করে; এটি ব্যক্তিকে নিশ্চিতভাবে শনাক্ত করে না। একই ব্যক্তি ভিন্ন browser/device ব্যবহার করলে আলাদা visitor হিসেবে গণনা হতে পারে।
-- Article body plain text হিসেবে দেখানো হয়; HTML execute করা হয় না।
-- User role সংরক্ষিত হয়, তবে এই starter version-এ Admin ও Editor-এর permission আলাদা করে সীমাবদ্ধ করা হয়নি। Editor-কে trusted user হিসেবে দিন।
-- Image URL ব্যবহার করতে হবে; সরাসরি image upload/storage এখনো যুক্ত নয়।
-- Google Fonts ও Lucide icons-এর জন্য internet connection প্রয়োজন।
-- প্রথমবার deploy-এর আগে D1 binding, database ID, secrets এবং SQL migration অবশ্যই ঠিকভাবে configure করতে হবে।
+## যাচাই ও পরীক্ষার সীমা
+এই প্যাকেজে SQL migration স্থানীয় SQLite দিয়ে syntax/DDL হিসেবে পরীক্ষা করা হয়েছে এবং Worker/Frontend JavaScript syntax check করা হয়েছে। Cloudflare D1/Worker, Twilio SMS এবং Cloudinary credentials-সহ live end-to-end deployment এখানে চালানো হয়নি। Deploy করার পর test account দিয়ে registration, OTP, private document preview, booking state transitions ও admin permissions যাচাই করা আবশ্যক।

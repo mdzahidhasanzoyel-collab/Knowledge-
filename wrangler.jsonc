@@ -1,36 +1,13 @@
-
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "readon",
+  "name": "mistry-lagbe-api",
   "main": "./index.js",
   "compatibility_date": "2025-12-01",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "knowledge-db",
-      "database_id": "ec48c3d5-d45e-4474-88f7-7dbbfd129d34"
-    }
-  ],
-  "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1,
-    "logs": {
-      "enabled": true,
-      "invocation_logs": true,
-      "persist": true
-    },
-    "traces": {
-      "enabled": true,
-      "persist": true
-    },
-    "issue_detection": {
-      "enabled": true
-    }
-  }
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "mistry-lagbe-db",
+    "database_id": "REPLACE_WITH_MISTRY_D1_ID"
+  }],
+  "vars": {"APP_ORIGIN":"https://readon.zoyelogy.net"},
+  "observability": {"enabled": true}
 }
