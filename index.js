@@ -1652,6 +1652,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         address,
         email,
         phone,
+        account_type,
         status,
         permissions,
         created_at,
