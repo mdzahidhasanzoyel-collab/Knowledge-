@@ -2783,15 +2783,27 @@ WHERE id = ? AND status = 'pending'
 }
 
 export default {
- if (url.pathname.startsWith("/api/")) {
-  try {
-    await ensureAccountTypeSchema(env);
-    return await handleApi(req, env, url);
+  async fetch(req, env) {
+    const url = new URL(req.url);
 
-    // =====================================
+    // API ROUTES
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        await ensureAccountTypeSchema(env);
+        return await handleApi(req, env, url);
+      } catch (error) {
+        console.error("API ERROR", {
+          path: url.pathname,
+          method: req.method,
+          message: String(error),
+          stack: error?.stack
+        });
+
+        return json({ error: "Server error" }, 500);
+      }
+    }
+
     // READON XML SITEMAP
-    // Homepage + Published Articles
-    // =====================================
     if (url.pathname === "/sitemap.xml" && req.method === "GET") {
       try {
         const result = await env.DB.prepare(`
@@ -2845,21 +2857,6 @@ ${urls.map(pageUrl => `  <url>
             "Content-Type": "text/plain; charset=utf-8"
           }
         });
-      }
-    }
-
-    if (url.pathname.startsWith("/api/")) {
-      try {
-        return await handleApi(req, env, url);
-      } catch (error) {
-        console.error("API ERROR", {
-          path: url.pathname,
-          method: req.method,
-          message: String(error),
-          stack: error?.stack
-        });
-
-        return json({ error: "Server error" }, 500);
       }
     }
 
