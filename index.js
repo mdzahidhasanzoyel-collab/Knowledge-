@@ -1731,16 +1731,17 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       await env.DB.batch([
         env.DB.prepare(`
           INSERT INTO users (
-            id,
-            email,
-            password_hash,
-            role,
-            permissions,
-            display_name
-          )
-          SELECT ?, email, password_hash, 'editor', ?, full_name
-          FROM registration_requests
-          WHERE id = ? AND status = 'pending'
+  id,
+  email,
+  password_hash,
+  role,
+  permissions,
+  display_name,
+  account_type
+)
+SELECT ?, email, password_hash, 'editor', ?, full_name, account_type
+FROM registration_requests
+WHERE id = ? AND status = 'pending'
         `).bind(
           userId,
           JSON.stringify(permissions),
