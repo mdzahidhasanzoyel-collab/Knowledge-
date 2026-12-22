@@ -795,14 +795,15 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         status
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-    `).bind(
+    ').bind(
       id,
       fullName,
       fatherName,
       address,
       email,
       phone,
-      storedPassword
+      storedPassword,
+      accountType
     ).run();
 
     return json({
