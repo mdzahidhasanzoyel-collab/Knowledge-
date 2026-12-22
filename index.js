@@ -795,7 +795,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         status
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-    ').bind(
+    `).bind(
       id,
       fullName,
       fatherName,
