@@ -230,6 +230,15 @@ function isMainAdmin(user, env) {
 function can(user, env, permission) {
   if (!user) return false;
   if (isMainAdmin(user, env)) return true;
+
+  if (
+    permission === "article_write" &&
+    user.account_type &&
+    user.account_type !== "writer"
+  ) {
+    return false;
+  }
+
   return getPermissions(user.permissions)[permission] === true;
 }
 
