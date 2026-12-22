@@ -257,10 +257,12 @@ async function auth(req, env) {
       users.role,
       users.permissions,
       users.display_name,
-      users.bio,
-      users.photo_url,
-      users.website_url,
-      users.is_active
+      users.display_name,
+users.bio,
+users.photo_url,
+users.website_url,
+users.account_type,
+users.is_active
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
