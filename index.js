@@ -1154,6 +1154,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         bio: user.bio || "",
         photo_url: user.photo_url || "",
         website_url: user.website_url || "",
+        account_type: user.account_type || "writer",
         permissions: user.permissions,
         is_main_admin: user.is_main_admin,
         can_edit_profile: can(user, env, "writer_profile_edit")
