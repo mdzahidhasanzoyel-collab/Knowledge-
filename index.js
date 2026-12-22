@@ -297,7 +297,27 @@ async function ensureRegistrationTable(env) {
     )
   `).run();
 }
+// Account Type Database Migration
+async function ensureAccountTypeSchema(env) {
+  await ensureRegistrationTable(env);
 
+  const tables = ["users", "registration_requests"];
+
+  for (const table of tables) {
+    const result = await env.DB
+      .prepare(`PRAGMA table_info(${table})`)
+      .all();
+
+    const columns = result.results || [];
+
+    if (!columns.some(column => column.name === "account_type")) {
+      await env.DB.prepare(`
+        ALTER TABLE ${table}
+        ADD COLUMN account_type TEXT NOT NULL DEFAULT 'writer'
+      `).run();
+    }
+  }
+}
 const cleanPost = p => ({
   id: p.id,
   title_bn: p.title_bn,
