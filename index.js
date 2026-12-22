@@ -976,6 +976,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         ON p.author_id = u.id AND p.status = 'published'
       WHERE
         u.is_active = 1
+    AND u.account_type = 'writer'
         AND (
           COALESCE(u.display_name, '') != ''
           OR EXISTS (
