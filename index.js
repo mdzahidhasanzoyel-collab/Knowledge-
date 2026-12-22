@@ -791,9 +791,10 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         email,
         phone,
         password_hash,
+        account_type,
         status
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
     `).bind(
       id,
       fullName,
