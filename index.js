@@ -1004,7 +1004,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       FROM users u
       LEFT JOIN posts p
         ON p.author_id = u.id AND p.status = 'published'
-      WHERE u.id = ? AND u.is_active = 1
+      WHERE u.id = ? AND u.is_active = 1 AND u.account_type = 'writer'
       GROUP BY u.id
     `).bind(id).first();
 
