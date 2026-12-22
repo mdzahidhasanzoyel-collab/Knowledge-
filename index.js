@@ -2771,8 +2771,10 @@ async function handleApi(req, env, url) {
 }
 
 export default {
-  async fetch(req, env) {
-    const url = new URL(req.url);
+ if (url.pathname.startsWith("/api/")) {
+  try {
+    await ensureAccountTypeSchema(env);
+    return await handleApi(req, env, url);
 
     // =====================================
     // READON XML SITEMAP
