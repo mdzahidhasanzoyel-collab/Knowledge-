@@ -694,7 +694,13 @@ async function handleApi(req, env, url) {
     await ensureRegistrationTable(env);
 
     const data = await body(req);
+const accountType = String(data.account_type || "writer")
+  .trim()
+  .toLowerCase();
 
+if (!["writer", "reader", "other"].includes(accountType)) {
+  return json({ error: "সঠিক Account Type নির্বাচন করুন।" }, 400);
+}
     const fullName = String(data.full_name || data.name || "").trim();
     const fatherName = String(data.father_name || "").trim();
     const address = String(data.address || "").trim();
