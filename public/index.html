@@ -777,128 +777,46 @@ footer a:not(.brand){color:var(--readon-green)!important}
 
 /* PUBLIC WRITER DIRECTORY */
 (async function loadPublicWriters(){
-  const grid=document.getElementById("writersGrid");
-  if(!grid)return;
-
-  const escapeHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
-  })[char]);
-
-  try{
-    const response=await fetch("/api/writers",{
-      method:"GET",cache:"no-store",
-      headers:{"Accept":"application/json"}
-    });
-    if(!response.ok)throw new Error("Writer API unavailable");
-
-    const data=await response.json();
-    const writers=Array.isArray(data)?data:(Array.isArray(data.writers)?data.writers:[]);
-
-    if(!writers.length){
-      grid.innerHTML='<div class="writers-empty">এখনো কোনো Writer Profile প্রকাশিত হয়নি।</div>';
-      return;
-    }
-
+  const grid=document.getElementById("writersGrid");if(!grid)return;
+  const escHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
+  const key="readon_public_writers_v1";
+  function render(writers){
+    if(!writers.length){grid.innerHTML='<div class="writers-empty">এখনো কোনো Writer Profile প্রকাশিত হয়নি।</div>';return;}
     grid.innerHTML=writers.map(writer=>{
-      const id=writer.id||"";
-      const name=writer.display_name||writer.name||writer.email||"Writer";
-      const bio=writer.bio||"";
-      const photo=writer.photo_url||"";
-
-      const photoHTML=photo
-        ?`<img class="writer-card-photo" src="${escapeHTML(photo)}" alt="${escapeHTML(name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;writer-card-placeholder&quot;><i data-lucide=&quot;user-round&quot;></i></div>'">`
-        :`<div class="writer-card-placeholder"><i data-lucide="user-round"></i></div>`;
-
-      return `
-        <article class="writer-card">
-          ${photoHTML}
-          <h3>${escapeHTML(name)}</h3>
-          <p>${escapeHTML(bio)}</p>
-          <a class="writer-card-link" href="/writer.html?id=${encodeURIComponent(id)}">প্রোফাইল দেখুন</a>
-        </article>
-      `;
+      const id=writer.id||"",name=writer.display_name||writer.name||writer.email||"Writer",bio=writer.bio||"",photo=writer.photo_url||"";
+      const image=photo?`<img class="writer-card-photo" src="${escHTML(photo)}" alt="${escHTML(name)}" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;writer-card-placeholder&quot;><i data-lucide=&quot;user-round&quot;></i></div>'">`:`<div class="writer-card-placeholder"><i data-lucide="user-round"></i></div>`;
+      return `<article class="writer-card">${image}<h3>${escHTML(name)}</h3><p>${escHTML(bio)}</p><a class="writer-card-link" href="/writer.html?id=${encodeURIComponent(id)}">প্রোফাইল দেখুন</a></article>`;
     }).join("");
-
     if(window.lucide)window.lucide.createIcons({root:grid});
-  }catch(error){
-    console.error("Writer directory error:",error);
-    grid.innerHTML='<div class="writers-empty">লেখকদের তথ্য এখন লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</div>';
   }
+  try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c&&Array.isArray(c.writers)&&Date.now()-c.savedAt<86400000)render(c.writers);}catch{}
+  try{const response=await fetch("/api/writers",{method:"GET",cache:"no-store",headers:{"Accept":"application/json"}});
+    if(!response.ok)throw new Error("Writer API unavailable");
+    const data=await response.json(),writers=Array.isArray(data)?data:(Array.isArray(data.writers)?data.writers:[]);
+    try{localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),writers}));}catch{}render(writers);
+  }catch(error){console.error("Writer directory error:",error);if(!grid.querySelector(".writer-card"))grid.innerHTML='<div class="writers-empty">লেখকদের তথ্য এখন লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</div>';}
 })();
 
 /* PUBLIC SERVICES */
 (async function loadPublicServices(){
-  const grid=document.getElementById("servicesGrid");
-  if(!grid)return;
-
-  const escapeHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
-  })[char]);
-
-  let services=[];
-
-  try{
-    const response=await fetch("/api/services",{
-      method:"GET",
-      cache:"no-store",
-      headers:{"Accept":"application/json"}
-    });
-
+  const grid=document.getElementById("servicesGrid");if(!grid)return;
+  const escHTML=value=>String(value||"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
+  const key="readon_public_services_v1";
+  function render(services){
+    const cards=services.map(service=>{
+      const title=service.title||"Service",description=service.short_description||"",image=service.image_url||"",slug=service.slug||"",button=service.button_text||"বিস্তারিত দেখুন";
+      return `<article class="service-card">${image?`<img src="${escHTML(image)}" alt="${escHTML(title)}" loading="lazy" decoding="async">`:''}<div class="service-card-content"><h3>${escHTML(title)}</h3><p>${escHTML(description)}</p><a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">${escHTML(button)} <i data-lucide="arrow-right"></i></a></div></article>`;
+    }).join("");
+    const mistry=`<article class="service-card"><div class="service-card-content"><div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px"><i data-lucide="hammer" style="width:27px;height:27px"></i></div><h3>মিস্ত্রি লাগবে</h3><p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p><a class="service-card-link" href="/mistry-lagbe/">সেবা নিন <i data-lucide="arrow-right"></i></a></div></article>`;
+    grid.innerHTML=cards+mistry;if(window.lucide)window.lucide.createIcons({root:grid});
+  }
+  try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c&&Array.isArray(c.services)&&Date.now()-c.savedAt<86400000)render(c.services);}catch{}
+  try{const response=await fetch("/api/services",{method:"GET",cache:"no-store",headers:{"Accept":"application/json"}});
     if(!response.ok)throw new Error("Services API unavailable");
-
-    const data=await response.json();
-    services=Array.isArray(data)
-      ?data
-      :(Array.isArray(data.services)?data.services:[]);
-  }catch(error){
-    console.error("Services loading error:",error);
-  }
-
-  const serviceCards=services.map(service=>{
-    const title=service.title||"Service";
-    const description=service.short_description||"";
-    const image=service.image_url||"";
-    const slug=service.slug||"";
-    const button=service.button_text||"বিস্তারিত দেখুন";
-
-    return `
-      <article class="service-card">
-        ${image?`<img src="${escapeHTML(image)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async">`:''}
-        <div class="service-card-content">
-          <h3>${escapeHTML(title)}</h3>
-          <p>${escapeHTML(description)}</p>
-          <a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">
-            ${escapeHTML(button)}
-            <i data-lucide="arrow-right"></i>
-          </a>
-        </div>
-      </article>
-    `;
-  }).join("");
-
-  const mistryCard=`
-    <article class="service-card">
-      <div class="service-card-content">
-        <div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px">
-          <i data-lucide="hammer" style="width:27px;height:27px"></i>
-        </div>
-        <h3>মিস্ত্রি লাগবে</h3>
-        <p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p>
-        <a class="service-card-link" href="/mistry-lagbe/">
-          সেবা নিন
-          <i data-lucide="arrow-right"></i>
-        </a>
-      </div>
-    </article>
-  `;
-
-  grid.innerHTML=serviceCards+mistryCard;
-
-  if(window.lucide){
-    window.lucide.createIcons({root:grid});
-  }
+    const data=await response.json(),services=Array.isArray(data)?data:(Array.isArray(data.services)?data.services:[]);
+    try{localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),services}));}catch{}render(services);
+  }catch(error){console.error("Services loading error:",error);}
 })();
-
 if(window.lucide)window.lucide.createIcons();
 </script>
 <script src="/account-type.js" defer></script>
