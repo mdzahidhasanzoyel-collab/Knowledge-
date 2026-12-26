@@ -1135,6 +1135,15 @@ function renderHeroSlides() {
 async function loadHeroSlides() {
   if (!heroSlider || !heroTrack) return;
 
+  const HERO_CACHE_KEY = "readon_hero_slides_v1";
+  try {
+    const cached = JSON.parse(localStorage.getItem(HERO_CACHE_KEY) || "null");
+    if (cached && Array.isArray(cached.slides) && Date.now() - cached.savedAt < 86400000) {
+      heroSlides = cached.slides;
+      renderHeroSlides();
+    }
+  } catch {}
+
   try {
     const response = await fetch("/api/hero-slides", {
       method: "GET",
@@ -1163,6 +1172,8 @@ async function loadHeroSlides() {
         const orderB = Number(b.sort_order ?? b.position ?? b.display_order ?? 0);
         return orderA - orderB;
       });
+
+    try { localStorage.setItem(HERO_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), slides: heroSlides })); } catch {}
 
     console.log("ReadOn hero slides loaded:", heroSlides.length);
     renderHeroSlides();
