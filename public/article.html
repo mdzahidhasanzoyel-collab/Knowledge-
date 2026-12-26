@@ -380,7 +380,7 @@ ${renderAuthor()}
 <span class="rating-number">${average.toFixed(1)}/5</span>
 <span class="rating-count">(${reviewCount} ${lang==="bn"?"টি রিভিউ":"reviews"})</span>
 </div>
-${imageUrl?`<img class="article-image" src="${esc(imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" onerror="this.style.display='none'">`:""}
+${imageUrl?`<img class="article-image" src="${esc(imageUrl)}" alt="${esc(title)}" loading="eager" fetchpriority="high" decoding="async" onerror="this.style.display='none'">`:""}
 <div class="article-body">${esc(articleBody||"")}</div>
 
 <section class="reader-section" id="reviewsSection">
