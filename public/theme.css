@@ -136,8 +136,11 @@ html[data-theme="dark"] .theme-toggle{
 }
 .post-card-title{
   min-height:2.9em;
-  display:flex;
-  align-items:center;
+  max-height:2.9em;
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
   overflow-wrap:anywhere;
 }
 .post-image{
@@ -203,9 +206,11 @@ html[data-theme="dark"] .theme-toggle{
 .writer-card h3{
   width:100%;
   min-height:2.8em;
-  display:flex;
-  align-items:center;
-  justify-content:center;
+  max-height:2.8em;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
   overflow-wrap:anywhere;
 }
 .writer-card p{
