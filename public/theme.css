@@ -1,0 +1,246 @@
+/* ReadOn public-site dark mode and consistent content cards */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --green:#43c98b;
+  --deep:#1f9b68;
+  --mint:#173a2a;
+  --ink:#edf5ef;
+  --muted:#a8b8ad;
+  --line:#294536;
+  --readon-black:#edf5ef;
+  --readon-green:#43c98b;
+  --readon-deep:#1f9b68;
+  --readon-light:#173a2a;
+  --readon-soft:#101d16;
+  --readon-line:#294536;
+  --readon-muted:#a8b8ad;
+}
+html[data-theme="dark"] body{
+  background:#0d1711!important;
+  color:#edf5ef!important;
+}
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] nav,
+html[data-theme="dark"] .section,
+html[data-theme="dark"] .writers-section,
+html[data-theme="dark"] .services-section,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .article-wrap,
+html[data-theme="dark"] .container{
+  background-color:#0d1711!important;
+  color:#edf5ef!important;
+}
+html[data-theme="dark"] .topbar{
+  border-color:#294536!important;
+}
+html[data-theme="dark"] .topbar .brand,
+html[data-theme="dark"] nav a,
+html[data-theme="dark"] .section h2,
+html[data-theme="dark"] .section h3,
+html[data-theme="dark"] .writer-card h3,
+html[data-theme="dark"] .post-card-title,
+html[data-theme="dark"] .post-content h3,
+html[data-theme="dark"] .about-band h2,
+html[data-theme="dark"] .article-wrap h1,
+html[data-theme="dark"] .article-wrap h2,
+html[data-theme="dark"] .article-wrap h3,
+html[data-theme="dark"] .profile-info h1,
+html[data-theme="dark"] .article-heading h2{
+  color:#edf5ef!important;
+}
+html[data-theme="dark"] .post-card,
+html[data-theme="dark"] .writer-card,
+html[data-theme="dark"] .service-card,
+html[data-theme="dark"] .profile-card,
+html[data-theme="dark"] .reader-section,
+html[data-theme="dark"] .reply-form,
+html[data-theme="dark"] .reply-item,
+html[data-theme="dark"] .comment-item,
+html[data-theme="dark"] .registration-dialog,
+html[data-theme="dark"] .search-box{
+  background:#14231a!important;
+  color:#edf5ef!important;
+  border-color:#294536!important;
+}
+html[data-theme="dark"] .post-content p,
+html[data-theme="dark"] .writer-card p,
+html[data-theme="dark"] .service-card p,
+html[data-theme="dark"] .profile-bio,
+html[data-theme="dark"] .post-excerpt,
+html[data-theme="dark"] .post-meta,
+html[data-theme="dark"] .reader-date,
+html[data-theme="dark"] .article-wrap p,
+html[data-theme="dark"] .article-wrap .muted,
+html[data-theme="dark"] .container p{
+  color:#b7c7bc!important;
+}
+html[data-theme="dark"] .post-image,
+html[data-theme="dark"] .writer-card-placeholder,
+html[data-theme="dark"] .about-band,
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .writers-empty{
+  background:#1a3023!important;
+  color:#a9e6c5!important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select{
+  background:#101d16!important;
+  color:#edf5ef!important;
+  border-color:#385744!important;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder{
+  color:#8da395!important;
+}
+html[data-theme="dark"] .lang-btn,
+html[data-theme="dark"] .admin-link,
+html[data-theme="dark"] .category-chip,
+html[data-theme="dark"] .readon-share-button{
+  background:#1a3023!important;
+  color:#b9f0d0!important;
+  border-color:#385744!important;
+}
+html[data-theme="dark"] .readon-reaction{
+  background:#14231a!important;
+  color:#b9f0d0!important;
+  border-color:#385744!important;
+}
+html[data-theme="dark"] .readon-reaction.is-selected{
+  background:#1d5037!important;
+  border-color:#43c98b!important;
+}
+html[data-theme="dark"] .about-band{
+  background:#14271b!important;
+}
+html[data-theme="dark"] footer{
+  border-color:#294536!important;
+}
+html[data-theme="dark"] .topbar nav a:hover,
+html[data-theme="dark"] a:not(.writer-card-link):not(.read-more):not(.service-card-link){
+  color:#72dba6;
+}
+html[data-theme="dark"] .theme-toggle{
+  background:#1a3023!important;
+  color:#d7f7e4!important;
+  border-color:#385744!important;
+}
+
+/* Keep article cards visually aligned */
+.posts-grid{align-items:stretch}
+.post-card{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  min-width:0;
+}
+.post-card-title{
+  min-height:2.9em;
+  display:flex;
+  align-items:center;
+  overflow-wrap:anywhere;
+}
+.post-image{
+  display:block;
+  width:100%;
+  aspect-ratio:16/10;
+  overflow:hidden;
+  flex:none;
+}
+.post-image img{
+  display:block;
+  width:100%;
+  height:100%;
+  aspect-ratio:16/10;
+  object-fit:cover;
+}
+.post-content{
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-width:0;
+}
+.post-content p{
+  min-height:5.1em;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:3;
+  overflow:hidden;
+}
+.post-meta{margin-top:auto}
+.post-author{
+  min-height:36px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.post-content .read-more{
+  min-height:40px;
+  justify-content:center;
+  margin-top:auto;
+}
+.post-content .readon-share-button{
+  width:100%;
+  min-height:40px;
+  margin:8px 0 0;
+}
+
+/* Writer cards: fixed image, text and action rhythm */
+.writers-grid{align-items:stretch}
+.writer-card{
+  height:100%;
+  min-height:310px;
+  min-width:0;
+}
+.writer-card-photo,
+.writer-card-placeholder{
+  width:88px;
+  height:88px;
+  min-width:88px;
+  flex:none;
+  object-fit:cover;
+}
+.writer-card h3{
+  width:100%;
+  min-height:2.8em;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow-wrap:anywhere;
+}
+.writer-card p{
+  width:100%;
+  min-height:5.1em;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:3;
+  overflow:hidden;
+}
+.writer-card-link{
+  width:min(100%,180px);
+  min-height:40px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:auto;
+}
+.theme-toggle{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:40px;
+  min-width:40px;
+  height:38px;
+  padding:0;
+  border:1px solid var(--line,#d5e3d9);
+  border-radius:9px;
+  background:#fff;
+  color:#17231d;
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+}
+@media(max-width:600px){
+  .theme-toggle{width:36px;min-width:36px;height:36px}
+  .writer-card{min-height:295px}
+}
