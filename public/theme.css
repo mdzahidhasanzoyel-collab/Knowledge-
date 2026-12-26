@@ -249,3 +249,43 @@ html[data-theme="dark"] .theme-toggle{
   .theme-toggle{width:36px;min-width:36px;height:36px}
   .writer-card{min-height:295px}
 }
+
+
+/* Dark-mode contrast corrections for article reading and reader interactions. */
+html[data-theme="dark"] .article-wrap,
+html[data-theme="dark"] .article-wrap *{border-color:#294536}
+html[data-theme="dark"] .article-wrap h1,
+html[data-theme="dark"] .article-wrap h2,
+html[data-theme="dark"] .article-wrap h3,
+html[data-theme="dark"] .article-wrap strong,
+html[data-theme="dark"] .article-wrap label,
+html[data-theme="dark"] .article-wrap .rating-number,
+html[data-theme="dark"] .article-wrap .reader-item strong{color:#f0f7f2!important}
+html[data-theme="dark"] .article-wrap,
+html[data-theme="dark"] .article-wrap .article-body,
+html[data-theme="dark"] .article-wrap .reader-item p,
+html[data-theme="dark"] .article-wrap .reply-item p,
+html[data-theme="dark"] .article-wrap .author-line,
+html[data-theme="dark"] .article-wrap .article-meta,
+html[data-theme="dark"] .article-wrap .section-description,
+html[data-theme="dark"] .article-wrap .reader-date,
+html[data-theme="dark"] .article-wrap .empty-message,
+html[data-theme="dark"] .article-wrap .article-footer{color:#d0ddd4!important}
+html[data-theme="dark"] .article-wrap .article-body{color:#e4eee7!important;font-weight:500!important}
+html[data-theme="dark"] .article-wrap .article-rating-summary,
+html[data-theme="dark"] .article-wrap .reader-form,
+html[data-theme="dark"] .article-wrap .reply-form,
+html[data-theme="dark"] .article-wrap .reply-item,
+html[data-theme="dark"] .article-wrap .reader-section,
+html[data-theme="dark"] .article-wrap .article-share-button{background:#14231a!important;color:#e4eee7!important;border-color:#345441!important}
+html[data-theme="dark"] .article-wrap input,
+html[data-theme="dark"] .article-wrap textarea{background:#0d1711!important;color:#f0f7f2!important;border-color:#45634f!important}
+html[data-theme="dark"] .article-wrap input::placeholder,
+html[data-theme="dark"] .article-wrap textarea::placeholder{color:#9cafa4!important}
+html[data-theme="dark"] .article-wrap .post-category{background:#1a3828!important;color:#8ce2b4!important}
+html[data-theme="dark"] .article-wrap .article-share-button,
+html[data-theme="dark"] .article-wrap .article-back,
+html[data-theme="dark"] .article-wrap .author-link,
+html[data-theme="dark"] .article-wrap .author-website,
+html[data-theme="dark"] .article-wrap .loading{color:#8ce2b4!important}
+html[data-theme="dark"] .theme-toggle svg{width:19px;height:19px;display:block}
