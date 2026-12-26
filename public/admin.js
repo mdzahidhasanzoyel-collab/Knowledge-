@@ -86,10 +86,20 @@ function uploadMessage(selector, message) {
   msg(selector, message);
 }
 
+// কিছু মোবাইল Gallery/File Picker ছবির MIME type ফাঁকা বা
+// application/octet-stream দেয়। সে ক্ষেত্রে ফাইলের extension যাচাই করা হয়।
+function isGalleryImageFile(file) {
+  if (!file) return false;
+  if (String(file.type || "").toLowerCase().startsWith("image/")) return true;
+
+  const extension = String(file.name || "").split(".").pop().toLowerCase();
+  return ["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp", "heic", "heif", "tif", "tiff"].includes(extension);
+}
+
 async function uploadImageToCloudinary(endpoint, file, onProgress) {
   if (!file) throw Error("প্রথমে Gallery থেকে একটি ছবি নির্বাচন করুন।");
 
-  if (!file.type || !file.type.startsWith("image/")) {
+  if (!isGalleryImageFile(file)) {
     throw Error("শুধু Image File Upload করা যাবে।");
   }
 
@@ -437,7 +447,7 @@ async function uploadProfilePhoto() {
     return;
   }
 
-  if (!file.type?.startsWith("image/")) {
+  if (!isGalleryImageFile(file)) {
     uploadMessage("#profilePhotoUploadMsg", "শুধু Image File Upload করা যাবে।");
     return;
   }
@@ -1479,65 +1489,21 @@ async function uploadHeroImage() {
     return;
   }
 
-  if (!file.type.startsWith("image/")) {
+  if (!isGalleryImageFile(file)) {
     heroMessage("শুধু Image File Upload করা যাবে।");
     return;
   }
 
-  // Client-side 10 MB limit রাখা হয়নি।
-
-  uploadButton.disabled = true;
-  heroMessage("Upload প্রস্তুত হচ্ছে...");
+  if (uploadButton) uploadButton.disabled = true;
 
   try {
-    const signed = await api("/api/hero-slides/sign", {
-      method: "POST",
-      body: JSON.stringify({})
-    });
+    heroMessage("Upload প্রস্তুত হচ্ছে...");
 
-    const uploadUrl = signed.upload_url;
-    const apiKey = signed.api_key || signed.apiKey;
-    const timestamp = signed.timestamp;
-    const folder = signed.folder;
-    const signature = signed.signature;
-
-    if (!uploadUrl || !apiKey || !timestamp || !signature) {
-      const missing = Array.isArray(signed.missing)
-        ? signed.missing.join(", ")
-        : "";
-
-      throw Error(
-        signed.error ||
-        (missing
-          ? "Backend configuration missing: " + missing
-          : "Upload signature response অসম্পূর্ণ।")
-      );
-    }
-
-    const form = new FormData();
-
-    form.append("file", file);
-    form.append("api_key", apiKey);
-    form.append("timestamp", String(timestamp));
-
-    if (folder) {
-      form.append("folder", folder);
-    }
-
-    form.append("signature", signature);
-
-    heroMessage("ছবি Cloudinary-তে Upload হচ্ছে...");
-
-    const uploadResponse = await fetch(uploadUrl, {
-      method: "POST",
-      body: form
-    });
-
-    const uploaded = await uploadResponse.json().catch(() => ({}));
-
-    if (!uploadResponse.ok || !uploaded.secure_url || !uploaded.public_id) {
-      throw Error(uploaded.error?.message || "ছবি Upload করা যায়নি।");
-    }
+    const uploaded = await uploadImageToCloudinary(
+      "/api/hero-slides/sign",
+      file,
+      percent => heroMessage(`ছবি Cloudinary-তে Upload হচ্ছে... ${percent}%`)
+    );
 
     heroMessage("ছবি Upload হয়েছে। এখন সংরক্ষণ হচ্ছে...");
 
@@ -1554,12 +1520,11 @@ async function uploadHeroImage() {
     if (altInput) altInput.value = "";
 
     heroMessage("ছবি সফলভাবে Upload ও সংরক্ষণ হয়েছে।");
-
     await loadHeroSlides();
   } catch (e) {
     heroMessage("Upload Error: " + e.message);
   } finally {
-    uploadButton.disabled = false;
+    if (uploadButton) uploadButton.disabled = false;
   }
 }
 
