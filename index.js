@@ -2868,6 +2868,23 @@ export default {
       }
     }
 
+    // Static assets are supplied by the ASSETS binding in wrangler.jsonc.
+    // Cloudflare's in-editor preview may omit that binding; return a clear
+    // configuration response instead of throwing "reading 'fetch'".
+    if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
+      console.error("STATIC ASSETS BINDING MISSING: ASSETS");
+      return new Response(
+        "Static assets are unavailable because the ASSETS binding is not configured for this Worker deployment.",
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+
     // SERVER-RENDERED ARTICLE METADATA FOR SEARCH AND SOCIAL CRAWLERS
     // Keep the normal article page and its existing JavaScript behavior unchanged.
     if (
