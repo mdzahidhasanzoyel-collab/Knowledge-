@@ -334,6 +334,8 @@ async function loadPostReactions(post) {
       counts: post.reactions || {},
       my_reaction: post.my_reaction || null
     });
+    updateReactionMarkup(slug);
+    return;
   }
 
   try {
