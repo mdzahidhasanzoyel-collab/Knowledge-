@@ -2860,6 +2860,157 @@ ${urls.map(pageUrl => `  <url>
       }
     }
 
+    // SERVER-RENDERED ARTICLE METADATA FOR SEARCH AND SOCIAL CRAWLERS
+    // Keep the normal article page and its existing JavaScript behavior unchanged.
+    if (
+      req.method === "GET" &&
+      (url.pathname === "/article" || url.pathname === "/article.html")
+    ) {
+      const slug = String(url.searchParams.get("slug") || "").trim();
+
+      if (slug) {
+        try {
+          const post = await getPublishedPost(env, slug);
+
+          if (post) {
+            const assetUrl = new URL("/article.html", url.origin);
+            const assetResponse = await env.ASSETS.fetch(
+              new Request(assetUrl.toString(), req)
+            );
+
+            if (assetResponse.ok) {
+              let html = await assetResponse.text();
+
+              const escapeHtml = value => String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+
+              const plainText = value => String(value ?? "")
+                .replace(/<script[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style[\s\S]*?<\/style>/gi, " ")
+                .replace(/<[^>]*>/g, " ")
+                .replace(/&nbsp;/gi, " ")
+                .replace(/&amp;/gi, "&")
+                .replace(/&lt;/gi, "<")
+                .replace(/&gt;/gi, ">")
+                .replace(/&quot;/gi, '"')
+                .replace(/&#39;/g, "'")
+                .replace(/\s+/g, " ")
+                .trim();
+
+              const title = plainText(post.title_bn || post.title_en || "ReadOn");
+              const description = plainText(
+                post.excerpt_bn || post.excerpt_en ||
+                post.body_bn || post.body_en || "ReadOn — জ্ঞান, গল্প ও অনুপ্রেরণা।"
+              ).slice(0, 160);
+              const canonical = url.origin + "/article?slug=" + encodeURIComponent(post.slug);
+              let imageUrl = url.origin + "/Favicon.png";
+
+              if (post.image) {
+                try {
+                  const candidate = new URL(post.image, url.origin);
+                  if (candidate.protocol === "https:" || candidate.protocol === "http:") {
+                    imageUrl = candidate.href;
+                  }
+                } catch {}
+              }
+
+              const author = plainText(post.writer_display_name || post.author_name || "ReadOn");
+              const category = plainText(post.category || "");
+              const rawTags = Array.isArray(post.tags)
+                ? post.tags.join(", ")
+                : String(post.tags || "");
+              const keywords = [category, rawTags]
+                .filter(Boolean)
+                .join(", ")
+                .slice(0, 500);
+
+              const replaceMeta = (id, value) => {
+                const safe = escapeHtml(value);
+                const pattern = new RegExp(
+                  '(<meta\\b[^>]*\\bid="' + id + '"[^>]*\\bcontent=")[^"]*(")',
+                  "i"
+                );
+                html = html.replace(pattern, "$1" + safe + "$2");
+              };
+
+              html = html.replace(/<title>[\\s\\S]*?<\\/title>/i,
+                "<title>" + escapeHtml(title + " | ReadOn") + "</title>");
+              html = html.replace(
+                /<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
+                '<meta name="description" content="' + escapeHtml(description) + '">'
+              );
+
+              replaceMeta("articleOgTitle", title + " | ReadOn");
+              replaceMeta("articleOgDescription", description);
+              replaceMeta("articleOgUrl", canonical);
+              replaceMeta("articleOgImage", imageUrl);
+              replaceMeta("articleTwitterTitle", title + " | ReadOn");
+              replaceMeta("articleTwitterDescription", description);
+              replaceMeta("articleTwitterImage", imageUrl);
+
+              html = html.replace(
+                /(<link\\s+rel="canonical"\\s+id="articleCanonical"\\s+href=")[^"]*(")/i,
+                "$1" + escapeHtml(canonical) + "$2"
+              );
+
+              const schema = {
+                "@context": "https://schema.org",
+                "@type": "BlogPosting",
+                mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+                headline: title,
+                description,
+                image: [imageUrl],
+                url: canonical,
+                inLanguage: "bn-BD",
+                publisher: {
+                  "@type": "Organization",
+                  name: "ReadOn",
+                  url: url.origin
+                },
+                author: { "@type": "Person", name: author }
+              };
+
+              if (post.created_at) {
+                const published = new Date(post.created_at);
+                if (!Number.isNaN(published.getTime())) {
+                  schema.datePublished = published.toISOString();
+                }
+              }
+
+              html = html.replace(
+                /(<script\\s+type="application\\/ld\\+json"\\s+id="articleStructuredData">)[\\s\\S]*?(<\\/script>)/i,
+                "$1" + JSON.stringify(schema).replace(/</g, "\\u003c") + "$2"
+              );
+
+              if (keywords) {
+                const keywordTag = '<meta name="keywords" content="' +
+                  escapeHtml(keywords) + '">';
+                if (/<meta\\s+name="keywords"/i.test(html)) {
+                  html = html.replace(/<meta\\s+name="keywords"[^>]*>/i, keywordTag);
+                } else {
+                  html = html.replace("</head>", keywordTag + "\\n</head>");
+                }
+              }
+
+              const headers = new Headers(assetResponse.headers);
+              headers.set("Content-Type", "text/html; charset=utf-8");
+              headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
+              return new Response(html, {
+                status: 200,
+                headers
+              });
+            }
+          }
+        } catch (error) {
+          console.error("ARTICLE SEO RENDER ERROR:", String(error));
+        }
+      }
+    }
+
     return env.ASSETS.fetch(req);
   }
 };
