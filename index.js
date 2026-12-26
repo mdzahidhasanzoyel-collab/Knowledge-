@@ -2937,10 +2937,10 @@ ${urls.map(pageUrl => `  <url>
                 html = html.replace(pattern, "$1" + safe + "$2");
               };
 
-              html = html.replace(/<title>[\\s\\S]*?<\\/title>/i,
+              html = html.replace(/<title>[\s\S]*?<\/title>/i,
                 "<title>" + escapeHtml(title + " | ReadOn") + "</title>");
               html = html.replace(
-                /<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
+                /<meta\s+name="description"\s+content="[^"]*"\s*\/?\s*>/i,
                 '<meta name="description" content="' + escapeHtml(description) + '">'
               );
 
@@ -2953,7 +2953,7 @@ ${urls.map(pageUrl => `  <url>
               replaceMeta("articleTwitterImage", imageUrl);
 
               html = html.replace(
-                /(<link\\s+rel="canonical"\\s+id="articleCanonical"\\s+href=")[^"]*(")/i,
+                /(<link\s+rel="canonical"\s+id="articleCanonical"\s+href=")[^"]*(")/i,
                 "$1" + escapeHtml(canonical) + "$2"
               );
 
@@ -2982,17 +2982,17 @@ ${urls.map(pageUrl => `  <url>
               }
 
               html = html.replace(
-                /(<script\\s+type="application\\/ld\\+json"\\s+id="articleStructuredData">)[\\s\\S]*?(<\\/script>)/i,
+                /(<script\s+type="application\/ld\+json"\s+id="articleStructuredData">)[\s\S]*?(<\/script>)/i,
                 "$1" + JSON.stringify(schema).replace(/</g, "\\u003c") + "$2"
               );
 
               if (keywords) {
                 const keywordTag = '<meta name="keywords" content="' +
                   escapeHtml(keywords) + '">';
-                if (/<meta\\s+name="keywords"/i.test(html)) {
-                  html = html.replace(/<meta\\s+name="keywords"[^>]*>/i, keywordTag);
+                if (/<meta\s+name="keywords"/i.test(html)) {
+                  html = html.replace(/<meta\s+name="keywords"[^>]*>/i, keywordTag);
                 } else {
-                  html = html.replace("</head>", keywordTag + "\\n</head>");
+                  html = html.replace("</head>", keywordTag + "\n</head>");
                 }
               }
 
