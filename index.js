@@ -2806,14 +2806,14 @@ export default {
     // READON XML SITEMAP — all currently published articles
     if (url.pathname === "/sitemap.xml" && req.method === "GET") {
       try {
-        const result = await env.DB.prepare(\`
+        const result = await env.DB.prepare(`
           SELECT p.slug, p.created_at, p.updated_at
           FROM posts p
           LEFT JOIN users u ON u.id = p.author_id
           WHERE p.status = 'published'
             AND (p.author_id IS NULL OR u.is_active = 1)
           ORDER BY p.created_at DESC
-        \`).all();
+        `).all();
 
         const xmlEscape = value => String(value ?? "")
           .replace(/&/g, "&amp;")
