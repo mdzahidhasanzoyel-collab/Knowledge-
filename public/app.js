@@ -560,7 +560,7 @@ function renderPosts(query = "") {
     return;
   }
 
-  grid.innerHTML = list.map(post => {
+  grid.innerHTML = list.map((post, postIndex) => {
     const title = lang === "bn"
       ? post.title_bn
       : (post.title_en || post.title_bn);
@@ -576,7 +576,7 @@ function renderPosts(query = "") {
       : "";
 
     const image = post.image
-      ? `<img src="${esc(post.image)}" alt="" loading="lazy" decoding="async">`
+      ? `<img src="${esc(post.image)}" alt="" loading="${postIndex < 3 ? "eager" : "lazy"}" fetchpriority="${postIndex < 2 ? "high" : "auto"}" decoding="async">`
       : `<i data-lucide="book-open"></i>`;
 
     const authorName = getWriterName(post);
@@ -826,8 +826,44 @@ async function loadPublicStats() {
 }
 
 /* Load articles */
+const HOME_CACHE_KEY = "readon_home_posts_v1";
+const HOME_CACHE_MAX_AGE = 6 * 60 * 60 * 1000;
+
+function saveHomePostsCache(posts) {
+  try {
+    const compactPosts = posts.map(post => ({
+      id: post.id, title_bn: post.title_bn, title_en: post.title_en,
+      slug: post.slug, excerpt_bn: post.excerpt_bn, excerpt_en: post.excerpt_en,
+      image: post.image, author_name: post.author_name, author_id: post.author_id,
+      writer_display_name: post.writer_display_name, writer_photo_url: post.writer_photo_url,
+      category: post.category, tags: post.tags, views: post.views,
+      created_at: post.created_at, reactions: post.reactions, my_reaction: post.my_reaction
+    }));
+    localStorage.setItem(HOME_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), posts: compactPosts }));
+  } catch (error) {
+    console.warn("ReadOn local article cache unavailable:", error);
+  }
+}
+
+function readHomePostsCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(HOME_CACHE_KEY) || "null");
+    if (!cached || !Array.isArray(cached.posts)) return null;
+    if (Date.now() - Number(cached.savedAt || 0) > HOME_CACHE_MAX_AGE) return null;
+    return cached.posts;
+  } catch {
+    return null;
+  }
+}
+
 async function load() {
   if (!grid) return;
+
+  const cachedPosts = readHomePostsCache();
+  if (cachedPosts && cachedPosts.length) {
+    allPosts = cachedPosts;
+    renderPosts(searchInput?.value || "");
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
@@ -835,7 +871,7 @@ async function load() {
   try {
     const response = await fetch("/api/posts", {
       signal: controller.signal,
-      cache: "no-store"
+      cache: "default"
     });
 
     if (!response.ok) {
@@ -844,6 +880,7 @@ async function load() {
 
     const data = await response.json();
     allPosts = Array.isArray(data.posts) ? data.posts : [];
+    saveHomePostsCache(allPosts);
 
     const count = $("#postCount");
     if (count) {
@@ -855,13 +892,17 @@ async function load() {
     renderPosts(searchInput?.value || "");
 
   } catch (error) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        ${error.name === "AbortError"
-          ? "লোড হতে বেশি সময় লাগছে। আবার চেষ্টা করুন।"
-          : "সার্ভার সংযোগ পাওয়া যায়নি।"}
-      </div>
-    `;
+    if (!allPosts.length) {
+      grid.innerHTML = `
+        <div class="empty-state readon-loading-state">
+          <span class="readon-loading-mark" aria-hidden="true">ReadOn</span>
+          <span>${error.name === "AbortError"
+            ? "লোড হতে বেশি সময় লাগছে। আবার চেষ্টা করুন।"
+            : "সার্ভার সংযোগ পাওয়া যায়নি।"}
+          </span>
+        </div>
+      `;
+    }
   } finally {
     clearTimeout(timeout);
   }
@@ -1054,6 +1095,7 @@ function renderHeroSlides() {
     image.src = imageUrl;
     image.alt = slide.alt_text || slide.alt || "ReadOn featured image";
     image.loading = index === 0 ? "eager" : "lazy";
+    image.fetchPriority = index === 0 ? "high" : "auto";
     image.decoding = "async";
 
     image.addEventListener("error", () => {
@@ -1206,15 +1248,14 @@ if (menuBtn && nav) {
 const year = $("#year");
 if (year) year.textContent = new Date().getFullYear();
 
-/* Page view tracking */
+/* Page view tracking and statistics run independently. */
+loadPublicStats();
 fetch("/api/track", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ path: location.pathname }),
   keepalive: true
-})
-  .then(() => loadPublicStats())
-  .catch(() => loadPublicStats());
+}).catch(error => console.warn("ReadOn page tracking unavailable:", error));
 
 /* Initial setup */
 injectReactionStyles();
