@@ -145,8 +145,9 @@ async function uploadImageToCloudinary(endpoint, file, onProgress) {
   const uploaded = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
 
-    xhr.open("POST", uploadUrl);
+    xhr.open("POST", uploadUrl, true);
     xhr.responseType = "text";
+    xhr.timeout = 120000;
 
     xhr.upload.addEventListener("progress", event => {
       if (event.lengthComputable && typeof onProgress === "function") {
@@ -187,6 +188,10 @@ async function uploadImageToCloudinary(endpoint, file, onProgress) {
 
     xhr.addEventListener("abort", () => {
       reject(Error("ছবি Upload বাতিল হয়েছে।"));
+    });
+
+    xhr.addEventListener("timeout", () => {
+      reject(Error("Upload করতে বেশি সময় লাগছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"));
     });
 
     xhr.send(form);
