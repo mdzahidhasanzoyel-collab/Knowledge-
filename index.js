@@ -2803,43 +2803,49 @@ export default {
       }
     }
 
-    // READON XML SITEMAP
+    // READON XML SITEMAP — all currently published articles
     if (url.pathname === "/sitemap.xml" && req.method === "GET") {
       try {
-        const result = await env.DB.prepare(`
-          SELECT p.slug
+        const result = await env.DB.prepare(\`
+          SELECT p.slug, p.created_at, p.updated_at
           FROM posts p
           LEFT JOIN users u ON u.id = p.author_id
           WHERE p.status = 'published'
             AND (p.author_id IS NULL OR u.is_active = 1)
           ORDER BY p.created_at DESC
-        `).all();
+        \`).all();
 
-        const posts = result.results || [];
+        const xmlEscape = value => String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
 
-        const xmlEscape = value =>
-          String(value)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&apos;");
-
-        const urls = [
-          "https://readon.zoyelogy.net/",
-          ...posts
+        const entries = [
+          { loc: url.origin + "/", lastmod: new Date().toISOString().slice(0, 10) },
+          ...(result.results || [])
             .filter(post => post.slug)
-            .map(post =>
-              `https://readon.zoyelogy.net/article?slug=${encodeURIComponent(post.slug)}`
-            )
+            .map(post => {
+              const stamp = post.updated_at || post.created_at;
+              const date = stamp ? new Date(stamp) : null;
+              return {
+                loc: url.origin + "/article?slug=" + encodeURIComponent(post.slug),
+                lastmod: date && !Number.isNaN(date.getTime())
+                  ? date.toISOString().slice(0, 10)
+                  : ""
+              };
+            })
         ];
 
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(pageUrl => `  <url>
-    <loc>${xmlEscape(pageUrl)}</loc>
-  </url>`).join("\n")}
-</urlset>`;
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+          entries.map(item =>
+            "  <url>\n    <loc>" + xmlEscape(item.loc) + "</loc>" +
+            (item.lastmod ? "\n    <lastmod>" + xmlEscape(item.lastmod) + "</lastmod>" : "") +
+            "\n  </url>"
+          ).join("\n") +
+          "\n</urlset>";
 
         return new Response(xml, {
           status: 200,
@@ -2850,12 +2856,9 @@ ${urls.map(pageUrl => `  <url>
         });
       } catch (error) {
         console.error("SITEMAP ERROR:", String(error));
-
         return new Response("Sitemap temporarily unavailable", {
           status: 500,
-          headers: {
-            "Content-Type": "text/plain; charset=utf-8"
-          }
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
       }
     }
@@ -2934,7 +2937,7 @@ ${urls.map(pageUrl => `  <url>
                   '(<meta\\b[^>]*\\bid="' + id + '"[^>]*\\bcontent=")[^"]*(")',
                   "i"
                 );
-                html = html.replace(pattern, "$1" + safe + "$2");
+                html = html.replace(pattern, (match, before, after) => before + safe + after);
               };
 
               html = html.replace(/<title>[\s\S]*?<\/title>/i,
@@ -3011,61 +3014,6 @@ ${urls.map(pageUrl => `  <url>
       }
     }
 
-    // Include every published article in the sitemap using its canonical URL.
-    if (url.pathname === "/sitemap.xml" && req.method === "GET") {
-      try {
-        const result = await env.DB.prepare(`
-          SELECT p.slug, p.created_at
-          FROM posts p
-          LEFT JOIN users u ON u.id = p.author_id
-          WHERE p.status = 'published'
-            AND (p.author_id IS NULL OR u.is_active = 1)
-          ORDER BY p.created_at DESC
-        `).all();
-
-        const xmlEscape = value => String(value ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&apos;");
-
-        const entries = [
-          { loc: url.origin + "/", lastmod: new Date().toISOString().slice(0, 10) },
-          ...(result.results || [])
-            .filter(post => post.slug)
-            .map(post => ({
-              loc: url.origin + "/article?slug=" + encodeURIComponent(post.slug),
-              lastmod: post.created_at
-                ? new Date(post.created_at).toISOString().slice(0, 10)
-                : ""
-            }))
-        ];
-
-        const xml = '<?xml version="1.0" encoding="UTF-8"?>\\n' +
-          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n' +
-          entries.map(item =>
-            "  <url>\\n    <loc>" + xmlEscape(item.loc) + "</loc>" +
-            (item.lastmod ? "\\n    <lastmod>" + xmlEscape(item.lastmod) + "</lastmod>" : "") +
-            "\\n  </url>"
-          ).join("\\n") +
-          "\\n</urlset>";
-
-        return new Response(xml, {
-          status: 200,
-          headers: {
-            "Content-Type": "application/xml; charset=utf-8",
-            "Cache-Control": "public, max-age=3600"
-          }
-        });
-      } catch (error) {
-        console.error("SITEMAP ERROR:", String(error));
-        return new Response("Sitemap temporarily unavailable", {
-          status: 500,
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
-        });
-      }
-    }
 
     return env.ASSETS.fetch(req);
   }
