@@ -699,6 +699,9 @@ const slug=new URLSearchParams(window.location.search).get("slug");
 if(!slug)throw new Error("Article slug পাওয়া যায়নি।");
 currentSlug=slug;
 
+const cacheKey="readon_article_v1_"+slug;
+try{const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");if(cached&&cached.post&&Date.now()-cached.savedAt<1800000){post=cached.post;render();}}catch{}
+
 const response=await fetch("/api/posts/"+encodeURIComponent(slug),{
 method:"GET",
 headers:{"Accept":"application/json"}
@@ -709,9 +712,10 @@ if(!data.post)throw new Error("Article data পাওয়া যায়নি।")
 
 post=data.post;
 render();
+try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),post}));}catch{}
 }catch(error){
 console.error("ARTICLE LOAD ERROR:",error);
-articleElement.innerHTML=`
+if(!post)articleElement.innerHTML=`
 <div class="error">
 <h2>লেখাটি লোড করা যায়নি</h2>
 <p>${esc(error.message||"অনুগ্রহ করে আবার চেষ্টা করুন।")}</p>
