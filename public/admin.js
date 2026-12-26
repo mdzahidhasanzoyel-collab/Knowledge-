@@ -104,10 +104,27 @@ async function uploadImageToCloudinary(endpoint, file, onProgress) {
   }
 
   // Backend থেকে signed upload information নেওয়া হচ্ছে।
-  const signed = await api(endpoint, {
+  // এই request-এ missing Cloudinary variable-এর নামও দেখানো হবে,
+  // যাতে generic configuration error-এর আড়ালে আসল কারণ হারিয়ে না যায়।
+  const signResponse = await fetch(endpoint, {
     method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({})
   });
+  const signed = await signResponse.json().catch(() => ({}));
+
+  if (!signResponse.ok) {
+    const missing = Array.isArray(signed.missing)
+      ? signed.missing.join(", ")
+      : "";
+    throw Error(
+      missing
+        ? (signed.error || "Cloudinary configuration is incomplete.") +
+          " Missing: " + missing
+        : (signed.error || "Cloudinary upload configuration request failed.")
+    );
+  }
 
   const uploadUrl = signed.upload_url ||
     (signed.cloud_name
