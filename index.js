@@ -3011,6 +3011,62 @@ ${urls.map(pageUrl => `  <url>
       }
     }
 
+    // Include every published article in the sitemap using its canonical URL.
+    if (url.pathname === "/sitemap.xml" && req.method === "GET") {
+      try {
+        const result = await env.DB.prepare(`
+          SELECT p.slug, p.created_at
+          FROM posts p
+          LEFT JOIN users u ON u.id = p.author_id
+          WHERE p.status = 'published'
+            AND (p.author_id IS NULL OR u.is_active = 1)
+          ORDER BY p.created_at DESC
+        `).all();
+
+        const xmlEscape = value => String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+
+        const entries = [
+          { loc: url.origin + "/", lastmod: new Date().toISOString().slice(0, 10) },
+          ...(result.results || [])
+            .filter(post => post.slug)
+            .map(post => ({
+              loc: url.origin + "/article?slug=" + encodeURIComponent(post.slug),
+              lastmod: post.created_at
+                ? new Date(post.created_at).toISOString().slice(0, 10)
+                : ""
+            }))
+        ];
+
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\\n' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n' +
+          entries.map(item =>
+            "  <url>\\n    <loc>" + xmlEscape(item.loc) + "</loc>" +
+            (item.lastmod ? "\\n    <lastmod>" + xmlEscape(item.lastmod) + "</lastmod>" : "") +
+            "\\n  </url>"
+          ).join("\\n") +
+          "\\n</urlset>";
+
+        return new Response(xml, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=3600"
+          }
+        });
+      } catch (error) {
+        console.error("SITEMAP ERROR:", String(error));
+        return new Response("Sitemap temporarily unavailable", {
+          status: 500,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      }
+    }
+
     return env.ASSETS.fetch(req);
   }
 };
