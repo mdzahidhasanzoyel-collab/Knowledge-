@@ -962,7 +962,11 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       ORDER BY sort_order ASC, created_at DESC
     `).all();
 
-    return json({ slides: rows.results || [] });
+    return json(
+      { slides: rows.results || [] },
+      200,
+      { "cache-control": "public, max-age=300, stale-while-revalidate=1800" }
+    );
   }
 
   // Public writer directory
@@ -1278,9 +1282,10 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       return json(
         { posts },
         200,
-        fresh
-          ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) }
-          : {}
+        {
+          "cache-control": "private, max-age=30, stale-while-revalidate=120",
+          ...(fresh ? { "set-cookie": cookie("knowledge_visitor", visitor, 31536000) } : {})
+        }
       );
     }
 
