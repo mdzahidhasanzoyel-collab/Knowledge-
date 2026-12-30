@@ -709,6 +709,121 @@ $("#logoutBtn")?.addEventListener("click", async () => {
   }
 });
 
+/* E-BOOK LIBRARY — MAIN ADMIN */
+let ebooks = [];
+
+async function loadEbooks() {
+  if (!isMainAdmin()) return;
+  const list = $("#ebooksAdminList");
+  if (list) list.innerHTML = '<p class="muted">E-Books loading...</p>';
+  try {
+    const data = await api("/api/ebooks?all=1");
+    ebooks = Array.isArray(data.ebooks) ? data.ebooks : [];
+    renderEbooksAdmin();
+  } catch (error) {
+    if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+  }
+}
+
+function renderEbooksAdmin() {
+  const list = $("#ebooksAdminList");
+  if (!list) return;
+  if (!ebooks.length) {
+    list.innerHTML = '<p class="muted">এখনো কোনো E-Book Upload করা হয়নি।</p>';
+    return;
+  }
+  list.innerHTML = `
+    <div style="display:grid;gap:12px">
+      ${ebooks.map(book => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid #dcebe1;border-radius:10px">
+          <div style="min-width:0;flex:1">
+            <strong>${esc(book.title)}</strong>
+            <div class="muted">${esc(book.file_name)} · ${esc(String(book.file_type).toUpperCase())} · ${esc(book.status)}</div>
+            <small class="muted">${dateFormat(book.created_at)}</small>
+          </div>
+          <div class="actions">
+            <a class="mini" href="${esc(book.file_url)}" target="_blank" rel="noopener">Open file</a>
+            <button type="button" class="mini delete" onclick="deleteEbook('${esc(book.id)}')">Delete</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+async function uploadEbookFile(file) {
+  const extension = String(file?.name || "").split(".").pop().toLowerCase();
+  if (!file || !["pdf", "doc", "docx"].includes(extension)) {
+    throw Error("শুধু PDF, DOC অথবা DOCX ফাইল Upload করা যাবে।");
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    throw Error("ফাইলের সাইজ সর্বোচ্চ ২৫ MB হতে পারবে।");
+  }
+  const signed = await api("/api/ebooks/sign", {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", signed.api_key);
+  form.append("timestamp", String(signed.timestamp));
+  form.append("folder", signed.folder);
+  form.append("signature", signed.signature);
+  const response = await fetch(signed.upload_url, { method: "POST", body: form });
+  const uploaded = await response.json().catch(() => ({}));
+  if (!response.ok || !uploaded.secure_url || !uploaded.public_id) {
+    throw Error(uploaded.error?.message || "Cloudinary E-Book Upload ব্যর্থ হয়েছে।");
+  }
+  return uploaded;
+}
+
+$("#ebookForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!isMainAdmin()) return msg("#ebookMsg", "শুধু Main Admin E-Book Upload করতে পারবেন।");
+  const button = $("#ebookUploadBtn");
+  const file = $("#ebookFile")?.files?.[0];
+  if (button) button.disabled = true;
+  msg("#ebookMsg", "ফাইল Upload হচ্ছে...");
+  try {
+    const uploaded = await uploadEbookFile(file);
+    msg("#ebookMsg", "ফাইল Upload হয়েছে, তথ্য সংরক্ষণ হচ্ছে...");
+    const extension = String(file.name).split(".").pop().toLowerCase();
+    await api("/api/ebooks", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("#ebookTitle").value.trim(),
+        description: $("#ebookDescription").value.trim(),
+        file_name: file.name,
+        file_url: uploaded.secure_url,
+        public_id: uploaded.public_id,
+        file_type: extension,
+        status: $("#ebookStatus").value
+      })
+    });
+    $("#ebookForm").reset();
+    msg("#ebookMsg", "E-Book সফলভাবে Upload ও সংরক্ষণ হয়েছে।");
+    await loadEbooks();
+  } catch (error) {
+    msg("#ebookMsg", "Upload Error: " + error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
+window.deleteEbook = async id => {
+  if (!isMainAdmin() || !confirm("এই E-Book মুছে ফেলবেন?")) return;
+  try {
+    await api("/api/ebooks/" + encodeURIComponent(id), { method: "DELETE" });
+    msg("#ebookMsg", "E-Book মুছে ফেলা হয়েছে।");
+    await loadEbooks();
+  } catch (error) {
+    msg("#ebookMsg", "Delete Error: " + error.message);
+  }
+};
+
+$("#ebookRefreshBtn")?.addEventListener("click", loadEbooks);
+
+
 /* PERMISSION-BASED MENU */
 
 const pageTitles = {
@@ -716,6 +831,7 @@ const pageTitles = {
   posts: "My Articles / All Posts",
   editor: "Article Editor",
   hero: "Hero Image Slider",
+  ebooks: "E-Book Library",
   comments: "Comments",
   reviews: "Reviews & Ratings",
   users: "Users & Permissions",
@@ -748,7 +864,7 @@ function canAccessPage(page) {
     return has("article_write") || has("article_view_all");
   }
 
-  if (page === "hero") {
+  if (page === "hero" || page === "ebooks") {
     return isMainAdmin();
   }
 
@@ -825,6 +941,7 @@ function go(page) {
   if (page === "reviews") loadReviews();
   if (page === "users") loadUsers();
   if (page === "hero") loadHeroSlides();
+  if (page === "ebooks") loadEbooks();
   if (page === "profile") loadWriterProfile();
   if (page === "services") loadServices();
   if (page === "registration-requests") loadRegistrationRequests();
