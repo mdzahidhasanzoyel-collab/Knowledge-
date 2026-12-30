@@ -1440,6 +1440,7 @@ function resetForm() {
   $("#postForm").reset();
   $("#postId").value = "";
   $("#category").value = "সাধারণ";
+  if ($("#showInNews")) $("#showInNews").checked = false;
   $("#editorTitle").textContent = "Write a new article";
   msg("#editorMsg", "");
   msg("#articleImageUploadMsg", "");
@@ -1478,6 +1479,7 @@ window.editPost = id => {
     titleEn: p.title_en,
     slug: p.slug,
     category: p.category,
+    showInNews: p.is_news === 1 || p.is_news === true || p.is_news === "1",
     authorName: p.author_name,
     image: p.image,
     excerptBn: p.excerpt_bn,
@@ -1490,7 +1492,10 @@ window.editPost = id => {
 
   for (const [k, v] of Object.entries(fields)) {
     const field = $("#" + k);
-    if (field) field.value = v || "";
+    if (field) {
+      if (field.type === "checkbox") field.checked = Boolean(v);
+      else field.value = v || "";
+    }
   }
 
   if ($("#articleImageFile")) $("#articleImageFile").value = "";
@@ -1533,6 +1538,7 @@ function formData(status) {
     slug: $("#slug").value,
     title: $("#titleBn").value,
     category: $("#category").value,
+    is_news: $("#showInNews")?.checked ? 1 : 0,
     author_name: $("#authorName").value,
     image: $("#image").value,
     excerpt_bn: $("#excerptBn").value,
