@@ -494,3 +494,17 @@ html[data-theme="dark"] .hero-slider::before,html[data-theme="dark"] .post-image
   .post-card{border-radius:13px}
   .post-image{aspect-ratio:16/9!important}
 }
+
+/* Header navigation wrapping: prevent links and controls from colliding. */
+.topbar{gap:18px;min-width:0}
+.topbar nav{flex:1 1 auto;min-width:0;justify-content:center;align-items:center;flex-wrap:wrap;column-gap:clamp(12px,1.7vw,25px);row-gap:7px}
+.topbar nav a,.topbar nav button{white-space:nowrap;flex:0 0 auto}
+.head-actions{flex:0 0 auto}
+@media(min-width:801px) and (max-width:1180px){
+  .topbar{height:auto;min-height:78px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+  .topbar nav{order:3;flex:1 0 100%;justify-content:center}
+}
+.news-visibility-option{display:flex!important;align-items:center;gap:9px;margin-top:12px;font-weight:700;cursor:pointer}
+.news-visibility-option input{width:17px;height:17px;accent-color:var(--green);cursor:pointer}
+.post-image,.post-image img{aspect-ratio:16/9!important}
+.post-image img{object-fit:cover!important}
