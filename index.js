@@ -1309,6 +1309,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   if (path === "/api/posts" && method === "GET") {
     const user = await auth(req, env);
     const status = url.searchParams.get("status");
+    const newsOnly = url.searchParams.get("news") === "1";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 150);
 
     let rows;
@@ -1335,7 +1336,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       rows = await env.DB.prepare(`
         ${postSelect}
         WHERE p.status = 'published'
-          AND p.is_news = 1
+          ${newsOnly ? "AND p.is_news = 1" : ""}
           AND (p.author_id IS NULL OR u.is_active = 1)
         ORDER BY p.created_at DESC
       `).all();
