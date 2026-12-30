@@ -8,6 +8,49 @@
   let notifications = [];
   let initializedSeen = false;
   let pollTimer = null;
+  let knownNotificationIds = new Set();
+  let notificationAudio = null;
+
+  // Browsers require a user gesture before page audio can play.
+  function unlockNotificationAudio() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    try {
+      if (!notificationAudio) notificationAudio = new AudioContextClass();
+      if (notificationAudio.state === "suspended") {
+        notificationAudio.resume().catch(() => {});
+      }
+    } catch (error) {
+      console.warn("ReadOn notification audio:", error);
+    }
+  }
+
+  function playNotificationSound() {
+    if (!notificationAudio || notificationAudio.state !== "running") return;
+
+    try {
+      const startAt = notificationAudio.currentTime;
+      [880, 1175].forEach((frequency, index) => {
+        const oscillator = notificationAudio.createOscillator();
+        const gain = notificationAudio.createGain();
+        const start = startAt + index * 0.16;
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.075, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+
+        oscillator.connect(gain);
+        gain.connect(notificationAudio.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.14);
+      });
+    } catch (error) {
+      console.warn("ReadOn notification sound could not play:", error);
+    }
+  }
 
   const styles = `
     #readonNotificationMount{position:relative;display:flex;align-items:center}
@@ -127,13 +170,19 @@
 
       notifications = result.notifications;
       const newest = notifications[0]?.created_at || "";
+      const currentIds = new Set(
+        notifications.filter(item => item.id).map(item => String(item.id))
+      );
 
-      // First visit starts with a clean badge; old items remain visible in the feed.
+      // Ignore existing items on first load; play only for newly received notifications.
       if (!initializedSeen) {
         if (!getLastSeen()) setLastSeen(newest);
         initializedSeen = true;
+      } else if ([...currentIds].some(id => !knownNotificationIds.has(id))) {
+        playNotificationSound();
       }
 
+      knownNotificationIds = currentIds;
       updateCount();
       renderList();
     } catch (error) {
@@ -289,6 +338,8 @@
   function init() {
     addStyles();
     buildBell();
+    document.addEventListener("pointerdown", unlockNotificationAudio, { once: true });
+    document.addEventListener("keydown", unlockNotificationAudio, { once: true });
     loadNotifications();
     syncExistingSubscription();
     if (pollTimer) clearInterval(pollTimer);
