@@ -433,3 +433,21 @@ html[data-theme="dark"] .service-description,
 html[data-theme="dark"] .demo-heading p,
 html[data-theme="dark"] .template-option small,
 html[data-theme="dark"] .demo-note{color:#b7c7bc!important}
+
+/* News Portal visual consistency and dark mode. */
+.news-visibility-option{color:var(--ink,#17231d)}
+html[data-theme="dark"] .top,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .empty{background:#14231a!important;color:#edf5ef!important;border-color:#294536!important}
+html[data-theme="dark"] .top{border-bottom-color:#294536!important}
+html[data-theme="dark"] .heading h1,
+html[data-theme="dark"] .title{color:#edf5ef!important}
+html[data-theme="dark"] .heading p,
+html[data-theme="dark"] .count,
+html[data-theme="dark"] .excerpt,
+html[data-theme="dark"] .meta{color:#b7c7bc!important}
+html[data-theme="dark"] .category{color:#72dba6!important}
+html[data-theme="dark"] .back{color:#8ce2b4!important}
+html[data-theme="dark"] .thumb{background:#1a3023!important}
+.news-visibility-option{display:flex;align-items:center;gap:9px;margin-top:12px}
+.news-visibility-option input{width:17px;height:17px;accent-color:#16845b}
