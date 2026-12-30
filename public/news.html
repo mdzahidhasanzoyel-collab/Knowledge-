@@ -1,5 +1,112 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16845b"><link rel="stylesheet" href="/theme.css"><script src="/theme.js" defer></script><title>News Portal | ReadOn</title><meta name="description" content="ReadOn-এর নির্বাচিত সংবাদ ও আপডেট এক জায়গায় পড়ুন।"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet"><style>
-*{box-sizing:border-box}body{margin:0;background:#f7faf8;color:#17231d;font-family:"Hind Siliguri",Inter,sans-serif}a{color:inherit;text-decoration:none}.top{height:70px;background:#fff;border-bottom:1px solid #e7eee9;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,18px);position:sticky;top:0;z-index:3}.brand{font:800 25px Inter;color:#16845b}.back{font-weight:700;color:#0e6545}.wrap{width:min(1120px,92%);margin:34px auto}.eyebrow{font:700 11px Inter;letter-spacing:1.5px;color:#16845b}.heading{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:8px 0 22px}.heading h1{font-size:clamp(28px,5vw,42px);margin:0}.heading p{color:#718078;margin:4px 0}.count{font-size:13px;color:#718078;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.card{overflow:hidden;background:#fff;border:1px solid #e4ece6;border-radius:14px;transition:transform .2s,box-shadow .2s}.card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #10171312}.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;background:#eaf7ef;display:block}.body{padding:16px}.category{font-size:12px;font-weight:700;color:#16845b}.title{font-size:20px;line-height:1.45;margin:7px 0 8px}.excerpt{font-size:14px;line-height:1.65;color:#718078;margin:0 0 14px}.meta{font-size:12px;color:#849188;display:flex;justify-content:space-between;gap:8px}.empty{grid-column:1/-1;text-align:center;padding:50px 15px;background:#fff;border:1px solid #e4ece6;border-radius:14px;color:#718078}.retry{border:0;background:#16845b;color:white;border-radius:8px;padding:9px 14px;font:600 14px inherit;cursor:pointer}@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.grid{grid-template-columns:1fr}.wrap{margin:24px auto}.heading{align-items:start;flex-direction:column}.top{height:62px}}
-</style></head><body><header class="top"><a class="brand" href="/">ReadOn</a><a class="back" href="/">হোমপেজে ফিরে যান</a></header><main class="wrap"><div class="eyebrow">READON JOURNAL</div><div class="heading"><div><h1>News Portal</h1><p>ReadOn-এ নির্বাচিত সংবাদ ও আপডেট</p></div><span class="count" id="newsCount">লোড হচ্ছে...</span></div><div class="grid" id="newsGrid"><div class="empty">সংবাদ লোড হচ্ছে...</div></div></main><script>
-"use strict";const grid=document.getElementById("newsGrid"),count=document.getElementById("newsCount");const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));function dateLabel(v){if(!v)return "";const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleDateString("bn-BD",{year:"numeric",month:"long",day:"numeric"});}async function loadNews(){grid.innerHTML='<div class="empty">সংবাদ লোড হচ্ছে...</div>';try{const r=await fetch("/api/posts?news=1",{cache:"no-store"});if(!r.ok)throw Error("সংবাদ লোড করা যায়নি।");const d=await r.json();const posts=Array.isArray(d.posts)?d.posts.filter(p=>p.is_news===1||p.is_news===true||p.is_news==="1"):[];count.textContent=posts.length.toLocaleString("bn-BD")+"টি প্রকাশনা";if(!posts.length){grid.innerHTML='<div class="empty">এখনো কোনো সংবাদ নির্বাচন করে প্রকাশ করা হয়নি।</div>';return;}grid.innerHTML=posts.map(p=>{const title=p.title_bn||p.title_en||"ReadOn";const excerpt=p.excerpt_bn||p.excerpt_en||"";const image=p.image||"";return '<a class="card" href="/article?slug='+encodeURIComponent(p.slug||"")+'">'+(image?'<img class="thumb" src="'+esc(image)+'" alt="'+esc(title)+'" loading="lazy">':'<div class="thumb"></div>')+'<div class="body"><span class="category">'+esc(p.category||"News")+'</span><h2 class="title">'+esc(title)+'</h2><p class="excerpt">'+esc(excerpt.slice(0,180))+'</p><div class="meta"><span>'+esc(p.author_name||p.writer_display_name||"ReadOn")+'</span><span>'+esc(dateLabel(p.created_at))+'</span></div></div></a>';}).join("");}catch(e){grid.innerHTML='<div class="empty">'+esc(e.message)+'<br><br><button class="retry" onclick="loadNews()">আবার চেষ্টা করুন</button></div>';count.textContent="";}}loadNews();
-</script><script src="/translate.js" defer></script><script src="/push.js" defer></script></body></html>
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16845b">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js" defer></script>
+<title>News Portal | ReadOn</title>
+<meta name="description" content="ReadOn-এর নির্বাচিত সংবাদ ও আপডেট এক জায়গায় পড়ুন।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--news-bg:#f5f9f6;--news-surface:#fff;--news-ink:#17231d;--news-muted:#718078;--news-line:#e2ebe5;--news-green:#16845b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--news-bg);color:var(--news-ink);font-family:"Hind Siliguri",Inter,sans-serif}
+a{color:inherit;text-decoration:none}
+.top{min-height:72px;background:var(--news-surface);border-bottom:1px solid var(--news-line);display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px max(5vw,20px);position:sticky;top:0;z-index:3}
+.brand{display:inline-flex;align-items:center;gap:10px;font:800 24px Inter;color:var(--news-green);letter-spacing:-.8px}
+.brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#e8f5ed;color:var(--news-green)}
+.brand-mark svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.back{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid var(--news-line);border-radius:10px;font-size:13px;font-weight:700;color:var(--news-green);transition:background .18s,border-color .18s}
+.back:hover{background:#edf7f0;border-color:#b9d9c5}
+.back svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(1160px,92%);margin:36px auto 70px}
+.hero{position:relative;overflow:hidden;padding:clamp(24px,5vw,48px);border:1px solid #dcebe1;border-radius:22px;background:linear-gradient(120deg,#eaf7ef 0%,#f7fbf8 55%,#e3f2e8 100%);margin-bottom:28px}
+.hero:after{content:"";position:absolute;width:240px;height:240px;border:1px solid #16845b20;border-radius:50%;right:-80px;top:-110px;box-shadow:0 0 0 28px #16845b08,0 0 0 58px #16845b05}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:700 11px Inter;letter-spacing:1.6px;color:var(--news-green)}
+.eyebrow svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-top:12px;position:relative;z-index:1}
+.heading h1{font-size:clamp(30px,5vw,48px);line-height:1.16;margin:0;letter-spacing:-.7px}
+.heading p{color:#65766b;margin:9px 0 0;font-size:15px}
+.count{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid #cfe3d5;background:#ffffffb8;border-radius:999px;font-size:12px;color:#42634f;white-space:nowrap}
+.count svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 16px;gap:12px}
+.section-head h2{font-size:19px;margin:0}
+.section-head span{font-size:12px;color:var(--news-muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--news-surface);border:1px solid var(--news-line);border-radius:16px;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.card:hover{transform:translateY(-4px);border-color:#b8d9c4;box-shadow:0 16px 36px #142b1b12}
+.media{width:100%;aspect-ratio:16/9;overflow:hidden;background:linear-gradient(135deg,#e6f4eb,#f5faf6)}
+.thumb{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .35s ease}
+.card:hover .thumb{transform:scale(1.025)}
+.body{display:flex;flex:1;flex-direction:column;padding:18px}
+.category{display:inline-flex;align-self:flex-start;padding:4px 9px;border-radius:6px;background:#eaf7ef;font-size:11px;font-weight:700;color:#13764f}
+.title{font-size:19px;line-height:1.48;margin:10px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.excerpt{font-size:13px;line-height:1.7;color:var(--news-muted);margin:0 0 17px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{margin-top:auto;padding-top:13px;border-top:1px solid var(--news-line);font-size:11px;color:#849188;display:flex;justify-content:space-between;gap:8px}
+.meta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{grid-column:1/-1;text-align:center;padding:58px 18px;background:var(--news-surface);border:1px solid var(--news-line);border-radius:16px;color:var(--news-muted)}
+.empty-icon{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 13px;border-radius:16px;background:#eaf7ef;color:var(--news-green)}
+.empty-icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.retry{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--news-green);color:white;border-radius:9px;padding:10px 15px;font:600 13px inherit;cursor:pointer}
+.retry svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.top{min-height:64px;padding:10px 4%}.brand{font-size:21px}.wrap{margin:22px auto 48px}.hero{border-radius:17px;padding:23px 19px;margin-bottom:23px}.heading{align-items:flex-start;flex-direction:column;gap:14px}.heading h1{font-size:32px}.heading p{font-size:13px}.grid{grid-template-columns:1fr;gap:15px}.body{padding:15px}.title{font-size:18px}.back{padding:8px 10px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.card,.thumb,.back{transition:none!important}}
+html[data-theme="dark"]{--news-bg:#0d1711;--news-surface:#14231a;--news-ink:#edf5ef;--news-muted:#b7c7bc;--news-line:#294536}
+html[data-theme="dark"] .hero{background:linear-gradient(120deg,#172e20,#14231a 58%,#1b3425);border-color:#345441}
+html[data-theme="dark"] .hero:after{border-color:#8ce2b420;box-shadow:0 0 0 28px #8ce2b408,0 0 0 58px #8ce2b405}
+html[data-theme="dark"] .heading p,html[data-theme="dark"] .meta{color:#a8b9ad}
+html[data-theme="dark"] .count{background:#1a3023;border-color:#345441;color:#bde8cb}
+html[data-theme="dark"] .category,html[data-theme="dark"] .empty-icon{background:#1d3a29;color:#8ce2b4}
+html[data-theme="dark"] .back:hover{background:#1a3023;border-color:#416b50}
+html[data-theme="dark"] .media{background:#1a3023}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="/" aria-label="ReadOn home"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5C9.7 5.8 6.7 5.2 3 6v12c3.7-.8 6.7-.2 9 1.5m0-12c2.3-1.7 5.3-2.3 9-1.5v12c-3.7-.8-6.7-.2-9 1.5m0-12v12"></path></svg></span>ReadOn</a>
+<a class="back" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"></path></svg><span data-bn="হোমপেজে ফিরে যান" data-en="Back to home">হোমপেজে ফিরে যান</span></a>
+</header>
+<main class="wrap">
+<section class="hero">
+<div class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 5.5v16M8 7h8M8 11h8"></path></svg>READON JOURNAL</div>
+<div class="heading"><div><h1 data-bn="সংবাদ ও আপডেট" data-en="News & Updates">সংবাদ ও আপডেট</h1><p data-bn="ReadOn-এর নির্বাচিত সংবাদ ও গুরুত্বপূর্ণ আপডেট এক জায়গায়।" data-en="Selected news and important updates from ReadOn, all in one place.">ReadOn-এর নির্বাচিত সংবাদ ও গুরুত্বপূর্ণ আপডেট এক জায়গায়।</p></div><span class="count" id="newsCount"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h8M8 16h4"></path></svg><span>লোড হচ্ছে...</span></span></div>
+</section>
+<div class="section-head"><h2 data-bn="সর্বশেষ সংবাদ" data-en="Latest news">সর্বশেষ সংবাদ</h2><span data-bn="সম্পাদকীয়ভাবে নির্বাচিত" data-en="Selected by editors">সম্পাদকীয়ভাবে নির্বাচিত</span></div>
+<div class="grid" id="newsGrid"><div class="empty"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg></span><span data-bn="সংবাদ লোড হচ্ছে..." data-en="Loading news...">সংবাদ লোড হচ্ছে...</span></div></div>
+</main>
+<script>
+"use strict";
+const grid=document.getElementById("newsGrid"),count=document.getElementById("newsCount");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function dateLabel(v){if(!v)return "";const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleDateString(document.documentElement.lang==="en"?"en-US":"bn-BD",{year:"numeric",month:"long",day:"numeric"});}
+async function loadNews(){
+grid.innerHTML='<div class="empty"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg></span><span>সংবাদ লোড হচ্ছে...</span></div>';
+try{
+const r=await fetch("/api/posts?news=1",{cache:"no-store"});
+if(!r.ok)throw Error("সংবাদ লোড করা যায়নি।");
+const d=await r.json();
+const posts=Array.isArray(d.posts)?d.posts.filter(p=>p.is_news===1||p.is_news===true||p.is_news==="1"):[];
+count.lastElementChild.textContent=posts.length.toLocaleString(document.documentElement.lang==="en"?"en-US":"bn-BD")+"টি প্রকাশনা";
+if(!posts.length){grid.innerHTML='<div class="empty"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg></span><span data-bn="এখনো কোনো সংবাদ নির্বাচন করে প্রকাশ করা হয়নি।" data-en="No selected news has been published yet.">এখনো কোনো সংবাদ নির্বাচন করে প্রকাশ করা হয়নি।</span></div>';return;}
+grid.innerHTML=posts.map(p=>{
+const title=p.title_bn||p.title_en||"ReadOn";
+const excerpt=p.excerpt_bn||p.excerpt_en||"";
+const image=p.image||"";
+return '<a class="card" href="/article?slug='+encodeURIComponent(p.slug||"")+'">'+(image?'<div class="media"><img class="thumb" src="'+esc(image)+'" alt="'+esc(title)+'" loading="lazy" decoding="async"></div>':'<div class="media"></div>')+'<div class="body"><span class="category">'+esc(p.category||"News")+'</span><h2 class="title">'+esc(title)+'</h2><p class="excerpt">'+esc(excerpt.slice(0,180))+'</p><div class="meta"><span>'+esc(p.author_name||p.writer_display_name||"ReadOn")+'</span><span>'+esc(dateLabel(p.created_at))+'</span></div></div></a>';
+}).join("");
+}catch(e){
+grid.innerHTML='<div class="empty"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3h.01M4.9 19h14.2L12 4z"></path></svg></span><p>'+esc(e.message)+'</p><button class="retry" onclick="loadNews()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"></path></svg>আবার চেষ্টা করুন</button></div>';
+count.lastElementChild.textContent="";
+}
+}
+loadNews();
+</script>
+<script src="/translate.js" defer></script>
+<script src="/push.js" defer></script>
+</body>
+</html>
