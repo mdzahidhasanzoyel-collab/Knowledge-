@@ -32,6 +32,7 @@
     if (!combo) return false;
     combo.value = language === "en" ? "en" : "bn";
     combo.dispatchEvent(new Event("change", { bubbles: true }));
+    root.lang = language === "en" ? "en" : "bn";
     return true;
   }
 
@@ -132,6 +133,8 @@
       }, "readonGoogleTranslate");
 
       const target = isEnglish() ? "en" : "bn";
+      root.lang = target;
+      window.readonTranslateRefresh = () => applyLanguage(target);
       let attempts = 0;
       const timer = setInterval(() => {
         hideGoogleChrome();
