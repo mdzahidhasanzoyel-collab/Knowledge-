@@ -136,11 +136,10 @@ html[data-theme="dark"] .theme-toggle{
 }
 .post-card-title{
   min-height:2.9em;
-  max-height:2.9em;
-  display:-webkit-box!important;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:2;
-  overflow:hidden;
+  height:auto;
+  max-height:none;
+  display:block!important;
+  overflow:visible;
   overflow-wrap:anywhere;
 }
 .post-image{
