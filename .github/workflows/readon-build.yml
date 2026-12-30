@@ -24,6 +24,7 @@ jobs:
           node --check public/admin.js
           node --check public/app.js
           node --check public/push.js
+          node --check public/translate.js
           node --check public/sw.js
       - name: Build Cloudflare Worker (dry run)
         run: npm run build
