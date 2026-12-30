@@ -148,7 +148,7 @@ body{margin:0;background:#fff;color:#101713;font-family:'Hind Siliguri',sans-ser
 .comment-replies{margin-left:7px;padding-left:10px}
 .reply-form{padding:11px}
 }
-</style>
+ .article-video{display:block;width:100%;max-height:620px;margin:22px 0;border-radius:12px;background:#101713} </style>
 </head>
 <body>
 
@@ -346,6 +346,18 @@ ${website?`<a class="author-website" href="${esc(website)}" target="_blank" rel=
 </div>`;
 }
 
+function renderArticleBody(value){
+const marker=/\[\[READON_VIDEO:(https?:\/\/[^\]\s]+)\]\]/g;
+let output="",last=0,match;
+while((match=marker.exec(String(value||"")))!==null){
+output+=esc(String(value||"").slice(last,match.index)).replace(/\n/g,"<br>");
+output+=`<video class="article-video" controls playsinline preload="metadata"><source src="${esc(match[1])}">আপনার ব্রাউজার ভিডিও চালাতে পারছে না।</video>`;
+last=marker.lastIndex;
+}
+output+=esc(String(value||"").slice(last)).replace(/\n/g,"<br>");
+return output;
+}
+
 function render(){
 if(!post)return;
 
@@ -381,7 +393,7 @@ ${renderAuthor()}
 <span class="rating-count">(${reviewCount} ${lang==="bn"?"টি রিভিউ":"reviews"})</span>
 </div>
 ${imageUrl?`<img class="article-image" src="${esc(imageUrl)}" alt="${esc(title)}" loading="eager" fetchpriority="high" decoding="async" onerror="this.style.display='none'">`:""}
-<div class="article-body">${esc(articleBody||"")}</div>
+<div class="article-body">${renderArticleBody(articleBody||"")}</div>
 
 <section class="reader-section" id="reviewsSection">
 <h2>${lang==="bn"?"পাঠকের রিভিউ ও রেটিং":"Reader Reviews & Ratings"}</h2>

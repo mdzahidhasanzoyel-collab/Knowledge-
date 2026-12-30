@@ -180,6 +180,9 @@
         initializedSeen = true;
       } else if ([...currentIds].some(id => !knownNotificationIds.has(id))) {
         playNotificationSound();
+        if (typeof navigator.vibrate === "function") {
+          navigator.vibrate([180, 80, 180]);
+        }
       }
 
       knownNotificationIds = currentIds;

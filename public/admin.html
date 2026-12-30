@@ -266,6 +266,19 @@
 
           <div class="two">
             <div>
+              <label for="videoUrl">Article Video URL (optional)</label>
+              <input id="videoUrl" type="url" placeholder="Cloudinary video URL">
+              <div class="image-upload-box">
+                <strong>অথবা ডিভাইস থেকে ভিডিও Upload করুন</strong>
+                <input id="articleVideoFile" type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogg,.mov,.m4v">
+                <button type="button" class="btn" id="articleVideoUploadBtn">Upload Article Video</button>
+                <span id="articleVideoUploadMsg" class="image-upload-status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="two">
+            <div>
               <label for="excerptBn">Excerpt (বাংলা)</label>
               <textarea id="excerptBn" rows="3"></textarea>
             </div>

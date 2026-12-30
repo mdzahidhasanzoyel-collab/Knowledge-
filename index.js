@@ -1392,6 +1392,16 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         action = existing ? "changed" : "added";
       }
 
+      if (action === "added" || action === "changed") {
+        await createNotification(env, {
+          eventKey: `reaction:${randomId()}`,
+          type: "reaction",
+          title: "নতুন Reaction",
+          message: `একজন পাঠক আপনার Article-এ ${reaction} Reaction দিয়েছেন।`,
+          url: `/article?slug=${encodeURIComponent(slug)}`
+        });
+      }
+
       const result = await getReactionData(env, post.id, visitor);
       return json({ ok: true, action, ...result }, 200, cookieHeaders);
     }
@@ -2073,6 +2083,33 @@ WHERE id = ? AND status = 'pending'
       signature,
       upload_url:
         `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
+    });
+  }
+
+  // =====================================
+  // ARTICLE VIDEO: CLOUDINARY SIGN
+  // Requires article_write permission.
+  // =====================================
+  if (path === "/api/article-video/sign" && method === "POST") {
+    if (!can(admin, env, "article_write")) {
+      return forbidden("আপনার Article Video Upload করার অনুমতি নেই।");
+    }
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({ error: "Cloudinary configuration is incomplete.", missing: config.missing }, 500);
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/articles/videos";
+    const params = { folder, timestamp: String(timestamp) };
+    const signature = await cloudinarySignature(params, env.CLOUDINARY_API_SECRET);
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url: `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/video/upload`
     });
   }
 

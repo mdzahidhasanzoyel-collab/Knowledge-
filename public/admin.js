@@ -894,7 +894,7 @@ function applyPermissions() {
 
   const articleUploadAllowed = has("article_write");
 
-  ["#articleImageFile", "#articleImageUploadBtn"].forEach(selector => {
+  ["#articleImageFile", "#articleImageUploadBtn", "#articleVideoFile", "#articleVideoUploadBtn"].forEach(selector => {
     const field = $(selector);
     if (field) field.disabled = !articleUploadAllowed;
   });
@@ -1387,6 +1387,55 @@ async function uploadArticleImage() {
 
 $("#articleImageUploadBtn")?.addEventListener("click", uploadArticleImage);
 
+async function uploadArticleVideo() {
+  if (!has("article_write")) {
+    msg("#articleVideoUploadMsg", "ভিডিও Upload করার অনুমতি আপনার নেই।");
+    return;
+  }
+  const file = $("#articleVideoFile")?.files?.[0];
+  const button = $("#articleVideoUploadBtn");
+  if (!file) {
+    msg("#articleVideoUploadMsg", "প্রথমে Gallery থেকে একটি ভিডিও নির্বাচন করুন।");
+    return;
+  }
+  const allowed = /^(video\/(mp4|webm|ogg|quicktime)|application\/octet-stream)$/i.test(file.type || "") ||
+    /\.(mp4|webm|ogg|mov|m4v)$/i.test(file.name || "");
+  if (!allowed) {
+    msg("#articleVideoUploadMsg", "শুধু MP4, WebM, OGG বা MOV ভিডিও Upload করা যাবে।");
+    return;
+  }
+  if (file.size > 100 * 1024 * 1024) {
+    msg("#articleVideoUploadMsg", "ভিডিও সর্বোচ্চ ১০০ MB হতে পারবে।");
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "Uploading..."; }
+  try {
+    msg("#articleVideoUploadMsg", "Cloudinary Upload প্রস্তুত হচ্ছে...");
+    const signedResponse = await fetch("/api/article-video/sign", {
+      method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/json" }, body: JSON.stringify({})
+    });
+    const signed = await signedResponse.json().catch(() => ({}));
+    if (!signedResponse.ok) throw Error(signed.error || "Video upload signature পাওয়া যায়নি।");
+    const form = new FormData();
+    form.append("file", file);
+    form.append("api_key", signed.api_key);
+    form.append("timestamp", String(signed.timestamp));
+    form.append("folder", signed.folder);
+    form.append("signature", signed.signature);
+    const uploadedResponse = await fetch(signed.upload_url, { method: "POST", body: form });
+    const uploaded = await uploadedResponse.json().catch(() => ({}));
+    if (!uploadedResponse.ok || !uploaded.secure_url) throw Error(uploaded.error?.message || "ভিডিও Upload ব্যর্থ হয়েছে।");
+    $("#videoUrl").value = uploaded.secure_url;
+    msg("#articleVideoUploadMsg", "ভিডিও Upload সম্পন্ন হয়েছে। Article Save করলে যুক্ত হবে।");
+  } catch (error) {
+    msg("#articleVideoUploadMsg", error.message);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Upload Article Video"; }
+  }
+}
+$("#articleVideoUploadBtn")?.addEventListener("click", uploadArticleVideo);
+
 function resetForm() {
   $("#postForm").reset();
   $("#postId").value = "";
@@ -1396,6 +1445,9 @@ function resetForm() {
   msg("#articleImageUploadMsg", "");
 
   if ($("#articleImageFile")) $("#articleImageFile").value = "";
+  if ($("#articleVideoFile")) $("#articleVideoFile").value = "";
+  if ($("#videoUrl")) $("#videoUrl").value = "";
+  msg("#articleVideoUploadMsg", "");
 
   updateArticleImagePreview();
 
@@ -1430,9 +1482,10 @@ window.editPost = id => {
     image: p.image,
     excerptBn: p.excerpt_bn,
     excerptEn: p.excerpt_en,
-    bodyBn: p.body_bn,
+    bodyBn: String(p.body_bn || "").replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, ""),
     bodyEn: p.body_en,
-    tags: p.tags
+    tags: p.tags,
+    videoUrl: (String(p.body_bn || "").match(/\[\[READON_VIDEO:(https?:\/\/[^\]]+)\]\]/) || [,""])[1]
   };
 
   for (const [k, v] of Object.entries(fields)) {
@@ -1441,9 +1494,11 @@ window.editPost = id => {
   }
 
   if ($("#articleImageFile")) $("#articleImageFile").value = "";
+  if ($("#articleVideoFile")) $("#articleVideoFile").value = "";
 
   updateArticleImagePreview();
   msg("#articleImageUploadMsg", "");
+  msg("#articleVideoUploadMsg", "");
 
   $("#editorTitle").textContent = "Edit article";
 };
@@ -1482,7 +1537,8 @@ function formData(status) {
     image: $("#image").value,
     excerpt_bn: $("#excerptBn").value,
     excerpt_en: $("#excerptEn").value,
-    body_bn: $("#bodyBn").value,
+    body_bn: $("#bodyBn").value.replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, "") +
+      ($("#videoUrl").value.trim() ? "\n\n[[READON_VIDEO:" + $("#videoUrl").value.trim() + "]]" : ""),
     body_en: $("#bodyEn").value,
     tags: $("#tags").value,
     status

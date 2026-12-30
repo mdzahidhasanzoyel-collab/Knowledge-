@@ -37,7 +37,8 @@ self.addEventListener("push", event => {
     data: { url: safeNotificationUrl(data.url) },
     tag: data.tag ? String(data.tag).slice(0, 100) : undefined,
     renotify: false,
-    requireInteraction: false
+    requireInteraction: false,
+    vibrate: [180, 80, 180]
     // No "silent" or custom sound: the device/browser default notification sound applies.
   };
 
