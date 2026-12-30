@@ -353,9 +353,19 @@ async function ensureEbookTable(env) {
   `).run();
 }
 
+// Add the optional News Portal visibility flag without changing existing articles.
+async function ensurePostNewsSchema(env) {
+  const result = await env.DB.prepare("PRAGMA table_info(posts)").all();
+  const columns = result.results || [];
+  if (!columns.some(column => column.name === "is_news")) {
+    await env.DB.prepare("ALTER TABLE posts ADD COLUMN is_news INTEGER NOT NULL DEFAULT 0").run();
+  }
+}
+
 // Account Type Database Migration
 async function ensureAccountTypeSchema(env) {
   await ensureRegistrationTable(env);
+  await ensurePostNewsSchema(env);
 
   const tables = ["users", "registration_requests"];
 
@@ -391,6 +401,7 @@ const cleanPost = p => ({
   writer_bio: p.writer_bio || "",
   writer_website_url: p.writer_website_url || "",
   category: p.category,
+  is_news: Number(p.is_news || 0) === 1 ? 1 : 0,
   tags: p.tags,
   status: p.status,
   views: p.views,
@@ -1324,6 +1335,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       rows = await env.DB.prepare(`
         ${postSelect}
         WHERE p.status = 'published'
+          AND p.is_news = 1
           AND (p.author_id IS NULL OR u.is_active = 1)
         ORDER BY p.created_at DESC
       `).all();
@@ -2634,9 +2646,9 @@ WHERE id = ? AND status = 'pending'
           id, title_bn, title_en, slug,
           excerpt_bn, excerpt_en,
           body_bn, body_en, image,
-          author_name, category, tags, status, author_id
+          author_name, category, tags, status, author_id, is_news
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         id,
         p.title_bn || "নতুন পোস্ট",
@@ -2651,7 +2663,8 @@ WHERE id = ? AND status = 'pending'
         p.category || "সাধারণ",
         p.tags || "",
         status,
-        admin.id
+        admin.id,
+        p.is_news === 1 || p.is_news === true ? 1 : 0
       ).run();
 
       if (status === "published") {
@@ -2707,7 +2720,7 @@ WHERE id = ? AND status = 'pending'
           title_bn = ?, title_en = ?, slug = ?,
           excerpt_bn = ?, excerpt_en = ?,
           body_bn = ?, body_en = ?, image = ?,
-          author_name = ?, category = ?, tags = ?,
+          author_name = ?, category = ?, tags = ?, is_news = ?,
           status = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).bind(
@@ -2722,6 +2735,7 @@ WHERE id = ? AND status = 'pending'
         String(p.author_name || "").trim().slice(0, 100),
         p.category || "সাধারণ",
         p.tags || "",
+        p.is_news === 1 || p.is_news === true ? 1 : 0,
         status,
         id
       ).run();
