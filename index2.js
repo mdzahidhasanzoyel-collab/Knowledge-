@@ -349,8 +349,9 @@ async function sendPush(subscription, message, env) {
       "Authorization": authorization,
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
+      // Deliver promptly and keep the push available while the device is offline.
       "TTL": "86400",
-      "Urgency": "normal"
+      "Urgency": "high"
     },
     body: encryptedBody
   });
