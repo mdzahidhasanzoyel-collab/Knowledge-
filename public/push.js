@@ -53,14 +53,14 @@
   }
 
   const styles = `
-    #readonNotificationMount{position:relative;display:flex;align-items:center}
+    #readonNotificationMount{position:relative;display:flex;align-items:center;gap:8px}
     .readon-bell{position:relative;width:40px;height:40px;display:grid;place-items:center;border:1px solid #d5e3d9;border-radius:11px;background:#fff;color:#16845b;cursor:pointer}
     .readon-bell:hover{background:#eaf7ef}
     .readon-bell svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9}
     .readon-bell-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:none;place-items:center;border:2px solid #fff;border-radius:20px;background:#e5484d;color:#fff;font:700 10px/1 Arial}
     .readon-bell-count.show{display:grid}
-    .readon-panel{position:absolute;top:calc(100% + 12px);right:0;width:min(360px,calc(100vw - 24px));max-height:min(480px,70vh);overflow:auto;z-index:100010;background:#fff;border:1px solid #d5e3d9;border-radius:14px;box-shadow:0 14px 40px rgba(16,23,19,.18);display:none;color:#101713}
-    .readon-panel.open{display:block}
+    .readon-panel{position:absolute;top:calc(100% + 12px);right:0;width:min(370px,calc(100vw - 24px));max-height:min(520px,72vh);overflow:auto;overscroll-behavior:contain;z-index:100010;background:#fff;border:1px solid #d5e3d9;border-radius:16px;box-shadow:0 18px 48px rgba(16,23,19,.2);display:block;visibility:hidden;opacity:0;transform:translateY(8px) scale(.985);transform-origin:top right;pointer-events:none;color:#101713;transition:opacity .18s ease,transform .18s ease,visibility .18s}
+    .readon-panel.open{visibility:visible;opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
     .readon-panel-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#fff;border-bottom:1px solid #e5eee8;z-index:1}
     .readon-panel-head strong{font-size:16px}
     .readon-panel-refresh{border:0;background:transparent;color:#16845b;font:600 12px inherit;cursor:pointer}
@@ -73,7 +73,18 @@
     .readon-enable{display:block;width:calc(100% - 28px);margin:12px 14px 14px;padding:11px;border:0;border-radius:9px;background:#16845b;color:#fff;font:600 13px inherit;cursor:pointer}
     .readon-enable:disabled{opacity:.65;cursor:wait}
     .readon-permission-help{padding:0 15px 14px;color:#8a5b13;font-size:12px;line-height:1.5}
-    @media(max-width:600px){.readon-panel{right:-48px}.readon-bell{width:36px;height:36px}}
+    @media(max-width:600px){.readon-panel{position:fixed;top:74px;left:12px;right:12px;width:auto;max-height:calc(100dvh - 92px);border-radius:18px;transform-origin:top center}.readon-bell{width:38px;height:38px}.readon-panel-head{padding:16px}.readon-notice{padding:15px 16px}.readon-enable{min-height:44px}} 
+    html[data-theme="dark"] .readon-bell{background:#14231a;color:#8ce2b4;border-color:#385744}
+    html[data-theme="dark"] .readon-bell-count{border-color:#0d1711}
+    html[data-theme="dark"] .readon-panel{background:#14231a;color:#edf5ef;border-color:#345441;box-shadow:0 18px 48px rgba(0,0,0,.45)}
+    html[data-theme="dark"] .readon-panel-head{background:#14231a;border-color:#294536;color:#edf5ef}
+    html[data-theme="dark"] .readon-notice{color:#edf5ef;border-color:#294536}
+    html[data-theme="dark"] .readon-notice:hover{background:#1a3023}
+    html[data-theme="dark"] .readon-notice-message{color:#b7c7bc}
+    html[data-theme="dark"] .readon-notice-time{color:#8da395}
+    html[data-theme="dark"] .readon-empty{color:#a8b8ad}
+    .readon-bell:focus-visible,.readon-panel button:focus-visible,.readon-notice:focus-visible{outline:2px solid #16845b;outline-offset:3px}
+    @media(prefers-reduced-motion:reduce){.readon-panel{transition:none}}
   `;
 
   function addStyles() {
@@ -97,7 +108,7 @@
     if (!value) return "";
     const date = new Date(value.includes?.("T") ? value : value.replace(" ", "T") + "Z");
     if (Number.isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat("bn-BD", {
+    return new Intl.DateTimeFormat(document.documentElement.lang === "en" ? "en-US" : "bn-BD", {
       dateStyle: "medium", timeStyle: "short"
     }).format(date);
   }
@@ -129,7 +140,7 @@
     if (!notifications.length) {
       const empty = document.createElement("div");
       empty.className = "readon-empty";
-      empty.textContent = "এখনো কোনো নোটিফিকেশন নেই।";
+      empty.textContent = document.documentElement.lang === "en" ? "No notifications yet." : "এখনো কোনো নোটিফিকেশন নেই।";
       list.appendChild(empty);
       return;
     }
@@ -281,15 +292,15 @@
     bell.type = "button";
     bell.id = "readonNotificationBell";
     bell.className = "readon-bell";
-    bell.setAttribute("aria-label", "নোটিফিকেশন");
+    bell.setAttribute("aria-label", document.documentElement.lang === "en" ? "Notifications" : "নোটিফিকেশন");
     bell.setAttribute("aria-expanded", "false");
     bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg><span class="readon-bell-count"></span>';
 
     const panel = document.createElement("section");
     panel.className = "readon-panel";
     panel.id = "readonNotificationPanel";
-    panel.setAttribute("aria-label", "নোটিফিকেশন তালিকা");
-    panel.innerHTML = '<div class="readon-panel-head"><strong>নোটিফিকেশন</strong><button type="button" class="readon-panel-refresh">রিফ্রেশ</button></div><div class="readon-panel-list"></div>';
+    panel.setAttribute("aria-label", document.documentElement.lang === "en" ? "Notification list" : "নোটিফিকেশন তালিকা");
+    panel.innerHTML = `<div class="readon-panel-head"><strong>${document.documentElement.lang === "en" ? "Notifications" : "নোটিফিকেশন"}</strong><button type="button" class="readon-panel-refresh">${document.documentElement.lang === "en" ? "Refresh" : "রিফ্রেশ"}</button></div><div class="readon-panel-list"></div>`;
 
     mount.append(bell, panel);
 
@@ -325,13 +336,13 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "readon-enable";
-    button.textContent = "🔔 নোটিফিকেশন চালু করুন";
+    button.textContent = document.documentElement.lang === "en" ? "Enable notifications" : "নোটিফিকেশন চালু করুন";
     button.addEventListener("click", async () => {
       try {
         await subscribeToPush(button);
       } catch (error) {
         button.disabled = false;
-        button.textContent = "আবার চেষ্টা করুন";
+        button.textContent = document.documentElement.lang === "en" ? "Try again" : "আবার চেষ্টা করুন";
         alert(error.message || "নোটিফিকেশন চালু করা যায়নি।");
       }
     });
