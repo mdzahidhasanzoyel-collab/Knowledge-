@@ -135,16 +135,20 @@ html[data-theme="dark"] .theme-toggle{
   min-width:0;
 }
 .post-card-title{
-  min-height:2.9em;
+  min-height:0;
   height:auto;
   max-height:none;
   display:block!important;
-  overflow:visible;
+  overflow:visible!important;
+  white-space:normal!important;
   overflow-wrap:anywhere;
+  word-break:normal;
 }
 .post-image{
   display:block;
+  position:relative;
   width:100%;
+  height:auto;
   aspect-ratio:16/10;
   overflow:hidden;
   flex:none;
