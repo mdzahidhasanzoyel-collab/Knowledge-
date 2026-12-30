@@ -455,3 +455,19 @@ html[data-theme="dark"] .hero-slider,html[data-theme="dark"] .post-image,html[da
   background:linear-gradient(135deg,#14271b,#101d16 55%,#1a3023)
 }
 html[data-theme="dark"] .hero-slider::before,html[data-theme="dark"] .post-image::before,html[data-theme="dark"] .readon-loading-mark{color:#8ce2b4}
+
+
+/* ReadOn E-Book library */
+.ebooks-section{background:var(--readon-soft,#f5faf6)}
+.ebooks-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.ebook-card{display:flex;gap:16px;align-items:flex-start;min-width:0;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.ebook-icon{display:grid;place-items:center;flex:none;width:54px;height:64px;border-radius:10px;background:#eaf7ef;color:#16845b}
+.ebook-icon svg{width:27px;height:27px}
+.ebook-card-body{min-width:0;flex:1}
+.ebook-file-type{display:inline-block;font:700 10px Inter,sans-serif;letter-spacing:.6px;color:#16845b}
+.ebook-card h3{margin:5px 0 7px;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+.ebook-card p{margin:0 0 13px;color:var(--muted);font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.ebook-download{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;padding:8px 13px;border-radius:8px;background:#16845b;color:#fff;font-size:13px;font-weight:700}
+.ebook-download svg{width:15px;height:15px}
+@media(max-width:800px){.ebooks-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.ebooks-grid{grid-template-columns:1fr}.ebook-card{padding:16px}}
