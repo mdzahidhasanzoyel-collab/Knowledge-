@@ -35,16 +35,24 @@ self.addEventListener("push", event => {
   const options = {
     body: String(data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।").slice(0, 500),
     data: { url: safeNotificationUrl(data.url) },
-    icon: "/Favicon.png",
-    badge: "/Favicon.png",
+    icon: "/favicon.png",
+    badge: "/favicon.png",
+    timestamp: data.timestamp ? new Date(data.timestamp).getTime() : Date.now(),
+    silent: false,
     tag: data.tag ? String(data.tag).slice(0, 100) : undefined,
     renotify: false,
-    requireInteraction: false,
+    requireInteraction: true,
     vibrate: [180, 80, 180]
     // No "silent" or custom sound: the device/browser default notification sound applies.
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    try {
+      await self.registration.showNotification(title, options);
+    } catch (error) {
+      console.error("ReadOn notification display failed:", error);
+    }
+  })());
 });
 
 self.addEventListener("notificationclick", event => {
