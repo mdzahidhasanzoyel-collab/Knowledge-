@@ -576,7 +576,7 @@ function renderPosts(query = "") {
       : "";
 
     const image = post.image
-      ? `<img src="${esc(post.image)}" alt="" loading="${postIndex < 3 ? "eager" : "lazy"}" fetchpriority="${postIndex < 2 ? "high" : "auto"}" decoding="async">`
+      ? `<img src="${esc(post.image)}" alt="" loading="${postIndex === 0 ? "eager" : "lazy"}" fetchpriority="${postIndex === 0 ? "high" : "low"}" decoding="async">`
       : `<i data-lucide="book-open"></i>`;
 
     const authorName = getWriterName(post);
