@@ -408,3 +408,28 @@ html[data-theme="dark"] .admin-shell select{
 }
 html[data-theme="dark"] .admin-shell .primary-btn,
 html[data-theme="dark"] .admin-shell .submit-btn{background:#16845b;color:#fff}
+
+
+html[data-theme="dark"] #readonGlobalControls{
+  background:#14231a!important;border-color:#345441!important
+}
+html[data-theme="dark"] .service-header,
+html[data-theme="dark"] .footer{
+  background:#0d1711!important;color:#edf5ef!important;border-color:#294536!important
+}
+html[data-theme="dark"] .service-header .back-link,
+html[data-theme="dark"] .service-header .brand{color:#8ce2b4!important}
+html[data-theme="dark"] .service-content,
+html[data-theme="dark"] .demo-section,
+html[data-theme="dark"] .demo-heading,
+html[data-theme="dark"] .template-option,
+html[data-theme="dark"] .state{
+  background:#14231a!important;color:#edf5ef!important;border-color:#345441!important
+}
+html[data-theme="dark"] .service-title,
+html[data-theme="dark"] .demo-heading h2,
+html[data-theme="dark"] .state h2{color:#edf5ef!important}
+html[data-theme="dark"] .service-description,
+html[data-theme="dark"] .demo-heading p,
+html[data-theme="dark"] .template-option small,
+html[data-theme="dark"] .demo-note{color:#b7c7bc!important}
