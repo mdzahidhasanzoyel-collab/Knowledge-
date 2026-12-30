@@ -35,6 +35,8 @@ self.addEventListener("push", event => {
   const options = {
     body: String(data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।").slice(0, 500),
     data: { url: safeNotificationUrl(data.url) },
+    icon: "/Favicon.png",
+    badge: "/Favicon.png",
     tag: data.tag ? String(data.tag).slice(0, 100) : undefined,
     renotify: false,
     requireInteraction: false,
