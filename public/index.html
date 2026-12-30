@@ -811,7 +811,7 @@ footer a:not(.brand){color:var(--readon-green)!important}
     if(!writers.length){grid.innerHTML='<div class="writers-empty">এখনো কোনো Writer Profile প্রকাশিত হয়নি।</div>';return;}
     grid.innerHTML=writers.map(writer=>{
       const id=writer.id||"",name=writer.display_name||writer.name||writer.email||"Writer",bio=writer.bio||"",photo=writer.photo_url||"";
-      const image=photo?`<img class="writer-card-photo" src="${escHTML(photo)}" alt="${escHTML(name)}" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;writer-card-placeholder&quot;><i data-lucide=&quot;user-round&quot;></i></div>'">`:`<div class="writer-card-placeholder"><i data-lucide="user-round"></i></div>`;
+      const image=photo?`<img class="writer-card-photo" src="${escHTML(window.ReadOnImage?window.ReadOnImage(photo,160):photo)}" alt="${escHTML(name)}" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=&quot;writer-card-placeholder&quot;><i data-lucide=&quot;user-round&quot;></i></div>'">`:`<div class="writer-card-placeholder"><i data-lucide="user-round"></i></div>`;
       return `<article class="writer-card">${image}<h3>${escHTML(name)}</h3><p>${escHTML(bio)}</p><a class="writer-card-link" href="/writer.html?id=${encodeURIComponent(id)}">প্রোফাইল দেখুন</a></article>`;
     }).join("");
     if(window.lucide)window.lucide.createIcons({root:grid});
@@ -832,7 +832,7 @@ footer a:not(.brand){color:var(--readon-green)!important}
   function render(services){
     const cards=services.map(service=>{
       const title=service.title||"Service",description=service.short_description||"",image=service.image_url||"",slug=service.slug||"",button=service.button_text||"বিস্তারিত দেখুন";
-      return `<article class="service-card">${image?`<img src="${escHTML(image)}" alt="${escHTML(title)}" loading="lazy" decoding="async">`:''}<div class="service-card-content"><h3>${escHTML(title)}</h3><p>${escHTML(description)}</p><a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">${escHTML(button)} <i data-lucide="arrow-right"></i></a></div></article>`;
+      return `<article class="service-card">${image?`<img src="${escHTML(window.ReadOnImage?window.ReadOnImage(image,900):image)}" alt="${escHTML(title)}" loading="lazy" decoding="async">`:''}<div class="service-card-content"><h3>${escHTML(title)}</h3><p>${escHTML(description)}</p><a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">${escHTML(button)} <i data-lucide="arrow-right"></i></a></div></article>`;
     }).join("");
     const mistry=`<article class="service-card"><div class="service-card-content"><div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px"><i data-lucide="hammer" style="width:27px;height:27px"></i></div><h3>মিস্ত্রি লাগবে</h3><p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p><a class="service-card-link" href="/mistry-lagbe/">সেবা নিন <i data-lucide="arrow-right"></i></a></div></article>`;
     grid.innerHTML=cards+mistry;if(window.lucide)window.lucide.createIcons({root:grid});
