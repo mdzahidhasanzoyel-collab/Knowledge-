@@ -21,6 +21,22 @@ const menuBtn = $("#menuBtn");
 const nav = document.querySelector(".topbar nav");
 const categoryList = $("#categoryList");
 
+// Serve appropriately sized, modern Cloudinary images instead of original uploads.
+function optimizeReadOnImage(value, width = 900) {
+  const source = String(value || "").trim();
+  if (!source) return "";
+  try {
+    const url = new URL(source, window.location.origin);
+    if (url.hostname.endsWith("res.cloudinary.com") && url.pathname.includes("/image/upload/")) {
+      url.pathname = url.pathname.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${Math.max(80, Math.min(2000, Number(width) || 900))},c_limit/`);
+    }
+    return url.href;
+  } catch {
+    return source;
+  }
+}
+window.ReadOnImage = optimizeReadOnImage;
+
 const REACTIONS = [
   { id: "like", label: "Like", bn: "লাইক" },
   { id: "love", label: "Love", bn: "ভালোবাসা" },
@@ -576,7 +592,7 @@ function renderPosts(query = "") {
       : "";
 
     const image = post.image
-      ? `<img src="${esc(post.image)}" alt="" loading="${postIndex === 0 ? "eager" : "lazy"}" fetchpriority="${postIndex === 0 ? "high" : "low"}" decoding="async">`
+      ? `<img src="${esc(optimizeReadOnImage(post.image, 900))}" alt="" loading="${postIndex === 0 ? "eager" : "lazy"}" fetchpriority="${postIndex === 0 ? "high" : "low"}" decoding="async">`
       : `<i data-lucide="book-open"></i>`;
 
     const authorName = getWriterName(post);
@@ -592,7 +608,7 @@ function renderPosts(query = "") {
         <div class="post-author">
           ${authorPhoto ? `
             <img
-              src="${esc(authorPhoto)}"
+              src="${esc(optimizeReadOnImage(authorPhoto, 120))}"
               alt="${esc(authorName)}"
               loading="lazy"
               decoding="async"
@@ -1092,7 +1108,7 @@ function renderHeroSlides() {
     slideElement.className = "hero-slide" + (index === 0 ? " active" : "");
 
     const image = document.createElement("img");
-    image.src = imageUrl;
+    image.src = optimizeReadOnImage(imageUrl, 1600);
     image.alt = slide.alt_text || slide.alt || "ReadOn featured image";
     image.loading = index === 0 ? "eager" : "lazy";
     image.fetchPriority = index === 0 ? "high" : "auto";
