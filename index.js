@@ -2698,6 +2698,14 @@ WHERE id = ? AND status = 'pending'
           message: String(p.title_bn || p.title_en || "নতুন Article").slice(0, 500),
           url: `/article?slug=${encodeURIComponent(p.slug || existing.slug || "")}`
         });
+      } else if (existing.status === "published" && status === "published") {
+        await createNotification(env, {
+          eventKey: `article-update:${id}:${randomId()}`,
+          type: "article_update",
+          title: "Article আপডেট হয়েছে",
+          message: String(p.title_bn || p.title_en || "একটি Article").slice(0, 500) + " — নতুন আপডেট প্রকাশিত হয়েছে।",
+          url: `/article?slug=${encodeURIComponent(p.slug || existing.slug || "")}`
+        });
       }
 
       return json({ ok: true, status });
