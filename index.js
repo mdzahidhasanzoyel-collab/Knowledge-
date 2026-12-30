@@ -299,6 +299,24 @@ async function ensureRegistrationTable(env) {
     )
   `).run();
 }
+// ReadOn E-Book library schema (created safely on first use).
+async function ensureEbookTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS ebooks (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL,
+      file_url TEXT NOT NULL,
+      public_id TEXT NOT NULL DEFAULT '',
+      file_type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
+
 // Account Type Database Migration
 async function ensureAccountTypeSchema(env) {
   await ensureRegistrationTable(env);
@@ -969,6 +987,25 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     );
   }
 
+  // Public E-Book library. Published files are downloadable by everyone.
+  if (path === "/api/ebooks" && method === "GET") {
+    await ensureEbookTable(env);
+    const showAll = url.searchParams.get("all") === "1";
+    if (showAll) {
+      const user = await auth(req, env);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+      if (!isMainAdmin(user, env)) return forbidden("শুধু Main Admin E-Book পরিচালনা করতে পারবেন।");
+    }
+    const rows = await env.DB.prepare(`
+      SELECT id, title, description, file_name, file_url, file_type, status, created_at
+      FROM ebooks
+      ${showAll ? "" : "WHERE status = 'published'"}
+      ORDER BY created_at DESC
+    `).all();
+    return json({ ebooks: rows.results || [] });
+  }
+
+
   // Public writer directory
   if (path === "/api/writers" && method === "GET") {
     const rows = await env.DB.prepare(`
@@ -1637,6 +1674,43 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
 
+  // MAIN ADMIN: E-BOOK MANAGEMENT
+  if (path === "/api/ebooks" && method === "POST") {
+    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin E-Book Upload করতে পারবেন।");
+    await ensureEbookTable(env);
+    const data = await body(req);
+    const title = String(data.title || "").trim().slice(0, 180);
+    const description = String(data.description || "").trim().slice(0, 2000);
+    const fileName = String(data.file_name || "").trim().slice(0, 255);
+    const fileUrl = String(data.file_url || "").trim();
+    const publicId = String(data.public_id || "").trim().slice(0, 500);
+    const fileType = String(data.file_type || "").trim().toLowerCase();
+    const status = data.status === "draft" ? "draft" : "published";
+    if (!title || !fileName || !fileUrl || !publicId || !["pdf", "doc", "docx"].includes(fileType)) {
+      return json({ error: "E-Book title এবং বৈধ PDF/DOC/DOCX file প্রয়োজন।" }, 400);
+    }
+    if (!/^https:\/\//i.test(fileUrl)) {
+      return json({ error: "Uploaded file URL সঠিক নয়।" }, 400);
+    }
+    const id = crypto.randomUUID();
+    await env.DB.prepare(`
+      INSERT INTO ebooks (id, title, description, file_name, file_url, public_id, file_type, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, title, description, fileName, fileUrl, publicId, fileType, status).run();
+    return json({ ok: true, id, message: "E-Book সংরক্ষণ হয়েছে।" }, 201);
+  }
+
+  const ebookDeleteMatch = path.match(/^\/api\/ebooks\/([^/]+)$/);
+  if (ebookDeleteMatch && method === "DELETE") {
+    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin E-Book Delete করতে পারবেন।");
+    await ensureEbookTable(env);
+    const id = decodeURIComponent(ebookDeleteMatch[1]);
+    const result = await env.DB.prepare("DELETE FROM ebooks WHERE id = ?").bind(id).run();
+    if (!result.meta?.changes) return json({ error: "E-Book পাওয়া যায়নি।" }, 404);
+    return json({ ok: true, message: "E-Book মুছে ফেলা হয়েছে।" });
+  }
+
+
   // =====================================
   // MAIN ADMIN: REGISTRATION REQUESTS
   // =====================================
@@ -2078,6 +2152,29 @@ WHERE id = ? AND status = 'pending'
         `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`
     });
   }
+
+  // Main Admin: signed Cloudinary RAW upload for PDF/DOC/DOCX E-Books.
+  if (path === "/api/ebooks/sign" && method === "POST") {
+    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin E-Book Upload করতে পারবেন।");
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) {
+      return json({ error: "Cloudinary configuration is incomplete.", missing: config.missing }, 500);
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/ebooks";
+    const params = { folder, timestamp: String(timestamp) };
+    const signature = await cloudinarySignature(params, env.CLOUDINARY_API_SECRET);
+    return json({
+      ok: true,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      timestamp,
+      folder,
+      signature,
+      upload_url: `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/raw/upload`
+    });
+  }
+
 
   // Save uploaded Cloudinary image information
   if (path === "/api/hero-slides" && method === "POST") {
