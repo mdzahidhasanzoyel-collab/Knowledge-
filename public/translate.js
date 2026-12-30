@@ -9,7 +9,7 @@
   function setLanguage(language) {
     const value = language === "en" ? "/bn/en" : "";
     if (value) {
-      document.cookie = languageCookie + "=" + encodeURIComponent(value) + "; path=/; max-age=31536000; SameSite=Lax; Secure";
+      document.cookie = languageCookie + "=" + value + "; path=/; max-age=31536000; SameSite=Lax; Secure";
     } else {
       document.cookie = languageCookie + "=; path=/; max-age=0; SameSite=Lax; Secure";
     }
