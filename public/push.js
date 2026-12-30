@@ -231,7 +231,7 @@
         : "Notification অনুমতি দেওয়া হয়নি।");
     }
 
-    const registration = await navigator.serviceWorker.register("/sw.js");
+    const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
     await navigator.serviceWorker.ready;
 
     const keyResponse = await fetch("/api/push/public-key", { cache: "no-store" });
