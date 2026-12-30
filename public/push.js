@@ -258,6 +258,16 @@
       throw new Error(result.error || "Subscription সংরক্ষণ হয়নি।");
     }
 
+    // Confirm that the device can display a system notification.
+    await registration.showNotification("ReadOn", {
+      body: "নোটিফিকেশন সফলভাবে চালু হয়েছে। নতুন আপডেট ফোনের নোটিফিকেশনে পাবেন।",
+      icon: "/favicon.png",
+      badge: "/favicon.png",
+      tag: "readon-subscription-confirmation",
+      renotify: true,
+      data: { url: "/" }
+    });
+
     button.textContent = "✓ নোটিফিকেশন চালু হয়েছে";
     setTimeout(() => {
       if (button.isConnected) button.remove();
@@ -311,7 +321,7 @@
       if (open) {
         await loadNotifications();
         markRead();
-        if (Notification.permission !== "granted") addEnableButton(panel);
+        await refreshPushSetup(panel);
       }
     });
 
@@ -329,6 +339,53 @@
         bell.setAttribute("aria-expanded", "false");
       }
     });
+  }
+
+  async function refreshPushSetup(panel) {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      showPushHelp(panel, "এই Browser-এ Push Notification সমর্থিত নয়। Chrome বা সমর্থিত Browser ব্যবহার করুন।");
+      return;
+    }
+
+    if (Notification.permission === "denied") {
+      showPushHelp(panel, "Browser-এর Site Settings থেকে readon.zoyelogy.net-এর Notifications Allow করে পেজটি আবার খুলুন।");
+      return;
+    }
+
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+      await navigator.serviceWorker.ready;
+      await registration.update().catch(() => {});
+      const subscription = await registration.pushManager.getSubscription();
+
+      if (!subscription) {
+        addEnableButton(panel);
+        return;
+      }
+
+      const button = panel.querySelector(".readon-enable");
+      if (button) button.remove();
+
+      // Re-save an existing subscription so the server can deliver to this device.
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription)
+      });
+    } catch (error) {
+      console.warn("ReadOn push setup check:", error);
+      addEnableButton(panel);
+    }
+  }
+
+  function showPushHelp(panel, message) {
+    let help = panel.querySelector(".readon-permission-help");
+    if (!help) {
+      help = document.createElement("p");
+      help.className = "readon-permission-help";
+      panel.appendChild(help);
+    }
+    help.textContent = message;
   }
 
   function addEnableButton(panel) {
