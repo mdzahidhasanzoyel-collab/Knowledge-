@@ -374,7 +374,7 @@ const reviewCount=Number(post.review_count||0);
 updateArticleSEO(title,articleBody,imageUrl);
 
 articleElement.innerHTML=`
-<a class="article-back" href="/">← ${lang==="bn"?"সব লেখা":"All articles"}</a>
+<a class="article-back" href="/">${lang==="bn"?"সব লেখা":"All articles"}</a>
 <p class="post-category">${esc(post.category||"")}</p>
 <h1>${esc(title)}</h1>
 <div class="article-meta">
@@ -731,7 +731,7 @@ if(!post)articleElement.innerHTML=`
 <div class="error">
 <h2>লেখাটি লোড করা যায়নি</h2>
 <p>${esc(error.message||"অনুগ্রহ করে আবার চেষ্টা করুন।")}</p>
-<a class="article-back" href="/">← Home Page</a>
+<a class="article-back" href="/">Home Page</a>
 </div>`;
 }
 }
