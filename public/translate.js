@@ -3,16 +3,45 @@
 (() => {
   const root = document.documentElement;
   const languageCookie = "googtrans";
-  const readCookie = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith(languageCookie + "="))?.split("=").slice(1).join("=") || "";
-  const isEnglish = () => decodeURIComponent(readCookie()).includes("/bn/en");
+
+  function cookieValue() {
+    return document.cookie.split(";").map(item => item.trim())
+      .find(item => item.startsWith(languageCookie + "="))
+      ?.split("=").slice(1).join("=") || "";
+  }
+
+  function isEnglish() {
+    try { return decodeURIComponent(cookieValue()).includes("/bn/en"); }
+    catch { return false; }
+  }
+
+  function writeTranslateCookie(language) {
+    const value = language === "en" ? "/bn/en" : "/bn/bn";
+    const maxAge = language === "en" ? 31536000 : 0;
+    const cookie = languageCookie + "=" + (maxAge ? encodeURIComponent(value) : "") +
+      "; path=/; max-age=" + maxAge + "; SameSite=Lax";
+    document.cookie = cookie;
+    const host = location.hostname;
+    if (host && host !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      document.cookie = cookie + "; domain=." + host;
+    }
+  }
+
+  function applyLanguage(language) {
+    const combo = document.querySelector(".goog-te-combo");
+    if (!combo) return false;
+    combo.value = language === "en" ? "en" : "bn";
+    combo.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
 
   function setLanguage(language) {
-    const value = language === "en" ? "/bn/en" : "";
-    if (value) {
-      document.cookie = languageCookie + "=" + value + "; path=/; max-age=31536000; SameSite=Lax; Secure";
-    } else {
-      document.cookie = languageCookie + "=; path=/; max-age=0; SameSite=Lax; Secure";
+    writeTranslateCookie(language);
+    if (language === "bn") {
+      location.reload();
+      return;
     }
+    if (applyLanguage("en")) return;
     location.reload();
   }
 
@@ -62,7 +91,7 @@
       themeButton.type = "button";
       themeButton.className = "theme-toggle";
       themeButton.setAttribute("aria-label", "Toggle dark mode");
-      themeButton.innerHTML = '<span aria-hidden="true">◐</span>';
+      themeButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>';
       header.appendChild(themeButton);
       themeButton.addEventListener("click", () => {
         setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
@@ -70,13 +99,30 @@
     }
   }
 
+  function hideGoogleChrome() {
+    if (document.getElementById("readonTranslateHide")) return;
+    const style = document.createElement("style");
+    style.id = "readonTranslateHide";
+    style.textContent = `
+      #readonGoogleTranslate,.goog-te-gadget,.goog-te-gadget-simple,
+      .goog-te-combo,.goog-te-balloon-frame,.goog-te-menu-frame,
+      .goog-te-banner-frame,.skiptranslate iframe,
+      iframe.goog-te-banner-frame,.VIpgJd-ZVi9od-ORHb-OEVmcd,
+      .VIpgJd-ZVi9od-l4eHX-hSRGPd{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+      body{top:0!important}
+      html.translated-ltr body,html.translated-rtl body{top:0!important}
+      .goog-text-highlight{background:transparent!important;box-shadow:none!important}
+    `;
+    document.head.appendChild(style);
+  }
+
   function initGoogleTranslate() {
     if (document.getElementById("readonGoogleTranslate")) return;
     const mount = document.createElement("div");
     mount.id = "readonGoogleTranslate";
     mount.setAttribute("aria-hidden", "true");
-    mount.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
     document.body.appendChild(mount);
+
     window.googleTranslateElementInit = () => {
       if (!window.google?.translate?.TranslateElement) return;
       new window.google.translate.TranslateElement({
@@ -84,7 +130,15 @@
         includedLanguages: "bn,en",
         autoDisplay: false
       }, "readonGoogleTranslate");
+
+      const target = isEnglish() ? "en" : "bn";
+      let attempts = 0;
+      const timer = setInterval(() => {
+        hideGoogleChrome();
+        if (applyLanguage(target) || ++attempts > 30) clearInterval(timer);
+      }, 250);
     };
+
     if (!document.getElementById("readonGoogleTranslateScript")) {
       const script = document.createElement("script");
       script.id = "readonGoogleTranslateScript";
@@ -99,6 +153,7 @@
     try { saved = localStorage.getItem("readon_theme") === "dark" ? "dark" : "light"; } catch {}
     setTheme(saved);
     addControls();
+    hideGoogleChrome();
     initGoogleTranslate();
   }
 
