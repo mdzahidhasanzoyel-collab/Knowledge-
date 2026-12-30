@@ -360,3 +360,51 @@ html[data-theme="dark"] dialog{background:#14231a;color:#edf5ef;border-color:#34
 html[data-theme="dark"] .post-image,
 html[data-theme="dark"] .thumb{background:#1a3023}
 .post-image,.thumb{aspect-ratio:16/9!important}
+
+
+/* Dark-mode finish for journal, service, profile and administration pages. */
+html[data-theme="dark"] .top,
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] header,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .empty,
+html[data-theme="dark"] .body,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .service-detail,
+html[data-theme="dark"] .service-content,
+html[data-theme="dark"] .writer-detail,
+html[data-theme="dark"] .profile-content,
+html[data-theme="dark"] .admin-login,
+html[data-theme="dark"] .admin-shell,
+html[data-theme="dark"] .admin-main,
+html[data-theme="dark"] .admin-sidebar,
+html[data-theme="dark"] .admin-header{
+  background:#14231a!important;color:#edf5ef!important;border-color:#294536!important
+}
+html[data-theme="dark"] .heading h1,
+html[data-theme="dark"] .heading h2,
+html[data-theme="dark"] .card .title,
+html[data-theme="dark"] .admin-shell h1,
+html[data-theme="dark"] .admin-shell h2,
+html[data-theme="dark"] .admin-shell h3{
+  color:#edf5ef!important
+}
+html[data-theme="dark"] .heading p,
+html[data-theme="dark"] .excerpt,
+html[data-theme="dark"] .count,
+html[data-theme="dark"] .meta,
+html[data-theme="dark"] .admin-shell p,
+html[data-theme="dark"] .admin-shell small{
+  color:#b7c7bc!important
+}
+html[data-theme="dark"] .back,
+html[data-theme="dark"] .top a,
+html[data-theme="dark"] .admin-shell a{color:#8ce2b4}
+html[data-theme="dark"] .admin-shell button,
+html[data-theme="dark"] .admin-shell input,
+html[data-theme="dark"] .admin-shell textarea,
+html[data-theme="dark"] .admin-shell select{
+  background:#101d16;color:#edf5ef;border-color:#385744
+}
+html[data-theme="dark"] .admin-shell .primary-btn,
+html[data-theme="dark"] .admin-shell .submit-btn{background:#16845b;color:#fff}
