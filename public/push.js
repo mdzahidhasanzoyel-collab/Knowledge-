@@ -359,7 +359,9 @@
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(loadNotifications, POLL_INTERVAL);
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(console.error);
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
+        .then(registration => registration.update().catch(() => {}))
+        .catch(console.error);
     }
   }
 
