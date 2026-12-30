@@ -3,7 +3,7 @@
 (() => {
   const FEED_URL = "/api/notifications?limit=30";
   const LAST_SEEN_KEY = "readon_notifications_last_seen";
-  const POLL_INTERVAL = 15000;
+  const POLL_INTERVAL = 45000;
 
   let notifications = [];
   let initializedSeen = false;
@@ -168,6 +168,7 @@
   }
 
   async function loadNotifications() {
+    if (document.hidden) return;
     try {
       const response = await fetch(FEED_URL, {
         cache: "no-store",
@@ -415,6 +416,9 @@
     syncExistingSubscription();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(loadNotifications, POLL_INTERVAL);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) loadNotifications();
+    });
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
         .then(registration => registration.update().catch(() => {}))
