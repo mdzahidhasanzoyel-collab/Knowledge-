@@ -1268,11 +1268,46 @@ fetch("/api/track", {
   keepalive: true
 }).catch(error => console.warn("ReadOn page tracking unavailable:", error));
 
+/* PUBLIC E-BOOK LIBRARY — downloads are open to all visitors. */
+async function loadEbooks() {
+  const grid = document.querySelector("#ebooksGrid");
+  if (!grid) return;
+  try {
+    const response = await fetch("/api/ebooks", { cache: "no-store" });
+    if (!response.ok) throw new Error("E-Books could not be loaded.");
+    const data = await response.json();
+    const books = Array.isArray(data.ebooks) ? data.ebooks : [];
+    if (!books.length) {
+      grid.innerHTML = '<div class="empty-state">শিগগিরই ই-বুক যুক্ত করা হবে।</div>';
+      return;
+    }
+    grid.innerHTML = books.map(book => `
+      <article class="ebook-card">
+        <div class="ebook-icon"><i data-lucide="book-open"></i></div>
+        <div class="ebook-card-body">
+          <span class="ebook-file-type">${esc(String(book.file_type || "file").toUpperCase())}</span>
+          <h3>${esc(book.title || "")}</h3>
+          <p>${esc(book.description || "")}</p>
+          <a class="ebook-download" href="${esc(book.file_url)}" download="${esc(book.file_name || "ebook")}" target="_blank" rel="noopener">
+            <i data-lucide="download"></i> ${lang === "bn" ? "ডাউনলোড করুন" : "Download"}
+          </a>
+        </div>
+      </article>
+    `).join("");
+    if (window.lucide) window.lucide.createIcons({ root: grid });
+  } catch (error) {
+    grid.innerHTML = '<div class="empty-state">ই-বুক লোড করা যায়নি। পরে আবার চেষ্টা করুন।</div>';
+    console.error("ReadOn E-Book load error:", error);
+  }
+}
+
+
 /* Initial setup */
 injectReactionStyles();
 setLang(lang);
 load();
 loadHeroSlides();
+loadEbooks();
 
 if (window.lucide) {
   window.lucide.createIcons();
