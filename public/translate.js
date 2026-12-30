@@ -18,7 +18,7 @@
   function writeTranslateCookie(language) {
     const value = language === "en" ? "/bn/en" : "/bn/bn";
     const maxAge = language === "en" ? 31536000 : 0;
-    const cookie = languageCookie + "=" + (maxAge ? encodeURIComponent(value) : "") +
+    const cookie = languageCookie + "=" + (maxAge ? value : "") +
       "; path=/; max-age=" + maxAge + "; SameSite=Lax";
     document.cookie = cookie;
     const host = location.hostname;
