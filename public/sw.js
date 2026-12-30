@@ -39,8 +39,10 @@ self.addEventListener("push", event => {
     badge: "/favicon.png",
     timestamp: data.timestamp ? new Date(data.timestamp).getTime() : Date.now(),
     silent: false,
-    tag: data.tag ? String(data.tag).slice(0, 100) : undefined,
-    renotify: false,
+    dir: "auto",
+    // A fresh tag per push prevents Android from silently replacing an older notice.
+    tag: String(data.tag || data.id || ("readon-" + (data.timestamp || Date.now()))).slice(0, 100),
+    renotify: true,
     requireInteraction: true,
     vibrate: [180, 80, 180]
     // No "silent" or custom sound: the device/browser default notification sound applies.
