@@ -28,3 +28,5 @@ jobs:
           node --check public/sw.js
       - name: Build Cloudflare Worker (dry run)
         run: npm run build
+
+# Build validation remains a dry run; production deployment is separate.
