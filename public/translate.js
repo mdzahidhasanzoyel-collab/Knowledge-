@@ -24,9 +24,17 @@
   }
 
   function addControls() {
-    const header = document.querySelector(".head-actions, .top .actions, .topbar .actions, header .actions") ||
+    let header = document.querySelector(".head-actions, .top .actions, .topbar .actions, header .actions") ||
       document.querySelector(".topbar, .top, header");
-    if (!header) return;
+    if (!header) {
+      header = document.getElementById("readonGlobalControls");
+      if (!header) {
+        header = document.createElement("div");
+        header.id = "readonGlobalControls";
+        header.style.cssText = "position:fixed;top:12px;right:12px;z-index:100020;display:flex;align-items:center;gap:7px;padding:5px;border:1px solid var(--line,#d5e3d9);border-radius:12px;background:var(--surface,#fff);box-shadow:0 6px 24px rgba(0,0,0,.12)";
+        document.body.appendChild(header);
+      }
+    }
 
     let language = document.getElementById("langBtn") || document.getElementById("readonLanguageToggle");
     if (!language) {
