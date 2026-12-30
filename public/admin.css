@@ -355,3 +355,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  #servicesList .service-admin-card .actions{display:flex;flex-wrap:wrap}
  #servicesList .service-admin-card .mini{flex:1}
 }
+
+
+/* E-Book Library admin */
+#ebooksPage input[type="file"]{display:block;width:100%;min-height:46px;padding:10px;border:1px dashed #9bc8aa;border-radius:9px;background:#fff;color:#405b49}
+#ebookUploadBtn:disabled{opacity:.6;cursor:wait}
