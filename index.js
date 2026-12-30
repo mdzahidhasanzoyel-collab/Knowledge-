@@ -10,6 +10,42 @@ const json = (data, status = 200, headers = {}) =>
     }
   });
 
+
+async function enhanceHtmlResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.toLowerCase().includes("text/html")) return response;
+
+  let html = await response.text();
+  const headAssets = [
+    ['stylesheet', '<link rel="stylesheet" href="/theme.css">', /<link\b[^>]*href=["']\/theme\.css(?:\?[^"']*)?["']/i],
+    ['theme-script', '<script src="/theme.js" defer></script>', /<script\b[^>]*src=["']\/theme\.js(?:\?[^"']*)?["']/i]
+  ];
+  for (const [, tag, pattern] of headAssets) {
+    if (!pattern.test(html)) {
+      html = html.replace(/<\/head>/i, tag + "\n</head>");
+    }
+  }
+
+  const bodyAssets = [
+    ['translator', '<script src="/translate.js" defer></script>', /<script\b[^>]*src=["']\/translate\.js(?:\?[^"']*)?["']/i],
+    ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i]
+  ];
+  for (const [, tag, pattern] of bodyAssets) {
+    if (!pattern.test(html)) {
+      html = html.replace(/<\/body>/i, tag + "\n</body>");
+    }
+  }
+
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(html, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 const cookie = (name, value, maxAge = 86400) =>
   `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
 
@@ -3166,10 +3202,10 @@ export default {
               const headers = new Headers(assetResponse.headers);
               headers.set("Content-Type", "text/html; charset=utf-8");
               headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
-              return new Response(html, {
+              return enhanceHtmlResponse(new Response(html, {
                 status: 200,
                 headers
-              });
+              }));
             }
           }
         } catch (error) {
@@ -3179,6 +3215,6 @@ export default {
     }
 
 
-    return env.ASSETS.fetch(req);
+    return enhanceHtmlResponse(await env.ASSETS.fetch(req));
   }
 };
