@@ -232,8 +232,9 @@
         : "Notification অনুমতি দেওয়া হয়নি।");
     }
 
-    const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
-    await navigator.serviceWorker.ready;
+    await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+    const registration = await navigator.serviceWorker.ready;
+    if (!registration.active) throw new Error("Service Worker সক্রিয় হয়নি। Chrome-এ পেজটি reload করে আবার চেষ্টা করুন।");
 
     const keyResponse = await fetch("/api/push/public-key", { cache: "no-store" });
     const keyData = await keyResponse.json();
@@ -259,17 +260,19 @@
       throw new Error(result.error || "Subscription সংরক্ষণ হয়নি।");
     }
 
-    // Confirm that the device can display a system notification.
-    await registration.showNotification("ReadOn", {
-      body: "নোটিফিকেশন সফলভাবে চালু হয়েছে। নতুন আপডেট ফোনের নোটিফিকেশনে পাবেন।",
-      icon: "/favicon.png",
-      badge: "/favicon.png",
-      tag: "readon-subscription-confirmation",
-      renotify: true,
-      data: { url: "/" }
+    // Ask the server to send a real Web Push test; local page notifications
+    // cannot prove that notifications work after the website is closed.
+    const testResponse = await fetch("/api/push/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: subscription.endpoint })
     });
-
-    button.textContent = "✓ নোটিফিকেশন চালু হয়েছে";
+    const testResult = await testResponse.json().catch(() => ({}));
+    if (!testResponse.ok || !testResult.ok) {
+      throw new Error(testResult.error || "Server থেকে Test Push পাঠানো যায়নি।");
+    }
+    button.textContent = "✓ সার্ভার টেস্ট Push পাঠিয়েছে";
+    showPushHelp(button.closest(".readon-panel"), testResult.message || "টেস্ট নোটিফিকেশন পাঠানো হয়েছে।");
     setTimeout(() => {
       if (button.isConnected) button.remove();
     }, 1800);
@@ -279,14 +282,17 @@
     if (!("serviceWorker" in navigator) || !("PushManager" in window) ||
         !("Notification" in window) || Notification.permission !== "granted") return;
     try {
-      const registration = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+      const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (!subscription) return;
-      await fetch("/api/push/subscribe", {
+      const response = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(subscription)
       });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || "Subscription sync failed.");
     } catch (error) {
       console.warn("ReadOn push sync:", error);
     }
@@ -368,13 +374,16 @@
       if (button) button.remove();
 
       // Re-save an existing subscription so the server can deliver to this device.
-      await fetch("/api/push/subscribe", {
+      const syncResponse = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(subscription)
       });
+      const syncResult = await syncResponse.json().catch(() => ({}));
+      if (!syncResponse.ok || !syncResult.ok) throw new Error(syncResult.error || "Subscription sync failed.");
     } catch (error) {
       console.warn("ReadOn push setup check:", error);
+      showPushHelp(panel, "Push সেটআপে সমস্যা: " + (error.message || "অজানা সমস্যা") + "। আবার নোটিফিকেশন চালু করুন।");
       addEnableButton(panel);
     }
   }
