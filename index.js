@@ -335,6 +335,36 @@ async function ensureRegistrationTable(env) {
     )
   `).run();
 }
+// Editable public footer settings. Created safely without a separate migration.
+async function ensureFooterSettingsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS site_settings (
+      setting_key TEXT PRIMARY KEY,
+      setting_value TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+}
+
+const DEFAULT_FOOTER_SETTINGS = {
+  tagline: "জ্ঞান • গল্প • অনুপ্রেরণা",
+  description: "ReadOn হলো জ্ঞান, গল্প, সংবাদ ও চিন্তাশীল পাঠের একটি স্বাধীন ডিজিটাল প্ল্যাটফর্ম।",
+  about_title: "ReadOn সম্পর্কে",
+  about_text: "শেখা, জানা এবং অভিজ্ঞতা ভাগ করে নেওয়ার একটি উন্মুক্ত পাঠপরিসর।",
+  email: "",
+  phone: "",
+  address: "বাংলাদেশ",
+  facebook: "",
+  youtube: "",
+  instagram: "",
+  linkedin: "",
+  copyright: "All rights reserved.",
+  show_news: "1",
+  show_about: "1",
+  show_contact: "1",
+  show_social: "1"
+};
+
 // ReadOn E-Book library schema (created safely on first use).
 async function ensureEbookTable(env) {
   await env.DB.prepare(`
@@ -720,6 +750,17 @@ async function handleApi(req, env, url) {
 
   const path = url.pathname;
   const method = req.method;
+
+  // Public footer content.
+  if (path === "/api/site-settings" && method === "GET") {
+    await ensureFooterSettingsTable(env);
+    const rows = await env.DB.prepare("SELECT setting_key, setting_value FROM site_settings WHERE setting_key LIKE 'footer_%'").all();
+    const settings = { ...DEFAULT_FOOTER_SETTINGS };
+    for (const row of rows.results || []) {
+      settings[row.setting_key.slice(7)] = row.setting_value;
+    }
+    return json({ ok: true, footer: settings });
+  }
 
   // Health check
   if (path === "/api/health" && method === "GET") {
@@ -1732,6 +1773,30 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   // All remaining management API routes require authentication.
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  // Footer content can only be changed by users with footer_manage permission.
+  if (path === "/api/site-settings" && method === "PUT") {
+    if (!can(admin, env, "footer_manage")) return forbidden("Footer সম্পাদনার অনুমতি আপনার নেই।");
+    await ensureFooterSettingsTable(env);
+    const data = await body(req);
+    const allowed = ["tagline","description","about_title","about_text","email","phone","address","facebook","youtube","instagram","linkedin","copyright","show_news","show_about","show_contact","show_social"];
+    const values = {};
+    for (const key of allowed) {
+      const value = data[key];
+      values[key] = ["show_news","show_about","show_contact","show_social"].includes(key)
+        ? (value === true || value === "1" ? "1" : "0")
+        : String(value || "").trim().slice(0, key.includes("text") || key === "description" ? 1800 : 500);
+    }
+    const statements = allowed.map(key => env.DB.prepare(`
+      INSERT INTO site_settings (setting_key, setting_value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET
+        setting_value = excluded.setting_value,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind("footer_" + key, values[key]));
+    await env.DB.batch(statements);
+    return json({ ok: true, footer: values, message: "Footer তথ্য সংরক্ষণ হয়েছে।" });
+  }
 
   // MAIN ADMIN: E-BOOK MANAGEMENT
   if (path === "/api/ebooks" && method === "POST") {
