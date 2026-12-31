@@ -289,8 +289,22 @@
     try {
       await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) return;
+      let subscription = await registration.pushManager.getSubscription();
+
+      // Permission is already granted, so safely restore a missing subscription
+      // without showing another permission prompt.
+      if (!subscription) {
+        const keyResponse = await fetch("/api/push/public-key", { cache: "no-store" });
+        const keyData = await keyResponse.json().catch(() => ({}));
+        if (!keyResponse.ok || !keyData.publicKey) {
+          throw new Error(keyData.error || "Push public key unavailable.");
+        }
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeKey(keyData.publicKey)
+        });
+      }
+
       const response = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
