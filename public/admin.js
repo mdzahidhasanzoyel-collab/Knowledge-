@@ -164,7 +164,7 @@ async function uploadImageToCloudinary(endpoint, file, onProgress) {
 
     xhr.open("POST", uploadUrl, true);
     xhr.responseType = "text";
-    xhr.timeout = 120000;
+    xhr.timeout = 600000;
 
     xhr.upload.addEventListener("progress", event => {
       if (event.lengthComputable && typeof onProgress === "function") {
@@ -763,18 +763,41 @@ async function uploadEbookFile(file) {
     method: "POST",
     body: JSON.stringify({})
   });
+  if (!signed?.upload_url || !signed?.api_key || !signed?.timestamp || !signed?.signature) {
+    throw Error(signed?.error || "Cloudinary E-Book Upload Signature পাওয়া যায়নি।");
+  }
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", file, file.name);
   form.append("api_key", signed.api_key);
   form.append("timestamp", String(signed.timestamp));
   form.append("folder", signed.folder);
   form.append("signature", signed.signature);
-  const response = await fetch(signed.upload_url, { method: "POST", body: form });
-  const uploaded = await response.json().catch(() => ({}));
-  if (!response.ok || !uploaded.secure_url || !uploaded.public_id) {
-    throw Error(uploaded.error?.message || "Cloudinary E-Book Upload ব্যর্থ হয়েছে।");
-  }
-  return uploaded;
+  return await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", signed.upload_url, true);
+    xhr.responseType = "text";
+    xhr.timeout = 600000;
+    xhr.upload.addEventListener("progress", event => {
+      if (event.lengthComputable) {
+        const percent = Math.round(event.loaded / event.total * 100);
+        msg("#ebookMsg", "E-Book Cloudinary-তে Upload হচ্ছে... " + percent + "%");
+      }
+    });
+    xhr.addEventListener("load", () => {
+      let uploaded = {};
+      try { uploaded = JSON.parse(xhr.responseText || "{}"); }
+      catch { reject(Error("Cloudinary থেকে সঠিক Response পাওয়া যায়নি।")); return; }
+      if (xhr.status < 200 || xhr.status >= 300 || !uploaded.secure_url || !uploaded.public_id) {
+        reject(Error(uploaded.error?.message || "Cloudinary E-Book Upload ব্যর্থ হয়েছে (HTTP " + xhr.status + ")."));
+        return;
+      }
+      resolve(uploaded);
+    });
+    xhr.addEventListener("error", () => reject(Error("Network Error: E-Book Upload করা যায়নি।")));
+    xhr.addEventListener("timeout", () => reject(Error("Upload করতে বেশি সময় লাগছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।")));
+    xhr.addEventListener("abort", () => reject(Error("E-Book Upload বাতিল হয়েছে।")));
+    xhr.send(form);
+  });
 }
 
 $("#ebookForm")?.addEventListener("submit", async event => {
@@ -1420,15 +1443,41 @@ async function uploadArticleVideo() {
     });
     const signed = await signedResponse.json().catch(() => ({}));
     if (!signedResponse.ok) throw Error(signed.error || "Video upload signature পাওয়া যায়নি।");
+    if (!signed?.upload_url || !signed?.api_key || !signed?.timestamp || !signed?.signature) {
+      throw Error(signed?.error || "Cloudinary Video Upload Signature পাওয়া যায়নি।");
+    }
     const form = new FormData();
-    form.append("file", file);
+    form.append("file", file, file.name);
     form.append("api_key", signed.api_key);
     form.append("timestamp", String(signed.timestamp));
     form.append("folder", signed.folder);
     form.append("signature", signed.signature);
-    const uploadedResponse = await fetch(signed.upload_url, { method: "POST", body: form });
-    const uploaded = await uploadedResponse.json().catch(() => ({}));
-    if (!uploadedResponse.ok || !uploaded.secure_url) throw Error(uploaded.error?.message || "ভিডিও Upload ব্যর্থ হয়েছে।");
+    const uploaded = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", signed.upload_url, true);
+      xhr.responseType = "text";
+      xhr.timeout = 600000;
+      xhr.upload.addEventListener("progress", event => {
+        if (event.lengthComputable) {
+          const percent = Math.round(event.loaded / event.total * 100);
+          msg("#articleVideoUploadMsg", "ভিডিও Upload হচ্ছে... " + percent + "%");
+        }
+      });
+      xhr.addEventListener("load", () => {
+        let result = {};
+        try { result = JSON.parse(xhr.responseText || "{}"); }
+        catch { reject(Error("Cloudinary থেকে সঠিক Response পাওয়া যায়নি।")); return; }
+        if (xhr.status < 200 || xhr.status >= 300 || !result.secure_url) {
+          reject(Error(result.error?.message || "ভিডিও Upload ব্যর্থ হয়েছে (HTTP " + xhr.status + ")."));
+          return;
+        }
+        resolve(result);
+      });
+      xhr.addEventListener("error", () => reject(Error("Network Error: ভিডিও Upload করা যায়নি।")));
+      xhr.addEventListener("timeout", () => reject(Error("ভিডিও Upload করতে বেশি সময় লাগছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।")));
+      xhr.addEventListener("abort", () => reject(Error("ভিডিও Upload বাতিল হয়েছে।")));
+      xhr.send(form);
+    });
     $("#videoUrl").value = uploaded.secure_url;
     msg("#articleVideoUploadMsg", "ভিডিও Upload সম্পন্ন হয়েছে। Article Save করলে যুক্ত হবে।");
   } catch (error) {
