@@ -160,6 +160,7 @@
       <button class="nav" data-page="hero"><i data-lucide="images"></i><span>Hero Image Slider</span></button>
       <button class="nav" data-page="ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></button>
       <button class="nav" data-page="services"><i data-lucide="briefcase-business"></i><span>Our Services</span></button>
+      <button class="nav" data-page="footer"><i data-lucide="panel-bottom"></i><span>Footer Management</span></button>
       <button class="nav" data-page="comments"><i data-lucide="message-square"></i><span>Comments</span></button>
       <button class="nav" data-page="reviews"><i data-lucide="star"></i><span>Reviews</span></button>
       <button class="nav" data-page="users"><i data-lucide="users"></i><span>Users & Roles</span></button>
@@ -534,6 +535,30 @@
         </form>
         <div id="usersList"></div>
         <div id="userMsg" class="msg" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="footerPage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head"><h2>Professional Website Footer</h2><button type="button" class="btn light" id="footerReloadBtn">Reload</button></div>
+        <p class="muted">ReadOn-এর মূল ওয়েবসাইট ও News Portal-এর জন্য Footer-এর সব লেখা, যোগাযোগ এবং Social Link এখান থেকে সম্পাদনা করুন। Save করলে পাবলিক Footer-এ দেখা যাবে।</p>
+        <form id="footerForm" class="editor-form">
+          <div class="two"><div><label for="footerTaglineInput">Tagline</label><input id="footerTaglineInput" maxlength="250"></div><div><label for="footerCopyrightInput">Copyright text</label><input id="footerCopyrightInput" maxlength="250"></div></div>
+          <label for="footerDescriptionInput">Brand description</label><textarea id="footerDescriptionInput" rows="3" maxlength="1800"></textarea>
+          <div class="two"><div><label for="footerAboutTitleInput">About heading</label><input id="footerAboutTitleInput" maxlength="250"></div><div><label for="footerAboutTextInput">About description</label><textarea id="footerAboutTextInput" rows="3" maxlength="1800"></textarea></div></div>
+          <div class="two"><div><label for="footerEmailInput">Contact email</label><input id="footerEmailInput" type="email" maxlength="250"></div><div><label for="footerPhoneInput">Contact phone</label><input id="footerPhoneInput" type="tel" maxlength="80"></div></div>
+          <label for="footerAddressInput">Address / Location</label><textarea id="footerAddressInput" rows="2" maxlength="500"></textarea>
+          <div class="two"><div><label for="footerFacebookInput">Facebook URL</label><input id="footerFacebookInput" type="url" placeholder="https://facebook.com/..."></div><div><label for="footerYoutubeInput">YouTube URL</label><input id="footerYoutubeInput" type="url" placeholder="https://youtube.com/..."></div></div>
+          <div class="two"><div><label for="footerInstagramInput">Instagram URL</label><input id="footerInstagramInput" type="url"></div><div><label for="footerLinkedinInput">LinkedIn URL</label><input id="footerLinkedinInput" type="url"></div></div>
+          <div class="two">
+            <label><input id="footerShowNewsInput" type="checkbox"> Show News Portal link</label>
+            <label><input id="footerShowAboutInput" type="checkbox"> Show About column</label>
+            <label><input id="footerShowContactInput" type="checkbox"> Show Contact column</label>
+            <label><input id="footerShowSocialInput" type="checkbox"> Show Social links</label>
+          </div>
+          <div class="form-actions"><button class="btn" type="submit" id="footerSaveBtn">Save Footer Information</button></div>
+          <div id="footerMsg" class="msg" aria-live="polite"></div>
+        </form>
       </div>
     </section>
 
