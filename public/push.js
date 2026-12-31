@@ -72,6 +72,9 @@
     .readon-empty{padding:25px 16px;text-align:center;color:#7a877f;font-size:13px}
     .readon-enable{display:block;width:calc(100% - 28px);margin:12px 14px 14px;padding:11px;border:0;border-radius:9px;background:#16845b;color:#fff;font:600 13px inherit;cursor:pointer}
     .readon-enable:disabled{opacity:.65;cursor:wait}
+    .readon-test{display:block;width:calc(100% - 28px);margin:0 14px 14px;padding:11px;border:1px solid #16845b;border-radius:9px;background:#eaf7ef;color:#0e6545;font:600 13px inherit;cursor:pointer}
+    .readon-test:disabled{opacity:.6;cursor:wait}
+    html[data-theme="dark"] .readon-test{background:#183526;color:#a8edc3;border-color:#3e8a5f}
     .readon-permission-help{padding:0 15px 14px;color:#8a5b13;font-size:12px;line-height:1.5}
     @media(max-width:600px){.readon-panel{position:fixed;top:74px;left:12px;right:12px;width:auto;max-height:calc(100dvh - 92px);border-radius:18px;transform-origin:top center}.readon-bell{width:38px;height:38px}.readon-panel-head{padding:16px}.readon-notice{padding:15px 16px}.readon-enable{min-height:44px}} 
     html[data-theme="dark"] .readon-bell{background:#14231a;color:#8ce2b4;border-color:#385744}
@@ -272,7 +275,9 @@
       throw new Error(testResult.error || "Server থেকে Test Push পাঠানো যায়নি।");
     }
     button.textContent = "✓ সার্ভার টেস্ট Push পাঠিয়েছে";
-    showPushHelp(button.closest(".readon-panel"), testResult.message || "টেস্ট নোটিফিকেশন পাঠানো হয়েছে।");
+    const panel = button.closest(".readon-panel");
+    showPushHelp(panel, testResult.message || "টেস্ট নোটিফিকেশন পাঠানো হয়েছে।");
+    addTestButton(panel, subscription.endpoint);
     setTimeout(() => {
       if (button.isConnected) button.remove();
     }, 1800);
@@ -381,11 +386,43 @@
       });
       const syncResult = await syncResponse.json().catch(() => ({}));
       if (!syncResponse.ok || !syncResult.ok) throw new Error(syncResult.error || "Subscription sync failed.");
+      showPushHelp(panel, "ReadOn ব্যাকগ্রাউন্ড Push-এর জন্য এই ডিভাইসে যুক্ত আছে। টেস্ট করে ফোনের Display, Sound ও Vibration যাচাই করুন।");
+      addTestButton(panel, subscription.endpoint);
     } catch (error) {
       console.warn("ReadOn push setup check:", error);
       showPushHelp(panel, "Push সেটআপে সমস্যা: " + (error.message || "অজানা সমস্যা") + "। আবার নোটিফিকেশন চালু করুন।");
       addEnableButton(panel);
     }
+  }
+
+  function addTestButton(panel, endpoint) {
+    if (!panel || !endpoint || panel.querySelector(".readon-test")) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "readon-test";
+    button.textContent = document.documentElement.lang === "en"
+      ? "Send test notification"
+      : "টেস্ট নোটিফিকেশন পাঠান";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = document.documentElement.lang === "en" ? "Sending..." : "পাঠানো হচ্ছে...";
+      try {
+        const response = await fetch("/api/push/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || "Test push failed.");
+        showPushHelp(panel, "সার্ভার টেস্ট Push পাঠিয়েছে। ফোনে না এলে Chrome-এর Site notification channel, Sound ও Vibration সেটিংস পরীক্ষা করুন।");
+        button.textContent = document.documentElement.lang === "en" ? "Test sent" : "টেস্ট পাঠানো হয়েছে";
+      } catch (error) {
+        showPushHelp(panel, "টেস্ট পাঠানো যায়নি: " + (error.message || "অজানা সমস্যা"));
+        button.disabled = false;
+        button.textContent = document.documentElement.lang === "en" ? "Try test again" : "আবার টেস্ট করুন";
+      }
+    });
+    panel.appendChild(button);
   }
 
   function showPushHelp(panel, message) {
