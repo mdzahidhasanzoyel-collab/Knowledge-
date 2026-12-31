@@ -91,6 +91,7 @@ self.addEventListener("pushsubscriptionchange", event => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
+  if (event.action === "dismiss") return;
 
   const targetUrl = safeNotificationUrl(event.notification.data?.url);
 
