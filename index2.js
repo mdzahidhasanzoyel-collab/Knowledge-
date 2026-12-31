@@ -512,6 +512,44 @@ export async function handleExtendedApi(req, env, url) {
     }
   }
 
+  // Send a real server-side test push to the requesting device.
+  if (path === "/api/push/test" && method === "POST") {
+    try {
+      const data = await req.json();
+      const endpoint = String(data.endpoint || "").trim();
+      if (!endpoint.startsWith("https://") || endpoint.length > 3000) {
+        return json({ error: "Push endpoint সঠিক নয়।" }, 400);
+      }
+      const subscription = await env.DB.prepare(`
+        SELECT id, endpoint, p256dh, auth
+        FROM push_subscriptions
+        WHERE endpoint = ?
+      `).bind(endpoint).first();
+      if (!subscription) {
+        return json({ error: "এই ডিভাইসের Subscription সার্ভারে পাওয়া যায়নি। আবার Enable করুন।" }, 404);
+      }
+      const response = await sendPush(subscription, {
+        title: "ReadOn Notification Test",
+        body: "ReadOn থেকে টেস্ট নোটিফিকেশন। ফোনে নোটিফিকেশন ও সাউন্ড সেটিংস ঠিক থাকলে এটি দেখা যাবে।",
+        url: "/",
+        timestamp: new Date().toISOString(),
+        tag: "readon-test-" + Date.now()
+      }, env);
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        if (response.status === 404 || response.status === 410) {
+          await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(subscription.id).run();
+        }
+        console.error("PUSH TEST PROVIDER ERROR", response.status, detail.slice(0, 500));
+        return json({ error: "Push provider error (" + response.status + "). VAPID key বা subscription পরীক্ষা করুন।" }, 502);
+      }
+      return json({ ok: true, message: "সার্ভার টেস্ট Push পাঠিয়েছে। ফোনে পৌঁছাতে কিছুক্ষণ লাগতে পারে।" });
+    } catch (error) {
+      console.error("PUSH TEST ERROR", String(error));
+      return json({ error: "Push test ব্যর্থ: " + String(error).slice(0, 220) }, 500);
+    }
+  }
+
   // Public VAPID key.
   if (path === "/api/push/public-key" && method === "GET") {
     try {
