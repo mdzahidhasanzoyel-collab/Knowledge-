@@ -837,7 +837,8 @@ const pageTitles = {
   users: "Users & Permissions",
   profile: "My Writer Profile",
   services: "Our Services",
-  "registration-requests": "Registration Requests"
+  "registration-requests": "Registration Requests",
+  footer: "Footer Management"
 };
 
 const pagePermissions = {
@@ -846,7 +847,8 @@ const pagePermissions = {
   editor: "article_write",
   comments: "comments_view",
   reviews: "reviews_view",
-  users: "users_manage"
+  users: "users_manage",
+  footer: "footer_manage"
 };
 
 function canAccessPage(page) {
@@ -945,6 +947,7 @@ function go(page) {
   if (page === "profile") loadWriterProfile();
   if (page === "services") loadServices();
   if (page === "registration-requests") loadRegistrationRequests();
+  if (page === "footer") loadFooterSettings();
 
   if (window.lucide) lucide.createIcons();
 }
@@ -2594,6 +2597,52 @@ $("#userForm").onsubmit = async e => {
     msg("#userMsg", e.message);
   }
 };
+
+/* FOOTER SETTINGS — permission protected by backend */
+const footerFieldIds = {
+  tagline: "footerTaglineInput", description: "footerDescriptionInput",
+  about_title: "footerAboutTitleInput", about_text: "footerAboutTextInput",
+  email: "footerEmailInput", phone: "footerPhoneInput", address: "footerAddressInput",
+  facebook: "footerFacebookInput", youtube: "footerYoutubeInput",
+  instagram: "footerInstagramInput", linkedin: "footerLinkedinInput",
+  copyright: "footerCopyrightInput"
+};
+async function loadFooterSettings() {
+  if (!has("footer_manage")) return;
+  msg("#footerMsg", "Footer settings loading...");
+  try {
+    const data = await api("/api/site-settings");
+    const f = data.footer || {};
+    Object.entries(footerFieldIds).forEach(([key,id]) => {
+      const input = document.getElementById(id);
+      if (input) input.value = f[key] || "";
+    });
+    [["show_news","footerShowNewsInput"],["show_about","footerShowAboutInput"],["show_contact","footerShowContactInput"],["show_social","footerShowSocialInput"]].forEach(([key,id]) => {
+      const input = document.getElementById(id);
+      if (input) input.checked = String(f[key] ?? "1") === "1";
+    });
+    msg("#footerMsg", "Footer settings loaded.");
+  } catch (error) { msg("#footerMsg", "Load Error: " + error.message); }
+}
+$("#footerForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!has("footer_manage")) { msg("#footerMsg", "Footer edit permission required."); return; }
+  const payload = {};
+  Object.entries(footerFieldIds).forEach(([key,id]) => payload[key] = document.getElementById(id)?.value.trim() || "");
+  [["show_news","footerShowNewsInput"],["show_about","footerShowAboutInput"],["show_contact","footerShowContactInput"],["show_social","footerShowSocialInput"]].forEach(([key,id]) => payload[key] = document.getElementById(id)?.checked ? "1" : "0");
+  for (const key of ["facebook","youtube","instagram","linkedin"]) {
+    if (payload[key] && !/^https:\/\//i.test(payload[key])) { msg("#footerMsg", key + " URL অবশ্যই https:// দিয়ে শুরু হতে হবে।"); return; }
+  }
+  const button = $("#footerSaveBtn");
+  if (button) button.disabled = true;
+  msg("#footerMsg", "Saving footer information...");
+  try {
+    await api("/api/site-settings", { method: "PUT", body: JSON.stringify(payload) });
+    msg("#footerMsg", "Footer তথ্য সফলভাবে সংরক্ষণ হয়েছে। Website refresh করলে নতুন Footer দেখা যাবে।");
+  } catch (error) { msg("#footerMsg", "Save Error: " + error.message); }
+  finally { if (button) button.disabled = false; }
+});
+$("#footerReloadBtn")?.addEventListener("click", loadFooterSettings);
 
 /* START */
 
