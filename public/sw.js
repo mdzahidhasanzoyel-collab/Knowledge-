@@ -37,7 +37,7 @@ self.addEventListener("push", event => {
     data: { url: safeNotificationUrl(data.url) },
     icon: "/favicon.png",
     badge: "/favicon.png",
-    timestamp: data.timestamp ? new Date(data.timestamp).getTime() : Date.now(),
+    timestamp: data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime()) ? new Date(data.timestamp).getTime() : Date.now(),
     silent: false,
     dir: "auto",
     // A fresh tag per push prevents Android from silently replacing an older notice.
