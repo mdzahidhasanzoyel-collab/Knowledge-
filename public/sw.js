@@ -31,17 +31,36 @@ self.addEventListener("push", event => {
     data = { message: event.data ? event.data.text() : "" };
   }
 
-  const title = String(data.title || DEFAULT_TITLE).slice(0, 150);
+  // Accept both ReadOn's direct payload and standard nested notification payloads.
+  const notification = data.notification && typeof data.notification === "object"
+    ? data.notification
+    : data;
+  const notificationData = data.data && typeof data.data === "object"
+    ? data.data
+    : {};
+  const title = String(notification.title || data.title || DEFAULT_TITLE).slice(0, 150);
   const options = {
-    body: String(data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।").slice(0, 500),
-    data: { url: safeNotificationUrl(data.url) },
+    body: String(
+      notification.message ||
+      notification.body ||
+      data.message ||
+      data.body ||
+      "ReadOn-এ নতুন আপডেট এসেছে।"
+    ).slice(0, 500),
+    data: { url: safeNotificationUrl(notification.url || notificationData.url || data.url) },
     icon: "/Favicon.png",
     badge: "/Favicon.png",
     timestamp: data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime()) ? new Date(data.timestamp).getTime() : Date.now(),
     silent: false,
     dir: "auto",
     // A fresh tag per push prevents Android from silently replacing an older notice.
-    tag: String(data.tag || data.id || ("readon-" + (data.timestamp || Date.now()))).slice(0, 100),
+    tag: String(
+      notification.tag ||
+      data.tag ||
+      notification.id ||
+      data.id ||
+      ("readon-" + (data.timestamp || Date.now()))
+    ).slice(0, 100),
     renotify: true,
     requireInteraction: true,
     vibrate: [250, 120, 250, 120, 350],
