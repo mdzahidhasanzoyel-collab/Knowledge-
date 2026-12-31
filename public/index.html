@@ -614,20 +614,66 @@ footer a:not(.brand){color:var(--readon-green)!important}
 
 </main>
 
-<footer>
-  <a class="brand" href="/">
-    <span class="brand-mark">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 7v14"/>
-        <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
-      </svg>
-    </span>
-    <span class="brand-name">
-      <span class="brand-name-read">Read</span><span class="brand-name-on">On</span>
-    </span>
-  </a>
-  <span>© <span id="year"></span> ReadOn. All rights reserved. | Developed by <a href="https://orvanta-technologies.mdzahidhasanzoyel.workers.dev/" target="_blank" rel="noopener noreferrer">Orvanta Technologies</a></span>
+<footer class="readon-footer" id="siteFooter">
+  <div class="readon-footer-main">
+    <section class="readon-footer-brand">
+      <a class="brand" href="/" aria-label="ReadOn home">
+        <span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/></svg></span>
+        <span class="brand-name"><span class="brand-name-read">Read</span><span class="brand-name-on">On</span></span>
+      </a>
+      <p id="footerDescription">ReadOn হলো জ্ঞান, গল্প, সংবাদ ও চিন্তাশীল পাঠের একটি স্বাধীন ডিজিটাল প্ল্যাটফর্ম।</p>
+      <small id="footerTagline">জ্ঞান • গল্প • অনুপ্রেরণা</small>
+    </section>
+    <section class="readon-footer-column" id="footerAboutColumn">
+      <h3 id="footerAboutTitle">ReadOn সম্পর্কে</h3><p id="footerAboutText">শেখা, জানা এবং অভিজ্ঞতা ভাগ করে নেওয়ার একটি উন্মুক্ত পাঠপরিসর।</p>
+      <a href="/news.html" id="footerNewsLink">News Portal</a>
+      <a href="#latest">সর্বশেষ লেখা</a><a href="#writers">আমাদের লেখক</a>
+    </section>
+    <section class="readon-footer-column" id="footerContactColumn">
+      <h3>যোগাযোগ</h3><a id="footerEmail" href="mailto:">ইমেইল: তথ্য যোগ করা হয়নি</a><a id="footerPhone" href="tel:">ফোন: তথ্য যোগ করা হয়নি</a><p id="footerAddress">বাংলাদেশ</p>
+    </section>
+    <section class="readon-footer-column" id="footerSocialColumn">
+      <h3>সামাজিক যোগাযোগ</h3><div class="readon-footer-social" id="footerSocialLinks"></div>
+    </section>
+  </div>
+  <div class="readon-footer-bottom"><span>© <span id="year"></span> ReadOn. <span id="footerCopyright">All rights reserved.</span></span><span>Developed by <a href="https://orvanta-technologies.mdzahidhasanzoyel.workers.dev/" target="_blank" rel="noopener noreferrer">Orvanta Technologies</a></span></div>
 </footer>
+<style>
+.readon-footer{margin-top:0;padding:48px max(22px,calc((100vw - 1180px)/2)) 18px;background:#101713!important;color:#eaf7ef!important;border:0!important}
+.readon-footer .readon-footer-main{display:grid;grid-template-columns:1.55fr 1fr 1fr 1fr;gap:34px;max-width:1180px;margin:auto}
+.readon-footer .readon-footer-brand .brand{display:inline-flex;color:#fff!important;text-decoration:none}
+.readon-footer .brand-name-read{color:#fff!important}.readon-footer .brand-name-on{color:#62c995!important}
+.readon-footer p{margin:15px 0;color:#b9c9bf!important;font-size:13px;line-height:1.8}
+.readon-footer small{color:#8de0b1;font-size:12px}
+.readon-footer-column{display:flex;flex-direction:column;align-items:flex-start;gap:11px}
+.readon-footer-column h3{margin:4px 0 8px;color:#fff;font-size:14px;font-weight:750}
+.readon-footer-column p{margin:0}
+.readon-footer-column a{color:#c7d9ce!important;font-size:13px;text-decoration:none;overflow-wrap:anywhere}
+.readon-footer-column a:hover{color:#8de0b1!important}
+.readon-footer-social{display:flex;flex-wrap:wrap;gap:10px}
+.readon-footer-social a{padding:8px 11px;border:1px solid #365442;border-radius:8px}
+.readon-footer-bottom{max-width:1180px;margin:34px auto 0;padding-top:17px;border-top:1px solid #294536;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#9fb2a5;font-size:11px}
+.readon-footer-bottom a{color:#8de0b1!important;text-decoration:none}
+@media(max-width:760px){.readon-footer{padding:36px 20px 18px}.readon-footer .readon-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}.readon-footer-brand{grid-column:1/-1}.readon-footer-bottom{margin-top:26px;flex-direction:column;gap:9px}}
+@media(max-width:390px){.readon-footer .readon-footer-main{grid-template-columns:1fr}.readon-footer-brand{grid-column:auto}}
+</style>
+<script>
+(async function(){
+  const setText=(id,value)=>{const node=document.getElementById(id);if(node&&value)node.textContent=value};
+  const setLink=(id,value,label,prefix)=>{const node=document.getElementById(id);if(!node)return;if(value){node.href=prefix+value;node.textContent=label+": "+value}else{node.removeAttribute("href");node.textContent=label+": তথ্য যোগ করা হয়নি"}};
+  try{
+    const response=await fetch("/api/site-settings",{cache:"no-store"});
+    const result=await response.json();if(!response.ok||!result.ok)return;
+    const f=result.footer||{};
+    setText("footerDescription",f.description);setText("footerTagline",f.tagline);setText("footerAboutTitle",f.about_title);setText("footerAboutText",f.about_text);setText("footerAddress",f.address);setText("footerCopyright",f.copyright);
+    setLink("footerEmail",f.email,"ইমেইল","mailto:");setLink("footerPhone",f.phone,"ফোন","tel:");
+    [["footerAboutColumn","show_about"],["footerContactColumn","show_contact"],["footerSocialColumn","show_social"],["footerNewsLink","show_news"]].forEach(([id,key])=>{const node=document.getElementById(id);if(node)node.hidden=String(f[key]??"1")!=="1"});
+    const social=document.getElementById("footerSocialLinks");
+    [["Facebook",f.facebook],["YouTube",f.youtube],["Instagram",f.instagram],["LinkedIn",f.linkedin]].forEach(([name,url])=>{if(url&&/^https:\/\//i.test(url)){const link=document.createElement("a");link.href=url;link.textContent=name;link.target="_blank";link.rel="noopener noreferrer";social.appendChild(link)}});
+    if(!social.children.length)document.getElementById("footerSocialColumn").hidden=true;
+  }catch(error){console.warn("ReadOn footer settings:",error)}
+})();
+</script>
 
 <script src="/app.js"></script>
 <script src="/push.js"></script>
