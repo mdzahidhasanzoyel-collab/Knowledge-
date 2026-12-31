@@ -35,8 +35,8 @@ self.addEventListener("push", event => {
   const options = {
     body: String(data.message || data.body || "ReadOn-এ নতুন আপডেট এসেছে।").slice(0, 500),
     data: { url: safeNotificationUrl(data.url) },
-    icon: "/favicon.png",
-    badge: "/favicon.png",
+    icon: "/Favicon.png",
+    badge: "/Favicon.png",
     timestamp: data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime()) ? new Date(data.timestamp).getTime() : Date.now(),
     silent: false,
     dir: "auto",
@@ -44,8 +44,12 @@ self.addEventListener("push", event => {
     tag: String(data.tag || data.id || ("readon-" + (data.timestamp || Date.now()))).slice(0, 100),
     renotify: true,
     requireInteraction: true,
-    vibrate: [180, 80, 180]
-    // No "silent" or custom sound: the device/browser default notification sound applies.
+    vibrate: [250, 120, 250, 120, 350],
+    actions: [
+      { action: "open", title: "ReadOn খুলুন" },
+      { action: "dismiss", title: "বন্ধ করুন" }
+    ]
+    // No custom sound API exists for web notifications; Android/Chrome controls sound.
   };
 
   event.waitUntil((async () => {
@@ -53,6 +57,34 @@ self.addEventListener("push", event => {
       await self.registration.showNotification(title, options);
     } catch (error) {
       console.error("ReadOn notification display failed:", error);
+    }
+  })());
+});
+
+// Recreate and sync subscriptions when the browser rotates or expires one.
+self.addEventListener("pushsubscriptionchange", event => {
+  event.waitUntil((async () => {
+    try {
+      if (self.Notification.permission !== "granted") return;
+      const keyResponse = await fetch("/api/push/public-key", { cache: "no-store" });
+      const keyData = await keyResponse.json();
+      if (!keyResponse.ok || !keyData.publicKey) throw new Error("Push public key unavailable.");
+      const base64 = String(keyData.publicKey).replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+      const applicationServerKey = Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+      const subscription = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+      const response = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || "Push subscription sync failed.");
+    } catch (error) {
+      console.error("ReadOn push subscription refresh failed:", error);
     }
   })());
 });
