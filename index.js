@@ -819,15 +819,96 @@ async function handleApi(req, env, url, ctx) {
       return json({ ok: true, online: true });
     }
 
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS community_friendships (
+        id TEXT PRIMARY KEY,
+        requester_id TEXT NOT NULL,
+        addressee_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(requester_id,addressee_id)
+      )
+    `).run();
+
+    if (path === "/api/community-chat/friends" && method === "GET") {
+      const rows = await env.DB.prepare(`
+        SELECT f.id AS friendship_id, f.status, f.requester_id, f.addressee_id,
+          CASE WHEN f.requester_id = ? THEN u2.id ELSE u1.id END AS user_id,
+          CASE WHEN f.requester_id = ? THEN COALESCE(u2.display_name,u2.email) ELSE COALESCE(u1.display_name,u1.email) END AS display_name,
+          CASE WHEN f.requester_id = ? THEN u2.photo_url ELSE u1.photo_url END AS photo_url,
+          CASE WHEN p.last_seen IS NOT NULL AND julianday('now') - julianday(p.last_seen) < (2.0/1440.0) THEN 1 ELSE 0 END AS online
+        FROM community_friendships f
+        JOIN users u1 ON u1.id=f.requester_id
+        JOIN users u2 ON u2.id=f.addressee_id
+        LEFT JOIN community_presence p ON p.user_id = CASE WHEN f.requester_id = ? THEN u2.id ELSE u1.id END
+        WHERE (f.requester_id=? OR f.addressee_id=?) AND f.status IN ('accepted','pending')
+        ORDER BY f.updated_at DESC
+      `).bind(member.id,member.id,member.id,member.id,member.id,member.id).all();
+      const all = rows.results || [];
+      return json({
+        friends: all.filter(x => x.status === "accepted"),
+        requests: all.filter(x => x.status === "pending" && x.addressee_id === member.id)
+      });
+    }
+
+    if (path === "/api/community-chat/friends/request" && method === "POST") {
+      const data = await body(req);
+      const otherId = String(data.user_id || "");
+      if (!otherId || otherId === member.id) return json({error:"সঠিক Member নির্বাচন করুন।"},400);
+      const other = await env.DB.prepare("SELECT id FROM users WHERE id=? AND is_active=1").bind(otherId).first();
+      if (!other) return json({error:"এই Member পাওয়া যায়নি।"},404);
+      const existing = await env.DB.prepare(`
+        SELECT * FROM community_friendships
+        WHERE (requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)
+        LIMIT 1
+      `).bind(member.id,otherId,otherId,member.id).first();
+      if (existing?.status === "accepted") return json({ok:true,status:"friend"});
+      if (existing?.status === "pending" && existing.addressee_id === member.id) {
+        await env.DB.prepare("UPDATE community_friendships SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(existing.id).run();
+        return json({ok:true,status:"friend"});
+      }
+      if (existing) return json({ok:true,status:"sent"});
+      await env.DB.prepare("INSERT INTO community_friendships (id,requester_id,addressee_id) VALUES (?,?,?)").bind(randomId(),member.id,otherId).run();
+      return json({ok:true,status:"sent"},201);
+    }
+
+    if (path === "/api/community-chat/friends/respond" && method === "POST") {
+      const data = await body(req);
+      const requestId = String(data.request_id || "");
+      const action = String(data.action || "");
+      if (!["accept","decline"].includes(action)) return json({error:"সঠিক সিদ্ধান্ত নির্বাচন করুন।"},400);
+      const request = await env.DB.prepare("SELECT id FROM community_friendships WHERE id=? AND addressee_id=? AND status='pending'").bind(requestId,member.id).first();
+      if (!request) return json({error:"Friend request পাওয়া যায়নি।"},404);
+      if (action === "accept") {
+        await env.DB.prepare("UPDATE community_friendships SET status='accepted',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(requestId).run();
+      } else {
+        await env.DB.prepare("DELETE FROM community_friendships WHERE id=?").bind(requestId).run();
+      }
+      return json({ok:true,status:action});
+    }
+
     if (path === "/api/community-chat/users" && method === "GET") {
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
       const rows = await env.DB.prepare(`
-        SELECT id, display_name, email, photo_url, account_type
-        FROM users
-        WHERE is_active = 1 AND id != ?
-          AND (? = '' OR display_name LIKE ? OR email LIKE ?)
-        ORDER BY display_name COLLATE NOCASE LIMIT 40
-      `).bind(member.id, q, "%" + q + "%", "%" + q + "%").all();
+        SELECT u.id, u.display_name, u.email, u.photo_url, u.account_type,
+          CASE WHEN p.last_seen IS NOT NULL AND julianday('now') - julianday(p.last_seen) < (2.0/1440.0) THEN 1 ELSE 0 END AS online,
+          CASE
+            WHEN f.status = 'accepted' THEN 'friend'
+            WHEN f.status = 'pending' AND f.requester_id = ? THEN 'sent'
+            WHEN f.status = 'pending' AND f.addressee_id = ? THEN 'received'
+            ELSE 'none'
+          END AS friendship_status,
+          CASE WHEN f.status = 'pending' AND f.addressee_id = ? THEN f.id ELSE '' END AS request_id
+        FROM users u
+        LEFT JOIN community_presence p ON p.user_id = u.id
+        LEFT JOIN community_friendships f
+          ON (f.requester_id = ? AND f.addressee_id = u.id)
+          OR (f.requester_id = u.id AND f.addressee_id = ?)
+        WHERE u.is_active = 1 AND u.id != ?
+          AND (? = '' OR u.display_name LIKE ? OR u.email LIKE ?)
+        ORDER BY u.display_name COLLATE NOCASE LIMIT 40
+      `).bind(member.id,member.id,member.id,member.id,member.id,member.id,q,"%" + q + "%","%" + q + "%").all();
       return json({ users: rows.results || [] });
     }
 
@@ -858,6 +939,8 @@ async function handleApi(req, env, url, ctx) {
       const two = member.id < otherId ? otherId : member.id;
       let conversation = await env.DB.prepare("SELECT id FROM community_conversations WHERE user_one=? AND user_two=?").bind(one,two).first();
       if (!conversation) {
+        const friendship = await env.DB.prepare("SELECT id FROM community_friendships WHERE status='accepted' AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?))").bind(member.id,otherId,otherId,member.id).first();
+        if (!friendship) return json({error:"ব্যক্তিগত Chat শুরু করতে আগে Friend Request পাঠিয়ে গ্রহণ করাতে হবে।"},403);
         const id = randomId();
         await env.DB.prepare("INSERT OR IGNORE INTO community_conversations (id,user_one,user_two) VALUES (?,?,?)").bind(id,one,two).run();
         conversation = await env.DB.prepare("SELECT id FROM community_conversations WHERE user_one=? AND user_two=?").bind(one,two).first();

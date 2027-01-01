@@ -3,3 +3,16 @@
 
 /* Dedicated Kotha application home */
 #readonLiveChat.ro-chat-standalone{position:fixed;inset:0;z-index:2147483001;background:#f5faf6;padding:0}#readonLiveChat.ro-chat-standalone .ro-chat-launch{display:none!important}#readonLiveChat.ro-chat-standalone .ro-chat-panel{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;display:flex!important;flex-direction:column!important;border:0!important;border-radius:0!important;box-shadow:none!important}#readonLiveChat.ro-chat-standalone .ro-chat-app{grid-template-columns:minmax(250px,320px) minmax(0,1fr)}#readonLiveChat.ro-chat-standalone .ro-chat-sidebar,#readonLiveChat.ro-chat-standalone .ro-chat-thread{min-height:0}#readonLiveChat.ro-chat-standalone .ro-chat-peer>button:first-child{display:block;width:30px;height:32px;border:0;background:transparent;font-size:25px;color:#0e6545}body.ro-kotha-page{margin:0;overflow:hidden;background:#f5faf6}@media(max-width:700px){#readonLiveChat.ro-chat-standalone .ro-chat-app{grid-template-columns:1fr}#readonLiveChat.ro-chat-standalone .ro-chat-thread{display:none}#readonLiveChat.ro-chat-standalone .ro-chat-app.thread-open .ro-chat-sidebar{display:none}#readonLiveChat.ro-chat-standalone .ro-chat-app.thread-open .ro-chat-thread{display:flex}}
+
+/* Member discovery, friend requests and live status */
+.ro-chat-tabs{flex-wrap:wrap}.ro-chat-tabs button{min-width:calc(50% - 5px)}
+.ro-chat-memberrow{display:flex;align-items:center;gap:5px;padding:3px 2px;border-radius:11px}.ro-chat-memberrow>.ro-chat-listitem{flex:1;min-width:0}
+.ro-chat-status{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;vertical-align:middle;background:#111}
+.ro-chat-status.online{background:#e02424;box-shadow:0 0 0 2px #e0242422}
+.ro-chat-status.offline{background:#111}
+.ro-chat-friendbtn{flex:0 0 auto;max-width:112px;padding:8px 9px;border:0;border-radius:8px;background:#111;color:#fff;font:700 10px Inter,"Hind Siliguri",sans-serif;cursor:pointer}
+.ro-chat-friendbtn:disabled{opacity:.72;cursor:default}
+.ro-chat-friendbtn.is-friend{background:#16845b}
+.ro-chat-friendbtn.secondary{background:#e9eeea;color:#28352c}
+.ro-chat-requestactions{display:flex;gap:4px;flex:0 0 auto}
+@media(max-width:420px){.ro-chat-friendbtn{max-width:90px;padding:7px 6px;font-size:9px}.ro-chat-tabs button{font-size:10px;padding:8px 4px}}
