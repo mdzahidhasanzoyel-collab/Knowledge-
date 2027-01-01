@@ -1628,7 +1628,7 @@ window.editPost = id => {
     excerptBn: p.excerpt_bn,
     excerptEn: p.excerpt_en,
     bodyBn: String(p.body_bn || "").replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, ""),
-    bodyEn: p.body_en,
+    bodyEn: String(p.body_en || "").replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, ""),
     tags: p.tags,
     videoUrl: (String(p.body_bn || "").match(/\[\[READON_VIDEO:(https?:\/\/[^\]]+)\]\]/) || [,""])[1]
   };
@@ -1689,7 +1689,8 @@ function formData(status) {
     excerpt_en: $("#excerptEn").value,
     body_bn: $("#bodyBn").value.replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, "") +
       ($("#videoUrl").value.trim() ? "\n\n[[READON_VIDEO:" + $("#videoUrl").value.trim() + "]]" : ""),
-    body_en: $("#bodyEn").value,
+    body_en: $("#bodyEn").value.replace(/\n?\[\[READON_VIDEO:https?:\/\/[^\]]+\]\]/g, "") +
+      ($("#videoUrl").value.trim() ? "\n\n[[READON_VIDEO:" + $("#videoUrl").value.trim() + "]]" : ""),
     tags: $("#tags").value,
     status
   };
