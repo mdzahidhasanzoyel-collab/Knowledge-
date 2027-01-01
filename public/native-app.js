@@ -16,8 +16,8 @@
     #readonAppAuthGate h1{margin:0;text-align:center;font-size:24px;line-height:1.3}
     #readonAppAuthGate .ro-app-auth-sub{margin:8px 0 20px;text-align:center;color:#66766b;font-size:13px;line-height:1.6}
     #readonAppAuthGate form{display:grid;gap:10px}
-    #readonAppAuthGate input{width:100%;height:48px;box-sizing:border-box;padding:0 14px;border:1px solid #d8e5dc;border-radius:12px;background:#fff;color:#17251d;font:14px inherit;outline-color:#16845b}
-    #readonAppAuthGate button{min-height:46px;border:0;border-radius:12px;background:#16845b;color:#fff;font:700 14px inherit;cursor:pointer}
+    #readonAppAuthGate input{width:100%;height:48px;box-sizing:border-box;padding:0 14px;border:1px solid #d8e5dc;border-radius:12px;background:#fff;color:#17251d;font:14px Inter,'Hind Siliguri',sans-serif;outline-color:#16845b}
+    #readonAppAuthGate button{min-height:46px;border:0;border-radius:12px;background:#16845b;color:#fff;font:700 14px Inter,'Hind Siliguri',sans-serif;cursor:pointer}
     #readonAppAuthGate button:disabled{opacity:.6}
     #readonAppAuthGate .ro-app-auth-secondary{background:#e9f5ed;color:#0e6545}
     #readonAppAuthGate .ro-app-auth-google{width:100%;margin-top:10px;border:1px solid #d8e5dc;background:#fff;color:#25372d}
@@ -53,7 +53,7 @@
     try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audioContext)audioContext=new C();if(audioContext.state==="suspended")audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type="sine";o.frequency.value=740;g.gain.setValueAtTime(.0001,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.025,audioContext.currentTime+.008);g.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+.055);o.connect(g);g.connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.06);}catch(_){}
   },true);
   const gate=document.createElement("div");gate.id="readonAppAuthGate";gate.hidden=true;
-  gate.innerHTML='<div class="ro-app-auth-card"><div class="ro-app-auth-brand"><img src="/Favicon.png" alt="ReadOn"><h1>ReadOn</h1></div><p class="ro-app-auth-sub">আপনার ReadOn account দিয়ে প্রবেশ করুন</p><form id="roAppLoginForm"><input id="roAppEmail" type="email" autocomplete="username" placeholder="ইমেইল ঠিকানা" required><input id="roAppPassword" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required><button id="roAppLoginButton" type="submit">Login করুন</button></form><button id="roAppGoogleButton" class="ro-app-auth-google" type="button">Google দিয়ে Login</button><button id="roAppRegisterButton" class="ro-app-auth-secondary" type="button" style="width:100%;margin-top:10px">Create Account</button><p id="roAppAuthStatus" class="ro-app-auth-status" role="status"></p><p class="ro-app-auth-foot">নতুন account Admin approval-এর পর সক্রিয় হবে।</p></div>';
+  gate.innerHTML='<div class="ro-app-auth-card"><div class="ro-app-auth-brand"><img src="/Favicon.png" alt="ReadOn"><h1>ReadOn</h1></div><p class="ro-app-auth-sub">আপনার ReadOn account দিয়ে প্রবেশ করুন</p><form id="roAppLoginForm"><input id="roAppEmail" type="email" autocomplete="username" placeholder="ইমেইল ঠিকানা" required><input id="roAppPassword" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required><button id="roAppLoginButton" type="submit">Login করুন</button></form><div id="roAppGoogleMount" class="ro-app-auth-google" style="display:flex;justify-content:center;align-items:center;min-height:46px;margin-top:10px"></div><button id="roAppRegisterButton" class="ro-app-auth-secondary" type="button" style="width:100%;margin-top:10px">Create Account</button><p id="roAppAuthStatus" class="ro-app-auth-status" role="status"></p><p class="ro-app-auth-foot">নতুন account Admin approval-এর পর সক্রিয় হবে।</p></div>';
   document.body.appendChild(gate);
   function showGate(){gate.hidden=false;panel.hidden=true;}
   function hideGate(){gate.hidden=true;}
@@ -63,10 +63,14 @@
     try{const r=await fetch("/api/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:gate.querySelector("#roAppEmail").value.trim(),password:gate.querySelector("#roAppPassword").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Login করা যায়নি");hideGate();location.reload();}catch(err){status.style.color="#b42318";status.textContent=err.message;}finally{button.disabled=false;}
   });
   gate.querySelector("#roAppRegisterButton").addEventListener("click",()=>{hideGate();const b=document.getElementById("showRegistrationBtn");if(b)b.click();else location.href="/";});
-  gate.querySelector("#roAppGoogleButton").addEventListener("click",()=>{
-    const status=gate.querySelector("#roAppAuthStatus");status.style.color="#66766b";status.textContent="Google sign-in খুলছে...";
-    if(window.google?.accounts?.id){window.google.accounts.id.prompt();return;}
-    const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:async x=>{try{const r=await fetch("/api/auth/google",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:x.credential})});const d=await r.json();if(!r.ok)throw Error(d.error||"Google login failed");hideGate();location.reload();}catch(err){status.style.color="#b42318";status.textContent=err.message;}}});window.google.accounts.id.prompt();}catch(err){status.style.color="#b42318";status.textContent="Google sign-in এই WebView-এ সমর্থিত নয়।";}};s.onerror=()=>{status.style.color="#b42318";status.textContent="Google sign-in লোড হয়নি।";};document.head.appendChild(s);
-  });
+  let googleButtonReady=false;
+  function setupGoogleButton(){
+    const status=gate.querySelector("#roAppAuthStatus"),mount=gate.querySelector("#roAppGoogleMount");
+    const render=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:async x=>{status.style.color="#66766b";status.textContent="Google account যাচাই হচ্ছে...";try{const r=await fetch("/api/auth/google",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:x.credential})});const d=await r.json();if(!r.ok)throw Error(d.error||"Google login failed");hideGate();location.reload();}catch(err){status.style.color="#b42318";status.textContent=err.message;}}});window.google.accounts.id.renderButton(mount,{theme:"outline",size:"large",shape:"pill",width:280,text:"continue_with",locale:"bn"});googleButtonReady=true;}catch(err){status.style.color="#b42318";status.textContent="Google sign-in এই WebView-এ সমর্থিত নয়।";}};
+    if(window.google?.accounts?.id){if(!googleButtonReady)render();return;}
+    status.style.color="#66766b";status.textContent="Google sign-in লোড হচ্ছে...";
+    const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=render;s.onerror=()=>{status.style.color="#b42318";status.textContent="Google sign-in লোড হয়নি।";};document.head.appendChild(s);
+  }
+  setupGoogleButton();
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",checkSession,{once:true});else checkSession();
 })();
