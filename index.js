@@ -1669,6 +1669,49 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     }
   }
 
+  // Google Sign-In for existing ReadOn accounts.
+  if (path === "/api/auth/google" && method === "POST") {
+    const data = await body(req);
+    const credential = String(data.credential || "").trim();
+    if (!credential || credential.length > 10000) {
+      return json({ error: "Google credential পাওয়া যায়নি। আবার চেষ্টা করুন।" }, 400);
+    }
+
+    let claims;
+    try {
+      const verifyResponse = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+      if (!verifyResponse.ok) return json({ error: "Google login যাচাই করা যায়নি। আবার চেষ্টা করুন।" }, 401);
+      claims = await verifyResponse.json();
+    } catch (error) {
+      console.error("GOOGLE TOKEN VERIFY ERROR", String(error));
+      return json({ error: "Google verification service এখন পাওয়া যাচ্ছে না।" }, 503);
+    }
+
+    const validIssuer = claims.iss === "accounts.google.com" || claims.iss === "https://accounts.google.com";
+    const validAudience = claims.aud === "953658301028-83d9utv592n0ut2pbq665ead970igfch.apps.googleusercontent.com";
+    const validExpiry = Number(claims.exp || 0) * 1000 > Date.now();
+    const verifiedEmail = claims.email_verified === true || claims.email_verified === "true";
+    const email = String(claims.email || "").trim().toLowerCase();
+    if (!validIssuer || !validAudience || !validExpiry || !verifiedEmail || !email || !claims.sub) {
+      return json({ error: "Google account verification সঠিক হয়নি।" }, 401);
+    }
+
+    const user = await env.DB.prepare("SELECT * FROM users WHERE lower(email) = ?").bind(email).first();
+    if (!user) return json({ error: "এই Google email দিয়ে ReadOn account নেই। আগে ReadOn-এ registration করুন।" }, 404);
+    if (Number(user.is_active) !== 1) {
+      return json({ error: "আপনার Account বর্তমানে Inactive। Main Admin-এর অনুমোদনের জন্য অপেক্ষা করুন।" }, 403);
+    }
+
+    const token = randomId() + randomId();
+    const expires = Date.now() + 7 * 86400000;
+    await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+      .bind(await digest(token), user.id, expires).run();
+
+    return json({ ok: true, email: user.email, role: user.role, display_name: user.display_name || "", account_type: user.account_type || "reader" }, 200, {
+      "set-cookie": cookie("knowledge_session", token, 604800)
+    });
+  }
+
   // Login
   if (path === "/api/login" && method === "POST") {
     const data = await body(req);
