@@ -33,7 +33,9 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/drawable-nodpi
           curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o /tmp/readon-logo-original.png
-          python3 - <<'PY'
+          python3 -m venv /tmp/logo-venv
+          /tmp/logo-venv/bin/pip install --quiet Pillow
+          /tmp/logo-venv/bin/python - <<'PY'
           from PIL import Image
           image = Image.open("/tmp/readon-logo-original.png").convert("RGBA")
           pixels = image.load()
