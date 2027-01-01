@@ -14,7 +14,7 @@ const heroSection = appHome?.querySelector(".hero");
 if (heroSection && !document.getElementById("readonAppSections")) {
  const section=document.createElement("section");
  section.id="readonAppSections";
- section.innerHTML='<div class="ro-app-section-head"><span class="ro-app-kicker">READON DISCOVER</span><h2>আপনার পছন্দের বিভাগ</h2><p>বিভাগ নির্বাচন করে লেখা, সংবাদ ও আপডেট পড়ুন।</p></div><div class="ro-app-section-tabs" id="roAppSectionTabs"></div><div class="ro-app-section-content" id="roAppSectionContent"><div class="ro-app-loading">কনটেন্ট লোড হচ্ছে...</div></div>';
+ section.innerHTML='<div class="ro-app-section-head"><span class="ro-app-kicker">READON DISCOVER</span><h2>Explore ReadOn</h2><p>Choose a section to explore stories, updates and opportunities.</p></div><div class="ro-app-section-tabs' id="roAppSectionTabs"></div><div class="ro-app-section-content" id="roAppSectionContent"><div class="ro-app-loading">Loading content...</div></div>';
  heroSection.insertAdjacentElement("afterend",section);
  const headerSearch=document.querySelector(".topbar .header-search");
  if(headerSearch&&!document.querySelector(".ro-app-search-wrap")){
@@ -47,6 +47,11 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  html.readon-native-app .ro-app-content-card .readon-reaction{min-height:26px;padding:2px 4px;border:0;background:transparent}
  html.readon-native-app .ro-app-content-card .readon-reaction svg{width:15px;height:15px}
  html.readon-native-app .ro-app-content-card .readon-reaction-count{font-size:9px}
+ html.readon-native-app .ro-app-card-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-top:8px;border-top:1px solid #e7eee9}
+ html.readon-native-app .ro-app-card-actions button{display:inline-flex;align-items:center;gap:4px;min-height:29px;padding:4px 6px;border:1px solid #e0ebe3;border-radius:8px;background:#f7fbf8;color:#31513c;font:600 9px Inter,sans-serif}
+ html.readon-native-app .ro-app-card-actions svg{width:13px;height:13px}
+ html.readon-native-app[data-theme="dark"] .ro-app-card-actions{border-color:#345441}
+ html.readon-native-app[data-theme="dark"] .ro-app-card-actions button{background:#1a3023;color:#d9e9dd;border-color:#345441}
  html.readon-native-app .ro-app-loading{padding:25px;text-align:center;color:#718177;font-size:12px}
  html.readon-native-app[data-theme="dark"] #readonAppSections{background:#0d1711}
  html.readon-native-app[data-theme="dark"] .ro-app-section-head h2{color:#edf5ef}
@@ -62,6 +67,10 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  let currentType=new URLSearchParams(location.search).get("section")==="job"?"job":"article",currentCategory="all",contentPosts=[],contentCategories=[];
  const escApp=value=>String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const typeOf=p=>p.post_type||((Number(p.is_news)||p.is_news===true||p.is_news==="1")?"news":"article");
+ function userActionKey(kind){return "readon_app_"+kind+"_"+String(window.__readonAppUserId||"guest").replace(/[^a-zA-Z0-9_-]/g,"_");}
+ function readActionSet(kind){try{return new Set(JSON.parse(localStorage.getItem(userActionKey(kind))||"[]").map(String));}catch(_){return new Set();}}
+ function writeActionSet(kind,set){localStorage.setItem(userActionKey(kind),JSON.stringify([...set]));}
+ function cardActionsMarkup(p){const id=String(p.id||p.slug||"");const saved=readActionSet("saved").has(id);const url="/article.html?slug="+encodeURIComponent(p.slug||"");return '<div class="ro-app-card-actions"><button type="button" data-card-action="share" data-post-id="'+escApp(id)+'" data-post-title="'+escApp(p.title_en||p.title_bn||"ReadOn")+'" data-post-url="'+url+'"><i data-lucide="share-2"></i><span>Share</span></button><button type="button" data-card-action="comments" data-post-url="'+url+'"><i data-lucide="message-circle"></i><span>Comments</span></button><button type="button" data-card-action="save" data-post-id="'+escApp(id)+'"><i data-lucide="'+(saved?"bookmark-check":"bookmark")+'"></i><span>'+(saved?"Saved":"Save")+'</span></button><button type="button" data-card-action="hide" data-post-id="'+escApp(id)+'"><i data-lucide="eye-off"></i><span>Hide</span></button></div>';}
  function render(){
   const available=isGuestMode()?["article"]:Object.keys(sectionInfo);
   if(!available.length){tabs.innerHTML="";content.innerHTML='<div class="ro-app-loading">এখনো কোনো কনটেন্ট প্রকাশিত হয়নি।</div>';return;}
@@ -70,20 +79,22 @@ if (heroSection && !document.getElementById("readonAppSections")) {
   const rows=contentPosts.filter(p=>typeOf(p)===currentType);
   const cats=[...new Set([...contentCategories.filter(x=>x.content_type===currentType).map(x=>String(x.name||"").trim()),...rows.map(p=>String(p.category||"").trim())].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(currentCategory!=="all"&&!cats.includes(currentCategory))currentCategory="all";
-  const filtered=rows.filter(p=>currentCategory==="all"||p.category===currentCategory);
-  const chips=['<button type="button" class="'+(currentCategory==="all"?"active":"")+'" data-app-category="all">সব</button>',...cats.map(c=>'<button type="button" class="'+(currentCategory===c?"active":"")+'" data-app-category="'+escApp(c)+'">'+escApp(c)+'</button>')].join("");
+  const hidden=readActionSet("hidden");const filtered=rows.filter(p=>(currentCategory==="all"||p.category===currentCategory)&&!hidden.has(String(p.id||p.slug||"")));
+  const chips=['<button type="button" class="'+(currentCategory==="all"?"active":"")+'" data-app-category="all">All</button>',...cats.map(c=>'<button type="button" class="'+(currentCategory===c?"active":"")+'" data-app-category="'+escApp(c)+'">'+escApp(c)+'</button>')].join("");
   const totalViews=rows.reduce((sum,p)=>sum+Math.max(0,Number(p.views)||0),0);
   const countLabel=sectionInfo[currentType].label;
   content.innerHTML='<div class="ro-app-type-stats"><div><strong>'+rows.length.toLocaleString()+'</strong><span>Total '+countLabel+'</span></div><div><strong>'+totalViews.toLocaleString()+'</strong><span>Total Views</span></div></div><div class="ro-app-content-categories">'+chips+'</div><div class="ro-app-content-grid">'+(filtered.length?filtered.map(p=>{
    const title=(localStorage.getItem("knowledge_lang")==="en"?(p.title_en||p.title_bn):(p.title_bn||p.title_en))||"ReadOn";
    const img=p.image?'<img src="'+escApp(window.ReadOnImage?window.ReadOnImage(p.image,600):p.image)+'" alt="'+escApp(title)+'" loading="lazy">':'<img src="/Favicon.png" alt="ReadOn">';
    return '<article class="ro-app-content-card" role="link" tabindex="0" data-app-post-url="/article.html?slug='+encodeURIComponent(p.slug||"")+'">'+img+'<div class="ro-app-content-card-body"><small>'+escApp(p.category||sectionInfo[currentType].label)+'</small><h3>'+escApp(title)+'</h3>'+ (typeof reactionMarkup==="function"?reactionMarkup(p):"")+'</div></article>';
-  }).join(""):'<div class="ro-app-loading">এই বিভাগে এখনো কোনো প্রকাশনা নেই।</div>')+'</div>';
+  }).join(""):'<div class="ro-app-loading">No published content in this section yet.</div>')+'</div>';
   if(window.lucide)window.lucide.createIcons({root:section});
  }
  tabs.addEventListener("click",e=>{const b=e.target.closest("[data-app-type]");if(!b)return;currentType=b.dataset.appType;currentCategory="all";render();});
  content.addEventListener("click",e=>{
   const chip=e.target.closest("[data-app-category]");if(chip){currentCategory=chip.dataset.appCategory;render();return;}
+  const action=e.target.closest("[data-card-action]");
+  if(action){e.stopPropagation();const kind=action.dataset.cardAction,id=String(action.dataset.postId||"");if(kind==="comments"){location.href=action.dataset.postUrl;return;}if(kind==="save"){const saved=readActionSet("saved");saved.has(id)?saved.delete(id):saved.add(id);writeActionSet("saved",saved);render();return;}if(kind==="hide"){const hidden=readActionSet("hidden");hidden.add(id);writeActionSet("hidden",hidden);render();return;}if(kind==="share"){const shareUrl=new URL(action.dataset.postUrl,location.origin).href;const shareData={title:action.dataset.postTitle||"ReadOn",url:shareUrl};if(navigator.share)navigator.share(shareData).catch(()=>{});else if(navigator.clipboard?.writeText)navigator.clipboard.writeText(shareUrl).then(()=>alert("Link copied."),()=>{});return;}}
   const share=e.target.closest("[data-share-url]");if(share&&typeof shareReadOnArticle==="function"){e.stopPropagation();shareReadOnArticle(share.dataset.shareTitle,share.dataset.shareUrl);return;}
   const reaction=e.target.closest("[data-reaction]");if(reaction&&typeof submitPostReaction==="function"){e.stopPropagation();submitPostReaction(reaction);return;}
   const card=e.target.closest("[data-app-post-url]");if(card&&!e.target.closest("button,a"))location.href=card.dataset.appPostUrl;
@@ -99,7 +110,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
    render();
    contentPosts.forEach(p=>{if(typeof loadPostReactions==="function")loadPostReactions(p);});
   }
-  catch(_){content.innerHTML='<div class="ro-app-loading">কনটেন্ট লোড করা যায়নি। আবার চেষ্টা করুন।</div>';}
+  catch(_){content.innerHTML='<div class="ro-app-loading">Could not load content. Please try again.</div>';}
  };
  window.__readonRenderSections=render;
  loadContent();
@@ -124,7 +135,7 @@ html.readon-native-app #readonAppProfile img{width:34px;height:34px;border-radiu
 html.readon-native-app #readonAppProfile .ro-profile-online{position:absolute;right:0;bottom:0;display:block!important;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#16a34a}
 html.readon-native-app #readonAppProfile .ro-profile-copy{display:flex;flex-direction:column;min-width:0;gap:2px;line-height:1.15}
 html.readon-native-app #readonAppProfile .ro-profile-name{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
-html.readon-native-app #readonAppProfile .ro-profile-status{display:flex;align-items:center;gap:4px;color:#16845b;font-size:9px;font-weight:700;white-space:nowrap}
+html.readon-native-app #readonAppProfile .ro-profile-status{display:none!important}
 html.readon-native-app #readonAppProfile[hidden]{display:none!important}
 html.readon-native-app #readonAppMenu{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid #cfe3d5;border-radius:10px;background:#edf8f1;color:#0e6545;font-size:21px;line-height:1;box-shadow:none}
 html.readon-native-app #readonAppSettingsPanel{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:2147483001;width:100%;max-height:none;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:18px 16px 24px;border:0;border-radius:0;background:#fff;color:#17251d;box-shadow:0 16px 44px #102c1d35;font:13px Inter,'Hind Siliguri',sans-serif}
@@ -134,7 +145,7 @@ html.readon-native-app #readonAppSettingsPanel .ro-menu-avatar{width:46px;height
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user{min-width:0;flex:1}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user small{display:block;margin-top:4px;color:#16845b;font-size:10px;font-weight:700}
-html.readon-native-app.ro-app-guest #roMenuWriterLink{display:none!important}html.readon-native-app #readonAppSettingsPanel .ro-menu-links{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+html.readon-native-app #roMenuWriterLink{display:flex!important}html.readon-native-app #readonAppSettingsPanel .ro-menu-links{display:flex;flex-direction:column;gap:8px;margin:18px 0}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-links a,html.readon-native-app #readonAppSettingsPanel .ro-menu-links button{display:flex;align-items:center;gap:8px;min-height:42px;margin:0;padding:8px 10px;border:1px solid #e0ebe3;border-radius:11px;background:#f7fbf8;color:#254331;text-decoration:none;text-align:left;font:650 11px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-links i{width:16px;height:16px;color:#16845b}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-divider{height:1px;margin:10px 0;background:#e5eee8}
@@ -198,7 +209,7 @@ html.readon-native-app[data-theme="dark"] .read-more,html.readon-native-app[data
 }
 @media(max-height:620px){html.readon-native-app #readonAppAuthGate{place-items:start center}html.readon-native-app .ro-app-auth-card{padding:16px;border-radius:18px}}
 html.readon-native-app{scroll-padding-top:calc(60px + env(safe-area-inset-top))}
-html.readon-native-app body{padding-top:env(safe-area-inset-top)!important;padding-bottom:env(safe-area-inset-bottom)!important}
+html.readon-native-app body{padding-top:env(safe-area-inset-top)!important;padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}html.readon-native-app .topbar{padding-top:calc(7px + env(safe-area-inset-top))!important}
 html.readon-native-app #readonAppSettingsPanel{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 html.readon-native-app.ro-app-menu-open,html.readon-native-app.ro-app-menu-open body{overflow:hidden!important;overscroll-behavior:none!important}
 html.readon-native-app .ro-app-type-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 14px}
@@ -223,7 +234,7 @@ const settings=document.createElement("button");
 settings.id="readonAppMenu";settings.type="button";settings.textContent="☰";settings.setAttribute("aria-label","Open app navigation");
 const panel=document.createElement("section");
 panel.id="readonAppSettingsPanel";panel.hidden=true;
-panel.innerHTML='<div class="ro-menu-head"><img class="ro-menu-avatar" src="/Favicon.png" alt="ReadOn profile"><div class="ro-menu-user"><strong id="roMenuName">ReadOn Guest</strong><small id="roMenuStatus">● Guest mode</small></div></div><div class="ro-menu-links"><a href="/"><i data-lucide="house"></i><span>Home</span></a><a href="/#readonAppSections"><i data-lucide="book-open"></i><span>Explore</span></a><a href="/news.html"><i data-lucide="newspaper"></i><span>News Portal</span></a><a href="/?section=job"><i data-lucide="briefcase-business"></i><span>Job</span></a><a href="/#ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></a><a href="/mistry-lagbe/"><i data-lucide="wrench"></i><span>Mistry Lagbe</span></a><a href="/kotha"><i data-lucide="messages-square"></i><span>Kotha Chat</span></a><a href="/writer.html" id="roMenuWriterLink"><i data-lucide="users-round"></i><span>Writer Profiles</span></a><a href="/profile.html" id="roMenuProfileLink"><i data-lucide="user-round"></i><span>My Profile</span></a><button id="roMenuLanguage" type="button"><i data-lucide="languages"></i><span>Language</span></button><button id="roMenuTheme" type="button"><i data-lucide="moon"></i><span>Appearance</span></button></div><div class="ro-menu-divider"></div><label class="ro-menu-setting"><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" class="ro-menu-action" type="button">Account Login</button><button id="readonAppLogout" class="ro-menu-action ro-menu-logout" type="button" hidden>Logout</button>';
+panel.innerHTML='<div class="ro-menu-head"><img class="ro-menu-avatar" src="/Favicon.png" alt="ReadOn profile"><div class="ro-menu-user"><strong id="roMenuName">ReadOn Guest</strong><small id="roMenuStatus">Guest mode</small></div></div><div class="ro-menu-links"><a href="/"><i data-lucide="house"></i><span>Home</span></a><a href="/#readonAppSections"><i data-lucide="book-open"></i><span>Explore</span></a><a href="/news.html"><i data-lucide="newspaper"></i><span>News Portal</span></a><a href="/?section=job"><i data-lucide="briefcase-business"></i><span>Job</span></a><a href="/#ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></a><a href="/mistry-lagbe/"><i data-lucide="wrench"></i><span>Mistry Lagbe</span></a><a href="/kotha"><i data-lucide="messages-square"></i><span>Kotha Chat</span></a><a href="/writer.html" id="roMenuWriterLink"><i data-lucide="users-round"></i><span>Writer Profiles</span></a><a href="/profile.html" id="roMenuProfileLink"><i data-lucide="user-round"></i><span>My Profile</span></a><button id="roMenuLanguage" type="button"><i data-lucide="languages"></i><span>Language</span></button><button id="roMenuTheme" type="button"><i data-lucide="moon"></i><span>Appearance</span></button></div><div class="ro-menu-divider"></div><label class="ro-menu-setting"><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" class="ro-menu-action" type="button">Account Login</button><button id="readonAppLogout" class="ro-menu-action ro-menu-logout" type="button" hidden>Logout</button>';
 const headActions=document.querySelector(".topbar .head-actions");
 if(headActions){headActions.append(settings);headActions.append(panel);}
 else document.body.append(settings,panel);
@@ -257,7 +268,7 @@ gate.innerHTML='<div class="ro-app-auth-card"><div class="ro-app-auth-brand"><im
 document.body.appendChild(gate);
 let pendingGoogleCredential="",googleButtonReady=false;
 function showGate(){gate.hidden=false;panel.hidden=true;document.documentElement.classList.add("ro-app-auth-open");document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="hidden";}
-function renderGuestMenu(){profile.hidden=true;panel.querySelector("#roMenuName").textContent="Guest Reader";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppSignInAgain").textContent="Account Login";panel.querySelector("#readonAppLogout").hidden=true;document.documentElement.classList.add("ro-app-guest");if(window.__readonRenderSections)window.__readonRenderSections();}
+function renderGuestMenu(){profile.hidden=true;panel.querySelector("#roMenuName").textContent="Guest Reader";panel.querySelector("#roMenuStatus").textContent="Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppSignInAgain").textContent="Account Login";panel.querySelector("#readonAppLogout").hidden=true;document.documentElement.classList.add("ro-app-guest");if(window.__readonRenderSections)window.__readonRenderSections();}
 gate.querySelector("#roAppGuestButton").addEventListener("click",()=>{setGuestMode(true);hideGate();renderGuestMenu();});
 function hideGate(){gate.hidden=true;document.documentElement.classList.remove("ro-app-auth-open");document.body.style.overflow="";document.documentElement.classList.add("ro-app-ready");}
 function status(message,color="#b42318"){const s=gate.querySelector("#roAppAuthStatus");s.style.color=color;s.textContent=message;}
@@ -265,10 +276,10 @@ async function refreshProfile(){
  if(isGuestMode()){renderGuestMenu();return false;}
  try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="";return false;}
  const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="none";
- const u=d.user,name=u.display_name||u.name||u.email||"ReadOn User",photo=u.photo_url||u.avatar_url||"/Favicon.png";
+ const u=d.user,name=u.display_name||u.name||u.email||"ReadOn User",photo=u.photo_url||u.avatar_url||"/Favicon.png";window.__readonAppUserId=String(u.id||u.user_id||u.email||"member");
  profile.hidden=false;profile.querySelector(".ro-profile-name").textContent=name;
  const img=profile.querySelector("img");img.src=photo;img.alt=name;
- panel.querySelector("#roMenuName").textContent=name;panel.querySelector("#roMenuStatus").textContent="● Online";
+ panel.querySelector("#roMenuName").textContent=name;panel.querySelector("#roMenuStatus").textContent="Online";
  panel.querySelector(".ro-menu-avatar").src=photo;panel.querySelector("#readonAppSignInAgain").hidden=true;panel.querySelector("#readonAppLogout").hidden=false;
  if(window.lucide)window.lucide.createIcons({root:profile});return true;
  }catch(_){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;return false;}
