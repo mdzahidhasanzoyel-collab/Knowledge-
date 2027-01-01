@@ -53,7 +53,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  const escApp=value=>String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const typeOf=p=>p.post_type||((Number(p.is_news)||p.is_news===true||p.is_news==="1")?"news":"article");
  function render(){
-  const available=Object.keys(sectionInfo).filter(type=>contentPosts.some(p=>typeOf(p)===type));
+  const available=Object.keys(sectionInfo);
   if(!available.length){tabs.innerHTML="";content.innerHTML='<div class="ro-app-loading">এখনো কোনো কনটেন্ট প্রকাশিত হয়নি।</div>';return;}
   if(!available.includes(currentType))currentType=available[0];
   tabs.innerHTML=available.map(type=>'<button type="button" class="ro-app-section-tab '+(type===currentType?"active":"")+'" data-app-type="'+type+'"><i data-lucide="'+sectionInfo[type].icon+'"></i><span>'+sectionInfo[type].label+'</span></button>').join("");
