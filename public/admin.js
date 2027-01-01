@@ -684,7 +684,7 @@ async function loadChatInbox() {
     if (activeChatConversation) await loadChatThread();
     if (!chatRefreshTimer) chatRefreshTimer = setInterval(() => {
       if (!document.hidden && !$("#chatPage")?.classList.contains("hidden")) loadChatInbox();
-    }, 3500);
+    }, 1500);
   } catch (error) {
     if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
   }
