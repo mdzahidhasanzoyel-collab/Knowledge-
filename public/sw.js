@@ -47,7 +47,7 @@ self.addEventListener("push", event => {
       data.body ||
       "ReadOn-এ নতুন আপডেট এসেছে।"
     ).slice(0, 500),
-    data: { url: safeNotificationUrl(notification.url || notificationData.url || data.url) },
+    data: { url: safeNotificationUrl(notification.url || notificationData.url || data.url), type: String(notification.type || data.type || "general") },
     icon: "/Favicon.png",
     badge: "/Favicon.png",
     timestamp: data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime()) ? new Date(data.timestamp).getTime() : Date.now(),
@@ -62,10 +62,10 @@ self.addEventListener("push", event => {
       ("readon-" + (data.timestamp || Date.now()))
     ).slice(0, 100),
     renotify: true,
-    requireInteraction: true,
-    vibrate: [250, 120, 250, 120, 350],
+    requireInteraction: (notification.type || data.type) === "chat_call",
+    vibrate: (notification.type || data.type) === "chat_call" ? [500, 180, 500, 180, 700, 180, 700] : [180, 80, 180],
     actions: [
-      { action: "open", title: "ReadOn খুলুন" },
+      { action: "open", title: (notification.type || data.type) === "chat_call" ? "কল ধরুন" : "ReadOn খুলুন" },
       { action: "dismiss", title: "বন্ধ করুন" }
     ]
     // No custom sound API exists for web notifications; Android/Chrome controls sound.
