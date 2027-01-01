@@ -1328,3 +1328,112 @@ loadEbooks();
 if (window.lucide) {
   window.lucide.createIcons();
 }
+
+
+/* VISITOR LIVE CHAT — backed by the ReadOn Worker/D1 chat API. */
+(() => {
+  const panel = document.querySelector("#readonChatPanel");
+  const launcher = document.querySelector("#readonChatLauncher");
+  const close = document.querySelector("#readonChatClose");
+  const form = document.querySelector("#readonChatForm");
+  const input = document.querySelector("#readonChatInput");
+  const nameInput = document.querySelector("#readonChatName");
+  const messagesNode = document.querySelector("#readonChatMessages");
+  const statusNode = document.querySelector("#readonChatStatus");
+  const sendButton = document.querySelector("#readonChatSend");
+  if (!panel || !launcher || !form || !input || !messagesNode) return;
+
+  let chatOpen = false;
+  let chatReady = false;
+  let chatBusy = false;
+  let chatPoll = null;
+  let lastMessageSignature = "";
+
+  function chatStatus(message, error = false) {
+    if (!statusNode) return;
+    statusNode.textContent = message || "";
+    statusNode.classList.toggle("error", Boolean(error));
+  }
+  function chatEscape(value) {
+    return String(value || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+  function chatRender(items) {
+    const signature = items.map(item => item.id).join("|");
+    if (signature === lastMessageSignature) return;
+    const nearBottom = messagesNode.scrollHeight - messagesNode.scrollTop - messagesNode.clientHeight < 90;
+    lastMessageSignature = signature;
+    messagesNode.innerHTML = items.map(item => {
+      const own = item.sender === "visitor";
+      const time = item.created_at ? new Date(String(item.created_at).replace(" ", "T") + (String(item.created_at).endsWith("Z") ? "" : "Z")).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+      return '<div class="readon-chat-bubble ' + (own ? "own" : "staff") + '"><p>' + chatEscape(item.message).replace(/\n/g,"<br>") + '</p><time>' + chatEscape(time) + '</time></div>';
+    }).join("") || '<p class="readon-chat-empty">আপনার মেসেজ এখানে দেখা যাবে।</p>';
+    if (nearBottom || items.length <= 1) messagesNode.scrollTop = messagesNode.scrollHeight;
+  }
+  async function chatRequest(url, options = {}) {
+    const response = await fetch(url, { credentials:"same-origin", cache:"no-store", ...options,
+      headers: { "content-type":"application/json", ...(options.headers || {}) } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Chat সংযোগ করা যাচ্ছে না।");
+    return data;
+  }
+  async function chatLoad() {
+    if (!chatOpen || document.hidden || chatBusy) return;
+    chatBusy = true;
+    try {
+      const data = await chatRequest("/api/chat/session");
+      if (data.conversation?.status === "closed") {
+        chatStatus("আগের চ্যাটটি বন্ধ হয়েছে। নতুন মেসেজ পাঠালে নতুন চ্যাট শুরু হবে।");
+      }
+      chatRender(Array.isArray(data.messages) ? data.messages : []);
+      chatReady = true;
+    } catch (error) {
+      chatStatus(error.message, true);
+      if (!chatReady) messagesNode.innerHTML = '<p class="readon-chat-error">চ্যাট সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।</p>';
+    } finally { chatBusy = false; }
+  }
+  function openChat() {
+    chatOpen = true;
+    panel.classList.add("open");
+    panel.setAttribute("aria-hidden","false");
+    launcher.setAttribute("aria-expanded","true");
+    launcher.classList.add("active");
+    if (!chatReady) chatLoad();
+    if (chatPoll) clearInterval(chatPoll);
+    chatPoll = setInterval(chatLoad, 3000);
+    setTimeout(() => input.focus(), 120);
+  }
+  function closeChat() {
+    chatOpen = false;
+    panel.classList.remove("open");
+    panel.setAttribute("aria-hidden","true");
+    launcher.setAttribute("aria-expanded","false");
+    launcher.classList.remove("active");
+    if (chatPoll) clearInterval(chatPoll);
+    chatPoll = null;
+  }
+  launcher.addEventListener("click", () => chatOpen ? closeChat() : openChat());
+  close?.addEventListener("click", closeChat);
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && chatOpen) closeChat(); });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message || chatBusy) return;
+    chatBusy = true;
+    sendButton.disabled = true;
+    chatStatus("পাঠানো হচ্ছে...");
+    try {
+      await chatRequest("/api/chat/messages", { method:"POST", body:JSON.stringify({ message, name:nameInput?.value.trim() || "" }) });
+      input.value = "";
+      chatStatus("মেসেজ পাঠানো হয়েছে।");
+      lastMessageSignature = "";
+      await chatLoad();
+    } catch (error) {
+      chatStatus(error.message, true);
+    } finally {
+      chatBusy = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && chatOpen) chatLoad(); });
+})();
