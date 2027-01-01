@@ -7,6 +7,11 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 
+# Prevent concurrent APK builds from racing to create different signing keys.
+concurrency:
+  group: readon-android-apk-signing
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,14 +27,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      # Keep the same runner debug certificate so future debug APKs can update
-      # an already-installed APK instead of failing with a signature mismatch.
+      # The first successful build creates this key; later builds reuse it.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: readon-android-debug-signing-v1
-      - name: Use official ReadOn logo and crop outer white border
+      - name: Use official ReadOn logo and remove outer white background
         run: |
           mkdir -p android/app/src/main/res/drawable-nodpi
           curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o /tmp/readon-logo-original.png
@@ -37,20 +41,46 @@ jobs:
           /tmp/logo-venv/bin/pip install --quiet Pillow
           /tmp/logo-venv/bin/python - <<'PY'
           from PIL import Image
+          from collections import deque
+
           image = Image.open("/tmp/readon-logo-original.png").convert("RGBA")
-          pixels = image.load()
-          points = []
-          for y in range(image.height):
-              for x in range(image.width):
-                  r, g, b, a = pixels[x, y]
-                  if a > 10 and not (r > 242 and g > 242 and b > 242):
-                      points.append((x, y))
-          if points:
-              left = min(p[0] for p in points)
-              top = min(p[1] for p in points)
-              right = max(p[0] for p in points) + 1
-              bottom = max(p[1] for p in points) + 1
-              image = image.crop((left, top, right, bottom))
+          w, h = image.size
+          px = image.load()
+          seen = bytearray(w * h)
+          q = deque()
+
+          def near_white(x, y):
+              r, g, b, a = px[x, y]
+              return a > 10 and min(r, g, b) >= 218 and max(r, g, b) - min(r, g, b) <= 24
+
+          # Flood-fill only near-white pixels connected to the image edge.
+          for x in range(w):
+              for y in (0, h - 1):
+                  if near_white(x, y):
+                      idx = y * w + x
+                      if not seen[idx]:
+                          seen[idx] = 1
+                          q.append((x, y))
+          for y in range(h):
+              for x in (0, w - 1):
+                  if near_white(x, y):
+                      idx = y * w + x
+                      if not seen[idx]:
+                          seen[idx] = 1
+                          q.append((x, y))
+
+          while q:
+              x, y = q.popleft()
+              px[x, y] = (0, 0, 0, 0)
+              for nx, ny in ((x-1,y), (x+1,y), (x,y-1), (x,y+1)):
+                  if 0 <= nx < w and 0 <= ny < h:
+                      idx = ny * w + nx
+                      if not seen[idx] and near_white(nx, ny):
+                          seen[idx] = 1
+                          q.append((nx, ny))
+          bbox = image.getbbox()
+          if bbox:
+              image = image.crop(bbox)
           image.save("android/app/src/main/res/drawable-nodpi/readon_logo.png", optimize=True)
           PY
       - name: Build debug APK
