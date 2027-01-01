@@ -8,6 +8,15 @@ android {
     namespace = "net.zoyelogy.readon.kotha"
     compileSdk = 35
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     defaultConfig {
         applicationId = "net.zoyelogy.readon.kotha"
         minSdk = 26
