@@ -122,7 +122,7 @@ html.readon-native-app #readonAppProfile[hidden]{display:none!important}
 html.readon-native-app #readonAppMenu{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid #cfe3d5;border-radius:10px;background:#edf8f1;color:#0e6545;font-size:21px;line-height:1;box-shadow:none}
 html.readon-native-app #readonAppSettingsPanel{position:fixed;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:2147483001;width:100%;max-height:none;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:18px 16px 24px;border:0;border-radius:0;background:#fff;color:#17251d;box-shadow:0 16px 44px #102c1d35;font:13px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppSettingsPanel[hidden]{display:none!important}
-html.readon-native-app #readonAppSettingsPanel .ro-menu-head{display:flex;align-items:center;gap:10px;padding:3px 2px 12px;border-bottom:1px solid #e5eee8}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-head{display:flex;align-items:center;gap:10px;padding:3px 2px 12px;border-bottom:1px solid #e5eee8}html.readon-native-app #roMenuBack{min-height:36px;padding:7px 12px;border:1px solid #d8e7dc;border-radius:9px;background:#f5faf6;color:#176b49;font:650 12px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;object-fit:cover;background:#eaf7ef;border:2px solid #d4e9da}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user{min-width:0;flex:1}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
@@ -228,11 +228,11 @@ const soundKey="readon_app_click_sound";
 const soundOn=()=>localStorage.getItem(soundKey)!=="off";
 panel.querySelector("#readonAppSoundToggle").checked=soundOn();
 settings.addEventListener("click",()=>{panel.hidden=!panel.hidden;document.documentElement.classList.toggle("ro-app-menu-open",!panel.hidden);document.body.style.overflow=panel.hidden?"":"hidden";if(!panel.hidden&&window.lucide)window.lucide.createIcons({root:panel});});
-panel.querySelector(".ro-menu-head").insertAdjacentHTML("afterbegin",'<button type="button" id="roMenuBack" aria-label="Back to previous page">←</button>');
-panel.querySelector("#roMenuBack").addEventListener("click",()=>{panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");});
+panel.querySelector(".ro-menu-head").insertAdjacentHTML("afterbegin",'<button type="button" id="roMenuBack" aria-label="Close menu">Back</button>');
+panel.querySelector("#roMenuBack").addEventListener("click",()=>{panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
 panel.querySelector("#readonAppSoundToggle").addEventListener("change",e=>localStorage.setItem(soundKey,e.target.checked?"on":"off"));
-panel.querySelector("#roMenuLanguage").addEventListener("click",()=>{const b=document.getElementById("langBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");});
-panel.querySelector("#roMenuTheme").addEventListener("click",()=>{const b=document.getElementById("themeToggleBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");});
+panel.querySelector("#roMenuLanguage").addEventListener("click",()=>{const b=document.getElementById("langBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
+panel.querySelector("#roMenuTheme").addEventListener("click",()=>{const b=document.getElementById("themeToggleBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
 panel.querySelector("#readonAppSignInAgain").addEventListener("click",()=>{panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");showGate();});
 panel.querySelector("#readonAppLogout").addEventListener("click",async()=>{
  const b=panel.querySelector("#readonAppLogout");b.disabled=true;b.textContent="Logout হচ্ছে...";
