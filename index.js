@@ -3329,7 +3329,7 @@ WHERE id = ? AND status = 'pending'
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
 
     // API ROUTES
