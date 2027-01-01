@@ -13,6 +13,7 @@ html.readon-native-app .topbar .brand{gap:7px!important;font-size:17px!important
 html.readon-native-app .topbar .brand small{font-size:9px!important}
 html.readon-native-app .topbar .head-actions{gap:6px!important}
 html.readon-native-app .topbar nav{max-height:calc(100dvh - 70px);overflow:auto}
+html.readon-native-app #readonAppProfile[hidden]{display:none!important}
 html.readon-native-app #readonAppProfile{display:flex;align-items:center;gap:7px;max-width:150px;min-width:0;padding:4px 8px 4px 4px;border:1px solid #d5e3d9;border-radius:24px;background:#fff;color:#17251d;text-decoration:none;font:650 11px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppProfile img{width:30px;height:30px;flex:0 0 30px;border-radius:50%;object-fit:cover;background:#eaf7ef}
 html.readon-native-app #readonAppProfile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
