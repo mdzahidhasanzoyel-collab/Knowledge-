@@ -751,6 +751,102 @@ async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
 
+  // ReadOn live chat: visitor conversation and Main Admin inbox.
+  if (path.startsWith("/api/chat/")) {
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_conversations (
+        id TEXT PRIMARY KEY,
+        visitor_name TEXT NOT NULL DEFAULT 'Visitor',
+        visitor_email TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open',
+        last_message TEXT NOT NULL DEFAULT '',
+        last_message_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        sender TEXT NOT NULL CHECK(sender IN ('visitor','admin')),
+        message TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+
+    const adminChat = path.startsWith("/api/chat/admin/");
+    const user = adminChat ? await auth(req, env) : null;
+    if (adminChat && (!user || !isMainAdmin(user, env))) {
+      return json({ error: "শুধু Main Admin Live Chat পরিচালনা করতে পারবেন।" }, 403);
+    }
+
+    if (path === "/api/chat/session" && method === "GET") {
+      let id = getCookie(req, "readon_chat");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) id = randomId();
+      let conversation = await env.DB.prepare("SELECT id,status,visitor_name FROM chat_conversations WHERE id = ?").bind(id).first();
+      if (!conversation) {
+        await env.DB.prepare("INSERT INTO chat_conversations (id) VALUES (?)").bind(id).run();
+        conversation = { id, status: "open", visitor_name: "Visitor" };
+      }
+      const rows = await env.DB.prepare("SELECT id,sender,message,created_at FROM chat_messages WHERE conversation_id = ? ORDER BY created_at ASC,rowid ASC LIMIT 300").bind(id).all();
+      return json({ conversation, messages: rows.results || [] }, 200, {
+        "set-cookie": cookie("readon_chat", id, 60 * 60 * 24 * 30)
+      });
+    }
+
+    if (path === "/api/chat/messages" && method === "POST") {
+      const id = getCookie(req, "readon_chat");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Chat session পাওয়া যায়নি। পেজ Reload করুন।" }, 400);
+      const data = await body(req);
+      const message = String(data.message || "").trim();
+      const name = String(data.name || "").trim().slice(0, 80);
+      const email = String(data.email || "").trim().slice(0, 160);
+      if (!message || message.length > 4000) return json({ error: "মেসেজ ১-৪০০০ অক্ষরের মধ্যে লিখুন।" }, 400);
+      const exists = await env.DB.prepare("SELECT id FROM chat_conversations WHERE id = ? AND status != 'closed'").bind(id).first();
+      if (!exists) return json({ error: "এই Chat বন্ধ আছে। নতুন Chat শুরু করুন।" }, 409);
+      const messageId = randomId();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE chat_conversations SET visitor_name = CASE WHEN ? != '' THEN ? ELSE visitor_name END, visitor_email = CASE WHEN ? != '' THEN ? ELSE visitor_email END, last_message = ?, last_message_at = CURRENT_TIMESTAMP WHERE id = ?").bind(name,name,email,email,message.slice(0,300),id),
+        env.DB.prepare("INSERT INTO chat_messages (id,conversation_id,sender,message) VALUES (?,?, 'visitor', ?)").bind(messageId,id,message)
+      ]);
+      return json({ ok: true, message: { id: messageId, sender: "visitor", message } }, 201);
+    }
+
+    if (path === "/api/chat/admin/conversations" && method === "GET") {
+      const rows = await env.DB.prepare("SELECT c.id,c.visitor_name,c.visitor_email,c.status,c.last_message,c.last_message_at,c.created_at,(SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id=c.id AND m.sender='visitor' AND m.created_at > COALESCE((SELECT MAX(a.created_at) FROM chat_messages a WHERE a.conversation_id=c.id AND a.sender='admin'),'1970-01-01')) AS unread FROM chat_conversations c ORDER BY c.last_message_at DESC LIMIT 100").all();
+      return json({ conversations: rows.results || [] });
+    }
+
+    if (path === "/api/chat/admin/messages" && method === "GET") {
+      const id = String(url.searchParams.get("conversation_id") || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Conversation ID সঠিক নয়।" }, 400);
+      const rows = await env.DB.prepare("SELECT id,sender,message,created_at FROM chat_messages WHERE conversation_id = ? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      return json({ messages: rows.results || [] });
+    }
+
+    if (path === "/api/chat/admin/messages" && method === "POST") {
+      const data = await body(req);
+      const id = String(data.conversation_id || "");
+      const message = String(data.message || "").trim();
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !message || message.length > 4000) return json({ error: "Conversation অথবা message সঠিক নয়।" }, 400);
+      const exists = await env.DB.prepare("SELECT id FROM chat_conversations WHERE id = ?").bind(id).first();
+      if (!exists) return json({ error: "Conversation পাওয়া যায়নি।" }, 404);
+      const messageId = randomId();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO chat_messages (id,conversation_id,sender,message) VALUES (?,?, 'admin', ?)").bind(messageId,id,message),
+        env.DB.prepare("UPDATE chat_conversations SET last_message = ?, last_message_at = CURRENT_TIMESTAMP, status = 'open' WHERE id = ?").bind(message.slice(0,300),id)
+      ]);
+      return json({ ok: true, message: { id: messageId, sender: "admin", message } }, 201);
+    }
+
+    if (path === "/api/chat/admin/close" && method === "POST") {
+      const data = await body(req);
+      const id = String(data.conversation_id || "");
+      await env.DB.prepare("UPDATE chat_conversations SET status = 'closed' WHERE id = ?").bind(id).run();
+      return json({ ok: true });
+    }
+  }
+
   // Public footer content.
   if (path === "/api/site-settings" && method === "GET") {
     await ensureFooterSettingsTable(env);
