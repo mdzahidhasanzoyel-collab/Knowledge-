@@ -2075,7 +2075,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     const slug = (item.title.toLowerCase().trim().replace(/[^\p{L}\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || randomId().slice(0,8)) + '-' + randomId().slice(0,5);
     const postId = randomId();
     await env.DB.prepare(`INSERT INTO posts (id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,author_name,category,tags,status,author_id,is_news,post_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(postId,item.title,'',slug,'','',item.body,item.body,item.image,item.display_name || item.email || 'ReadOn User',item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
+      .bind(postId,item.title,'',slug,'','',item.body + (item.video_url ? '\n\n[[READON_VIDEO:' + item.video_url + ']]' : ''),item.body + (item.video_url ? '\n\n[[READON_VIDEO:' + item.video_url + ']]' : ''),item.image,item.display_name || item.email || 'ReadOn User',item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
     await env.DB.prepare("UPDATE user_submissions SET status='approved',admin_note=?,post_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,postId,id).run();
     await createNotification(env,{eventKey:'user-submission:'+id,type:item.content_type==='news'?'news':'article',title:'নতুন কনটেন্ট প্রকাশিত হয়েছে',message:item.title,url:'/article.html?slug='+encodeURIComponent(slug)});
     return json({ ok:true,status:'approved',post_id:postId,slug });
