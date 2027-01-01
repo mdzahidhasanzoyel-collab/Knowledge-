@@ -654,6 +654,76 @@ function showApp() {
   if (window.lucide) lucide.createIcons();
 }
 
+
+/* LIVE CHAT INBOX */
+let activeChatConversation = "";
+let chatRefreshTimer = null;
+async function loadChatInbox() {
+  if (!isMainAdmin()) return;
+  const list = $("#chatConversationList");
+  if (list && !list.dataset.loaded) list.innerHTML = '<p class="muted">Loading conversations...</p>';
+  try {
+    const data = await api("/api/chat/admin/conversations");
+    const rows = data.conversations || [];
+    if (!rows.length) {
+      if (list) list.innerHTML = '<p class="muted chat-empty">এখনো কোনো Visitor মেসেজ করেননি।</p>';
+    } else if (list) {
+      list.innerHTML = rows.map(row => `
+        <button type="button" class="chat-conversation ${row.id === activeChatConversation ? "active" : ""}" data-chat-id="${esc(row.id)}">
+          <span class="chat-avatar">${esc((row.visitor_name || "V").slice(0,1).toUpperCase())}</span>
+          <span class="chat-conversation-copy"><b>${esc(row.visitor_name || "Visitor")}</b><small>${esc(row.last_message || "New conversation")}</small><time>${dateFormat(row.last_message_at)}</time></span>
+          ${Number(row.unread) > 0 ? '<i class="chat-unread">' + Number(row.unread) + '</i>' : ''}
+        </button>`).join("");
+      list.dataset.loaded = "1";
+      list.querySelectorAll("[data-chat-id]").forEach(button => button.addEventListener("click", () => {
+        activeChatConversation = button.dataset.chatId;
+        loadChatThread();
+        loadChatInbox();
+      }));
+    }
+    if (activeChatConversation) await loadChatThread();
+    if (!chatRefreshTimer) chatRefreshTimer = setInterval(() => {
+      if (!document.hidden && !$("#chatPage")?.classList.contains("hidden")) loadChatInbox();
+    }, 3500);
+  } catch (error) {
+    if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+  }
+}
+async function loadChatThread() {
+  if (!activeChatConversation) return;
+  try {
+    const data = await api("/api/chat/admin/messages?conversation_id=" + encodeURIComponent(activeChatConversation));
+    const messages = data.messages || [];
+    const thread = $("#chatThreadMessages");
+    if (thread) {
+      thread.innerHTML = messages.map(item => '<div class="chat-admin-bubble ' + (item.sender === "admin" ? "sent" : "received") + '"><p>' + esc(item.message).replace(/\n/g,"<br>") + '</p><time>' + dateFormat(item.created_at) + '</time></div>').join("") || '<p class="muted">কোনো মেসেজ নেই।</p>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+    const active = $("#chatConversationList [data-chat-id].active");
+    const title = $("#chatThreadTitle");
+    if (title && active) title.textContent = active.querySelector("b")?.textContent || "Visitor";
+    const meta = $("#chatThreadMeta");
+    if (meta) meta.textContent = "Visitor-এর সঙ্গে Live Chat";
+  } catch (error) { msg("#chatAdminStatus", error.message); }
+}
+$("#chatRefreshBtn")?.addEventListener("click", () => { loadChatInbox(); });
+$("#chatReplyForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = $("#chatReplyInput");
+  const message = input?.value.trim();
+  if (!activeChatConversation || !message) return;
+  const button = event.currentTarget.querySelector("button");
+  if (button) button.disabled = true;
+  try {
+    await api("/api/chat/admin/messages", { method: "POST", body: JSON.stringify({ conversation_id: activeChatConversation, message }) });
+    input.value = "";
+    msg("#chatAdminStatus", "Reply পাঠানো হয়েছে।");
+    await loadChatThread();
+    await loadChatInbox();
+  } catch (error) { msg("#chatAdminStatus", error.message); }
+  finally { if (button) button.disabled = false; }
+});
+
 /* LOGIN */
 
 $("#loginBtn")?.addEventListener("click", async () => {
@@ -963,6 +1033,7 @@ function go(page) {
   if (page === "dashboard") loadDashboard();
   if (page === "posts") loadPosts();
   if (page === "comments") loadComments();
+  if (page === "chat") loadChatInbox();
   if (page === "reviews") loadReviews();
   if (page === "users") loadUsers();
   if (page === "hero") loadHeroSlides();
