@@ -161,6 +161,7 @@
       <button class="nav" data-page="ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></button>
       <button class="nav" data-page="services"><i data-lucide="briefcase-business"></i><span>Our Services</span></button>
       <button class="nav" data-page="footer"><i data-lucide="panel-bottom"></i><span>Footer Management</span></button>
+      <button class="nav" data-page="chat"><i data-lucide="messages-square"></i><span>Live Chat</span></button>
       <button class="nav" data-page="comments"><i data-lucide="message-square"></i><span>Comments</span></button>
       <button class="nav" data-page="reviews"><i data-lucide="star"></i><span>Reviews</span></button>
       <button class="nav" data-page="users"><i data-lucide="users"></i><span>Users & Roles</span></button>
@@ -559,6 +560,21 @@
           <div class="form-actions"><button class="btn" type="submit" id="footerSaveBtn">Save Footer Information</button></div>
           <div id="footerMsg" class="msg" aria-live="polite"></div>
         </form>
+      </div>
+    </section>
+
+    <section id="chatPage" class="page hidden">
+      <div class="chat-admin-layout">
+        <div class="panel chat-inbox-panel">
+          <div class="panel-head"><h2>Live Chat Inbox</h2><button type="button" class="btn light" id="chatRefreshBtn">Refresh</button></div>
+          <div id="chatConversationList"><p class="muted">Loading conversations...</p></div>
+        </div>
+        <div class="panel chat-thread-panel">
+          <div class="panel-head"><div><h2 id="chatThreadTitle">Select a conversation</h2><p class="muted" id="chatThreadMeta">Visitor messages will appear here.</p></div></div>
+          <div id="chatThreadMessages" class="chat-thread-messages"><p class="muted">কোনো Conversation নির্বাচন করুন।</p></div>
+          <form id="chatReplyForm" class="chat-reply-form"><textarea id="chatReplyInput" rows="2" maxlength="4000" placeholder="উত্তর লিখুন..." required></textarea><button class="btn" type="submit">Send Reply</button></form>
+          <div id="chatAdminStatus" class="msg" aria-live="polite"></div>
+        </div>
       </div>
     </section>
 
