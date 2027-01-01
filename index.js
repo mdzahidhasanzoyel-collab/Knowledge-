@@ -787,7 +787,8 @@ async function handleApi(req, env, url) {
       let id = getCookie(req, "readon_chat");
       if (!/^[0-9a-f-]{36}$/i.test(id)) id = randomId();
       let conversation = await env.DB.prepare("SELECT id,status,visitor_name FROM chat_conversations WHERE id = ?").bind(id).first();
-      if (!conversation) {
+      if (!conversation || conversation.status === "closed") {
+        id = randomId();
         await env.DB.prepare("INSERT INTO chat_conversations (id) VALUES (?)").bind(id).run();
         conversation = { id, status: "open", visitor_name: "Visitor" };
       }
