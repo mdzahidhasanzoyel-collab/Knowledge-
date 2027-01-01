@@ -49,3 +49,7 @@
 #readonLiveChat .ro-chat-minicall{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:2147483640;padding:12px 16px;border:1px solid #2d7953;border-radius:14px;background:#10251a;color:#fff;box-shadow:0 8px 30px #0005;font:700 12px Inter,"Hind Siliguri",sans-serif}
 #readonLiveChat .ro-chat-minicall[hidden]{display:none}
 @media(max-width:600px){#readonLiveChat .ro-chat-callui{max-height:64dvh;padding:14px 10px}}
+
+/* Google sign-in button */
+#readonLiveChat .ro-google-signin{width:min(280px,100%);min-height:42px;display:flex;justify-content:center;align-items:center;margin:2px auto 4px}
+#readonLiveChat .ro-google-signin iframe{max-width:100%!important}
