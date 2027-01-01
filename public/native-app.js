@@ -3,6 +3,9 @@
 if(window.__READON_NATIVE_APP__)return;
 window.__READON_NATIVE_APP__=true;
 document.documentElement.classList.add("readon-native-app");
+const guestModeKey="readon_app_guest_mode";
+const isGuestMode=()=>localStorage.getItem(guestModeKey)==="on";
+const setGuestMode=enabled=>{localStorage.setItem(guestModeKey,enabled?"on":"off");document.documentElement.classList.toggle("ro-app-guest",!!enabled);};
 
 const appHome = document.querySelector("#home");
 const heroSection = appHome?.querySelector(".hero");
@@ -53,7 +56,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  const escApp=value=>String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const typeOf=p=>p.post_type||((Number(p.is_news)||p.is_news===true||p.is_news==="1")?"news":"article");
  function render(){
-  const available=Object.keys(sectionInfo);
+  const available=isGuestMode()?["article"]:Object.keys(sectionInfo);
   if(!available.length){tabs.innerHTML="";content.innerHTML='<div class="ro-app-loading">এখনো কোনো কনটেন্ট প্রকাশিত হয়নি।</div>';return;}
   if(!available.includes(currentType))currentType=available[0];
   tabs.innerHTML=available.map(type=>'<button type="button" class="ro-app-section-tab '+(type===currentType?"active":"")+'" data-app-type="'+type+'"><i data-lucide="'+sectionInfo[type].icon+'"></i><span>'+sectionInfo[type].label+'</span></button>').join("");
@@ -89,6 +92,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
   }
   catch(_){content.innerHTML='<div class="ro-app-loading">কনটেন্ট লোড করা যায়নি। আবার চেষ্টা করুন।</div>';}
  };
+ window.__readonRenderSections=render;
  loadContent();
 }
 
@@ -152,6 +156,12 @@ html.readon-native-app .readon-footer-main{gap:14px!important}
 html.readon-native-app .readon-footer-column p,html.readon-native-app .readon-footer-brand p{margin:7px 0!important}
 html.readon-native-app .readon-footer-bottom{margin-top:15px!important;padding-top:12px!important;gap:7px!important}
 html.readon-native-app main>.section,html.readon-native-app main>.writers-section,html.readon-native-app main>.services-section{padding-top:25px!important;padding-bottom:25px!important}
+html.readon-native-app.ro-app-guest #readonAppProfile{display:none!important}
+html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-links a[href="/news.html"],html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-links a[href="/kotha"],html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-links a[href="/profile.html"],html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-links button{display:none!important}
+html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-links{grid-template-columns:1fr}
+html.readon-native-app.ro-app-guest #readonAppSettingsPanel .ro-menu-head{display:none!important}
+html.readon-native-app.ro-app-guest #readonLiveChat,html.readon-native-app.ro-app-guest .readon-footer,html.readon-native-app.ro-app-guest main>.writers-section,html.readon-native-app.ro-app-guest main>.services-section,html.readon-native-app.ro-app-guest main>.section:not(#readonAppSections){display:none!important}
+html.readon-native-app.ro-app-guest #home>section:not(.hero):not(#readonAppSections){display:none!important}
 html.readon-native-app[data-theme="dark"] #readonAppProfile,html.readon-native-app[data-theme="dark"] #readonAppMenu{background:#14231a!important;color:#edf5ef!important;border-color:#385744!important}
 html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel{background:#14231a;color:#edf5ef;border-color:#385744}
 html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-links a,html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-links button{background:#1a3023;color:#e2f1e6;border-color:#345441}
@@ -202,7 +212,7 @@ panel.querySelector("#roMenuTheme").addEventListener("click",()=>{const b=docume
 panel.querySelector("#readonAppSignInAgain").addEventListener("click",()=>{panel.hidden=true;showGate();});
 panel.querySelector("#readonAppLogout").addEventListener("click",async()=>{
  const b=panel.querySelector("#readonAppLogout");b.disabled=true;b.textContent="Logout হচ্ছে...";
- try{const r=await fetch("/api/logout",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},cache:"no-store"});if(!r.ok)throw Error();hideGate();panel.hidden=true;location.reload();}
+ try{const r=await fetch("/api/logout",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},cache:"no-store"});if(!r.ok)throw Error();setGuestMode(false);hideGate();panel.hidden=true;location.reload();}
  catch(_){b.disabled=false;b.textContent="Logout";alert("Logout সম্পন্ন হয়নি। আবার চেষ্টা করুন।");}
 });
 let audioContext=null,lastSound=0;
@@ -213,13 +223,16 @@ document.addEventListener("click",e=>{
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audioContext)audioContext=new C();if(audioContext.state==="suspended")audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type="sine";o.frequency.value=740;g.gain.setValueAtTime(.0001,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.025,audioContext.currentTime+.008);g.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+.055);o.connect(g);g.connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.06);}catch(_){}
 },true);
 const gate=document.createElement("div");gate.id="readonAppAuthGate";gate.hidden=true;
-gate.innerHTML='<div class="ro-app-auth-card"><div class="ro-app-auth-brand"><img src="/Favicon.png" alt="ReadOn"><h1>ReadOn</h1></div><p class="ro-app-auth-sub">আপনার ReadOn account দিয়ে প্রবেশ করুন</p><form id="roAppLoginForm"><input id="roAppEmail" type="email" autocomplete="username" placeholder="ইমেইল ঠিকানা" required><input id="roAppPassword" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required><button id="roAppLoginButton" type="submit">Login করুন</button></form><div id="roAppGoogleMount" class="ro-app-auth-google" style="display:flex;justify-content:center;align-items:center;min-height:44px;margin-top:9px"></div><button id="roAppRegisterButton" class="ro-app-auth-secondary" type="button" style="width:100%;margin-top:9px">Create Account</button><div id="roAppGoogleRegister" hidden><p class="ro-app-auth-sub">নতুন account-এর ধরন নির্বাচন করে তথ্য জমা দিন। Admin অনুমোদনের পর account সক্রিয় হবে।</p><form id="roAppGoogleRegisterForm"><input id="roAppGoogleName" maxlength="100" placeholder="পূর্ণ নাম" required><select id="roAppGoogleType" required><option value="">Account Type নির্বাচন করুন</option><option value="reader">Reader / পাঠক</option><option value="writer">Writer / লেখক</option><option value="other">Other / অন্যান্য</option></select><input id="roAppGoogleFather" maxlength="100" placeholder="পিতার নাম" required><textarea id="roAppGoogleAddress" maxlength="500" placeholder="বর্তমান ঠিকানা" required></textarea><input id="roAppGooglePhone" type="tel" maxlength="25" placeholder="মোবাইল নম্বর" required><button id="roAppGoogleRegisterSubmit" type="submit">Registration Request পাঠান</button><button id="roAppGoogleRegisterCancel" class="ro-app-auth-secondary" type="button">ফিরে যান</button></form></div><p id="roAppAuthStatus" class="ro-app-auth-status" role="status"></p><p class="ro-app-auth-foot">নতুন account Main Admin-এর অনুমোদনের পর সক্রিয় হবে।</p></div>';
+gate.innerHTML='<div class="ro-app-auth-card"><div class="ro-app-auth-brand"><img src="/Favicon.png" alt="ReadOn"><h1>ReadOn</h1></div><p class="ro-app-auth-sub">আপনার ReadOn account দিয়ে প্রবেশ করুন</p><form id="roAppLoginForm"><input id="roAppEmail" type="email" autocomplete="username" placeholder="ইমেইল ঠিকানা" required><input id="roAppPassword" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required><button id="roAppLoginButton" type="submit">Login করুন</button></form><div id="roAppGoogleMount" class="ro-app-auth-google" style="display:flex;justify-content:center;align-items:center;min-height:44px;margin-top:9px"></div><button id="roAppGuestButton" class="ro-app-auth-secondary" type="button" style="width:100%;margin-top:9px">Guest হিসেবে শুধু Article পড়ুন</button><button id="roAppRegisterButton" class="ro-app-auth-secondary" type="button" style="width:100%;margin-top:9px">Create Account</button><div id="roAppGoogleRegister" hidden><p class="ro-app-auth-sub">নতুন account-এর ধরন নির্বাচন করে তথ্য জমা দিন। Admin অনুমোদনের পর account সক্রিয় হবে।</p><form id="roAppGoogleRegisterForm"><input id="roAppGoogleName" maxlength="100" placeholder="পূর্ণ নাম" required><select id="roAppGoogleType" required><option value="">Account Type নির্বাচন করুন</option><option value="reader">Reader / পাঠক</option><option value="writer">Writer / লেখক</option><option value="other">Other / অন্যান্য</option></select><input id="roAppGoogleFather" maxlength="100" placeholder="পিতার নাম" required><textarea id="roAppGoogleAddress" maxlength="500" placeholder="বর্তমান ঠিকানা" required></textarea><input id="roAppGooglePhone" type="tel" maxlength="25" placeholder="মোবাইল নম্বর" required><button id="roAppGoogleRegisterSubmit" type="submit">Registration Request পাঠান</button><button id="roAppGoogleRegisterCancel" class="ro-app-auth-secondary" type="button">ফিরে যান</button></form></div><p id="roAppAuthStatus" class="ro-app-auth-status" role="status"></p><p class="ro-app-auth-foot">নতুন account Main Admin-এর অনুমোদনের পর সক্রিয় হবে।</p></div>';
 document.body.appendChild(gate);
 let pendingGoogleCredential="",googleButtonReady=false;
 function showGate(){gate.hidden=false;panel.hidden=true;}
+function renderGuestMenu(){profile.hidden=true;panel.querySelector("#roMenuName").textContent="Guest Reader";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppSignInAgain").textContent="Account Login";panel.querySelector("#readonAppLogout").hidden=true;document.documentElement.classList.add("ro-app-guest");if(window.__readonRenderSections)window.__readonRenderSections();}
+gate.querySelector("#roAppGuestButton").addEventListener("click",()=>{setGuestMode(true);hideGate();renderGuestMenu();});
 function hideGate(){gate.hidden=true;}
 function status(message,color="#b42318"){const s=gate.querySelector("#roAppAuthStatus");s.style.color=color;s.textContent=message;}
 async function refreshProfile(){
+ if(isGuestMode()){renderGuestMenu();return false;}
  try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="";return false;}
  const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="none";
  const u=d.user,name=u.display_name||u.name||u.email||"ReadOn User",photo=u.photo_url||u.avatar_url||"/Favicon.png";
@@ -230,10 +243,10 @@ async function refreshProfile(){
  if(window.lucide)window.lucide.createIcons({root:profile});return true;
  }catch(_){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;return false;}
 }
-async function checkSession(){try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(d.user){hideGate();await refreshProfile();return true;}profile.hidden=true;showGate();return false;}catch(_){showGate();return false;}}
+async function checkSession(){try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(d.user){setGuestMode(false);hideGate();await refreshProfile();return true;}if(isGuestMode()){hideGate();renderGuestMenu();return false;}profile.hidden=true;showGate();return false;}catch(_){if(isGuestMode()){hideGate();renderGuestMenu();return false;}showGate();return false;}}
 gate.querySelector("#roAppLoginForm").addEventListener("submit",async e=>{
  e.preventDefault();const b=gate.querySelector("#roAppLoginButton");b.disabled=true;status("Login হচ্ছে...","#66766b");
- try{const r=await fetch("/api/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:gate.querySelector("#roAppEmail").value.trim(),password:gate.querySelector("#roAppPassword").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Login করা যায়নি");hideGate();location.reload();}
+ try{const r=await fetch("/api/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:gate.querySelector("#roAppEmail").value.trim(),password:gate.querySelector("#roAppPassword").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Login করা যায়নি");setGuestMode(false);hideGate();location.reload();}
  catch(err){status(err.message);}finally{b.disabled=false;}
 });
 gate.querySelector("#roAppRegisterButton").addEventListener("click",()=>{const b=document.getElementById("showRegistrationBtn");hideGate();if(b)b.click();else location.href="/register.html";});
@@ -253,7 +266,7 @@ function setupGoogleButton(){
   status("Google account যাচাই হচ্ছে...","#66766b");
   try{
    const r=await fetch("/api/auth/google",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:x.credential})});const d=await r.json();
-   if(r.ok){hideGate();location.reload();return;}
+   if(r.ok){setGuestMode(false);hideGate();location.reload();return;}
    if(r.status===404){
     pendingGoogleCredential=x.credential;
     let claims={};try{claims=JSON.parse(atob(x.credential.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));}catch(_){}
