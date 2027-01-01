@@ -121,7 +121,7 @@ html.readon-native-app #readonAppMenu{width:39px;height:39px;flex:0 0 39px;displ
 html.readon-native-app #readonAppSettingsPanel{position:fixed;top:calc(60px + env(safe-area-inset-top));right:9px;bottom:auto;z-index:2147483001;width:min(330px,calc(100vw - 18px));max-height:calc(100dvh - 82px);overflow:auto;padding:14px;border:1px solid #dce8df;border-radius:18px;background:#fff;color:#17251d;box-shadow:0 16px 44px #102c1d35;font:13px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppSettingsPanel[hidden]{display:none!important}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-head{display:flex;align-items:center;gap:10px;padding:3px 2px 12px;border-bottom:1px solid #e5eee8}
-html.readon-native-app #readonAppSettingsPanel .ro-menu-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;background:#eaf7ef}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:0;object-fit:cover;background:transparent}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user{min-width:0;flex:1}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 html.readon-native-app #readonAppSettingsPanel .ro-menu-user small{display:block;margin-top:4px;color:#16845b;font-size:10px;font-weight:700}
