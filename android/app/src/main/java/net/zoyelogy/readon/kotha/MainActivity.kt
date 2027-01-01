@@ -33,7 +33,7 @@ class MainActivity : android.app.Activity() {
             }
         }
         setContentView(webView)
-        webView.loadUrl("https://readon.zoyelogy.net/kotha")
+        webView.loadUrl("https://readon.zoyelogy.net/")
     }
 
     private fun requestAppPermissions() {
