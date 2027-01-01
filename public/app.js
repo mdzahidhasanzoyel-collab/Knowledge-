@@ -253,24 +253,19 @@ function reactionMarkup(post) {
 }
 
 function updateReactionMarkup(slug) {
-  const container = document.querySelector(`[data-reaction-post="${CSS.escape(slug)}"]`);
-
-  if (!container) return;
-
+  const containers = document.querySelectorAll(`[data-reaction-post="${CSS.escape(slug)}"]`);
   const state = reactionState[slug];
   if (!state) return;
 
-  container.querySelectorAll("[data-reaction]").forEach(button => {
-    const id = button.dataset.reaction;
-    const selected = state.myReaction === id;
-
-    button.classList.toggle("is-selected", selected);
-    button.setAttribute("aria-pressed", String(selected));
-
-    const count = button.querySelector("[data-count]");
-    if (count) {
-      count.textContent = formatReactionCount(state.counts[id]);
-    }
+  containers.forEach(container => {
+    container.querySelectorAll("[data-reaction]").forEach(button => {
+      const id = button.dataset.reaction;
+      const selected = state.myReaction === id;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      const count = button.querySelector("[data-count]");
+      if (count) count.textContent = formatReactionCount(state.counts[id]);
+    });
   });
 }
 
