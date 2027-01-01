@@ -32,6 +32,7 @@ async function enhanceHtmlResponse(response) {
     ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i],
     ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i]
   ];
+  if (html.includes('src="/admin.js"')) bodyAssets.pop();
   for (const [, tag, pattern] of bodyAssets) {
     if (!pattern.test(html)) {
       html = html.replace(/<\/body>/i, tag + "\n</body>");
