@@ -937,6 +937,7 @@ $("#ebookRefreshBtn")?.addEventListener("click", loadEbooks);
 const pageTitles = {
   dashboard: "Dashboard",
   posts: "My Articles / All Posts",
+  news: "News Portal Management",
   editor: "Article Editor",
   hero: "Hero Image Slider",
   ebooks: "E-Book Library",
@@ -971,7 +972,7 @@ function canAccessPage(page) {
     return isMainAdmin();
   }
 
-  if (page === "posts") {
+  if (page === "posts" || page === "news") {
     return has("article_write") || has("article_view_all");
   }
 
@@ -1048,6 +1049,7 @@ function go(page) {
 
   if (page === "dashboard") loadDashboard();
   if (page === "posts") loadPosts();
+  if (page === "news") loadNewsManagement();
   if (page === "comments") loadComments();
   if (page === "chat") loadChatInbox();
   if (page === "reviews") loadReviews();
@@ -1579,6 +1581,7 @@ function resetForm() {
   $("#postForm").reset();
   $("#postId").value = "";
   $("#category").value = "সাধারণ";
+  if ($("#postType")) $("#postType").value = "article";
   if ($("#showInNews")) $("#showInNews").checked = false;
   $("#editorTitle").textContent = "Write a new article";
   msg("#editorMsg", "");
@@ -1618,6 +1621,7 @@ window.editPost = id => {
     titleEn: p.title_en,
     slug: p.slug,
     category: p.category,
+    postType: p.post_type || (p.is_news ? "news" : "article"),
     showInNews: p.is_news === 1 || p.is_news === true || p.is_news === "1",
     authorName: p.author_name,
     image: p.image,
@@ -1677,7 +1681,8 @@ function formData(status) {
     slug: $("#slug").value,
     title: $("#titleBn").value,
     category: $("#category").value,
-    is_news: $("#showInNews")?.checked ? 1 : 0,
+    post_type: $("#postType")?.value || "article",
+    is_news: $("#postType")?.value === "news" ? 1 : 0,
     author_name: $("#authorName").value,
     image: $("#image").value,
     excerpt_bn: $("#excerptBn").value,
@@ -1735,6 +1740,68 @@ async function savePost(status) {
     msg("#editorMsg", e.message);
   }
 }
+
+async function loadNewsManagement() {
+  const list = $("#newsPostsList");
+  if (!list) return;
+  list.innerHTML = '<p class="muted">News loading...</p>';
+  try {
+    const d = await api("/api/posts?status=all");
+    posts = d.posts || [];
+    const news = posts.filter(p => p.post_type === "news" || p.is_news === 1 || p.is_news === true);
+    list.innerHTML = table(news);
+  } catch (error) {
+    list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+  }
+  await loadNewsCategories();
+}
+async function loadNewsCategories() {
+  const list = $("#newsCategoryList");
+  if (!list) return;
+  try {
+    const d = await api("/api/content-categories");
+    const categories = (d.categories || []).filter(x => x.content_type === "news");
+    list.innerHTML = categories.length
+      ? '<div class="category-list">' + categories.map(x => '<span class="status">' + esc(x.name) + '</span>').join(" ") + '</div>'
+      : '<p class="muted">এখনো News Category যোগ করা হয়নি।</p>';
+  } catch (error) {
+    list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+  }
+}
+$("#newsCategoryForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("#newsCategoryName").value.trim();
+  if (!name) return;
+  try {
+    await api("/api/content-categories", { method:"POST", body:JSON.stringify({content_type:"news",name}) });
+    $("#newsCategoryName").value = "";
+    msg("#newsCategoryMsg", "News Category যোগ হয়েছে।");
+    await loadNewsCategories();
+    await loadEditorCategoryOptions();
+  } catch (error) {
+    msg("#newsCategoryMsg", error.message);
+  }
+});
+$("#newsCreateBtn")?.addEventListener("click", () => {
+  resetForm();
+  if ($("#postType")) $("#postType").value = "news";
+  go("editor");
+});
+async function loadEditorCategoryOptions() {
+  const list = $("#contentCategoryOptions");
+  if (!list) return;
+  try {
+    const d = await api("/api/content-categories");
+    const type = $("#postType")?.value || "article";
+    list.innerHTML = (d.categories || []).filter(x => x.content_type === type)
+      .map(x => '<option value="' + esc(x.name) + '"></option>').join("");
+  } catch (_) {}
+}
+$("#postType")?.addEventListener("change", () => {
+  if ($("#postType").value === "news" && $("#showInNews")) $("#showInNews").checked = true;
+  loadEditorCategoryOptions();
+});
+loadEditorCategoryOptions();
 
 $("#postForm").onsubmit = e => {
   e.preventDefault();
