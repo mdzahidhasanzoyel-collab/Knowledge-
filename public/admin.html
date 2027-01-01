@@ -167,6 +167,7 @@
       <button class="nav" data-page="comments"><i data-lucide="message-square"></i><span>Comments</span></button>
       <button class="nav" data-page="reviews"><i data-lucide="star"></i><span>Reviews</span></button>
       <button class="nav" data-page="users"><i data-lucide="users"></i><span>Users & Roles</span></button>
+      <button class="nav" data-page="user-submissions" id="userSubmissionsNav"><i data-lucide="inbox"></i><span>User Submissions</span></button>
       <button class="nav" data-page="registration-requests" id="registrationRequestsNav"><i data-lucide="user-check"></i><span>Registration Requests</span></button>
       <a class="nav" href="/" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>View Website</span></a>
     </nav>
@@ -206,6 +207,8 @@
         <div id="recentList"></div>
       </div>
     </section>
+
+    <section id="user-submissionsPage" class="page hidden"><div class="panel"><div class="panel-head"><h2>User Content Submissions</h2><button class="btn light" type="button" id="userSubmissionsRefresh">Refresh</button></div><p class="muted">User-এর Article, News, Post ও Job যাচাই করে Approve বা Reject করুন। Approve করলে প্রকাশিত হবে।</p><div id="userSubmissionsList">Loading...</div><div id="userSubmissionsMsg" class="msg" aria-live="polite"></div></div></section>
 
     <section id="postsPage" class="page hidden">
       <div class="panel">
