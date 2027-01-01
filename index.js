@@ -783,6 +783,38 @@ async function handleApi(req, env, url, ctx) {
       "SELECT id FROM community_conversations WHERE id = ? AND (user_one = ? OR user_two = ?)"
     ).bind(id, member.id, member.id).first();
 
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS community_presence (
+        user_id TEXT PRIMARY KEY,
+        last_seen TEXT NOT NULL
+      )
+    `).run();
+
+    if (path === "/api/community-chat/presence" && method === "POST") {
+      const now = Date.now();
+      const previous = await env.DB.prepare(
+        "SELECT last_seen FROM community_presence WHERE user_id = ?"
+      ).bind(member.id).first();
+      const previousTime = previous?.last_seen ? Date.parse(previous.last_seen) : 0;
+      const becameOnline = !previous || !Number.isFinite(previousTime) || now - previousTime > 120000;
+      await env.DB.prepare(`
+        INSERT INTO community_presence (user_id, last_seen)
+        VALUES (?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen
+      `).bind(member.id, new Date(now).toISOString()).run();
+      if (becameOnline && ctx?.waitUntil) {
+        const displayName = String(member.display_name || member.email || "ReadOn Member").slice(0, 100);
+        ctx.waitUntil(createNotification(env, {
+          eventKey: `presence:${member.id}:${Math.floor(now / 300000)}`,
+          type: "online",
+          title: "ReadOn-এ একজন Online",
+          message: displayName + " এখন ReadOn-এ Online আছেন।",
+          url: "/kotha"
+        }));
+      }
+      return json({ ok: true, online: true });
+    }
+
     if (path === "/api/community-chat/users" && method === "GET") {
       const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
       const rows = await env.DB.prepare(`
@@ -3017,11 +3049,12 @@ WHERE id = ? AND status = 'pending'
       ).run();
 
       if (status === "published") {
+        const isNews = p.is_news === 1 || p.is_news === true;
         await createNotification(env, {
           eventKey: `article:${id}`,
-          type: "article",
-          title: "নতুন Article প্রকাশিত হয়েছে",
-          message: String(p.title_bn || p.title_en || "নতুন Article").slice(0, 500),
+          type: isNews ? "news" : "article",
+          title: isNews ? "নতুন News প্রকাশিত হয়েছে" : "নতুন Article প্রকাশিত হয়েছে",
+          message: String(p.title_bn || p.title_en || (isNews ? "নতুন News" : "নতুন Article")).slice(0, 500),
           url: `/article?slug=${encodeURIComponent(slug)}`
         });
       }
@@ -3098,11 +3131,12 @@ WHERE id = ? AND status = 'pending'
           url: `/article?slug=${encodeURIComponent(p.slug || existing.slug || "")}`
         });
       } else if (existing.status === "published" && status === "published") {
+        const isNews = p.is_news === 1 || p.is_news === true;
         await createNotification(env, {
           eventKey: `article-update:${id}:${randomId()}`,
-          type: "article_update",
-          title: "Article আপডেট হয়েছে",
-          message: String(p.title_bn || p.title_en || "একটি Article").slice(0, 500) + " — নতুন আপডেট প্রকাশিত হয়েছে।",
+          type: isNews ? "news_update" : "article_update",
+          title: isNews ? "News আপডেট হয়েছে" : "Article আপডেট হয়েছে",
+          message: String(p.title_bn || p.title_en || (isNews ? "একটি News" : "একটি Article")).slice(0, 500) + " — নতুন আপডেট প্রকাশিত হয়েছে।",
           url: `/article?slug=${encodeURIComponent(p.slug || existing.slug || "")}`
         });
       }
