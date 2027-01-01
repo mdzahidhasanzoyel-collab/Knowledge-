@@ -92,7 +92,7 @@ class MainActivity : android.app.Activity() {
                     hideLoading()
                     if (url?.startsWith("https://readon.zoyelogy.net/") == true) {
                         view?.evaluateJavascript(
-                            "(function(){if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=1.0.8';s.async=true;document.head.appendChild(s);})();",
+                            "(function(){if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=1.1.0';s.async=true;document.head.appendChild(s);})();",
                             null
                         )
                     }
