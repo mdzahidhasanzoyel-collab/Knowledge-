@@ -30,7 +30,8 @@ async function enhanceHtmlResponse(response) {
   const bodyAssets = [
     ['translator', '<script src="/translate.js" defer></script>', /<script\b[^>]*src=["']\/translate\.js(?:\?[^"']*)?["']/i],
     ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i],
-    ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i]
+    ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i],
+    ['app-update', '<script src="/app-update.js?v=20270101.2" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i]
   ];
   if (html.includes('src="/admin.js"')) bodyAssets.pop();
   for (const [, tag, pattern] of bodyAssets) {
@@ -3611,6 +3612,11 @@ export default {
       }
     }
 
+
+    if (req.method === "GET" && (url.pathname === "/kotha" || url.pathname === "/kotha/")) {
+      const kothaUrl = new URL("/kotha.html", url.origin);
+      return enhanceHtmlResponse(await env.ASSETS.fetch(new Request(kothaUrl.toString(), req)));
+    }
 
     return enhanceHtmlResponse(await env.ASSETS.fetch(req));
   }
