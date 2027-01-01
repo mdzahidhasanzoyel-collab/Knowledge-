@@ -14,7 +14,7 @@ const heroSection = appHome?.querySelector(".hero");
 if (heroSection && !document.getElementById("readonAppSections")) {
  const section=document.createElement("section");
  section.id="readonAppSections";
- section.innerHTML='<div class="ro-app-section-head"><span class="ro-app-kicker">READON DISCOVER</span><h2>Explore ReadOn</h2><p>Choose a section to explore stories, updates and opportunities.</p></div><div class="ro-app-section-tabs' id="roAppSectionTabs"></div><div class="ro-app-section-content" id="roAppSectionContent"><div class="ro-app-loading">Loading content...</div></div>';
+ section.innerHTML='<div class="ro-app-section-head"><span class="ro-app-kicker">READON DISCOVER</span><h2>Explore ReadOn</h2><p>Choose a section to explore stories, updates and opportunities.</p></div><div class="ro-app-section-tabs" id="roAppSectionTabs"></div><div class="ro-app-section-content" id="roAppSectionContent"><div class="ro-app-loading">Loading content...</div></div>';
  heroSection.insertAdjacentElement("afterend",section);
  const headerSearch=document.querySelector(".topbar .header-search");
  if(headerSearch&&!document.querySelector(".ro-app-search-wrap")){
@@ -86,7 +86,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
   content.innerHTML='<div class="ro-app-type-stats"><div><strong>'+rows.length.toLocaleString()+'</strong><span>Total '+countLabel+'</span></div><div><strong>'+totalViews.toLocaleString()+'</strong><span>Total Views</span></div></div><div class="ro-app-content-categories">'+chips+'</div><div class="ro-app-content-grid">'+(filtered.length?filtered.map(p=>{
    const title=(localStorage.getItem("knowledge_lang")==="en"?(p.title_en||p.title_bn):(p.title_bn||p.title_en))||"ReadOn";
    const img=p.image?'<img src="'+escApp(window.ReadOnImage?window.ReadOnImage(p.image,600):p.image)+'" alt="'+escApp(title)+'" loading="lazy">':'<img src="/Favicon.png" alt="ReadOn">';
-   return '<article class="ro-app-content-card" role="link" tabindex="0" data-app-post-url="/article.html?slug='+encodeURIComponent(p.slug||"")+'">'+img+'<div class="ro-app-content-card-body"><small>'+escApp(p.category||sectionInfo[currentType].label)+'</small><h3>'+escApp(title)+'</h3>'+ (typeof reactionMarkup==="function"?reactionMarkup(p):"")+'</div></article>';
+   return '<article class="ro-app-content-card" role="link" tabindex="0" data-app-post-url="/article.html?slug='+encodeURIComponent(p.slug||"")+'">'+img+'<div class="ro-app-content-card-body"><small>'+escApp(p.category||sectionInfo[currentType].label)+'</small><h3>'+escApp(title)+'</h3>'+ (typeof reactionMarkup==="function"?reactionMarkup(p):"")+cardActionsMarkup(p)+'</div></article>';
   }).join(""):'<div class="ro-app-loading">No published content in this section yet.</div>')+'</div>';
   if(window.lucide)window.lucide.createIcons({root:section});
  }
