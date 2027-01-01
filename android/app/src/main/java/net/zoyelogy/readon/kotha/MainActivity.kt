@@ -64,7 +64,7 @@ class MainActivity : android.app.Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = Color.rgb(14, 101, 69)
         window.navigationBarColor = Color.rgb(16, 23, 19)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -90,6 +90,12 @@ class MainActivity : android.app.Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     firstPageLoaded = true
                     hideLoading()
+                    if (url?.startsWith("https://readon.zoyelogy.net/") == true) {
+                        view?.evaluateJavascript(
+                            "(function(){if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=1.0.8';s.async=true;document.head.appendChild(s);})();",
+                            null
+                        )
+                    }
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -103,12 +109,6 @@ class MainActivity : android.app.Activity() {
                     }
                 }
             }
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(0, bars.top, 0, bars.bottom)
-            insets
         }
 
         loadingOverlay = FrameLayout(this).apply {
