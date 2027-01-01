@@ -109,7 +109,8 @@ function showGate(){gate.hidden=false;panel.hidden=true;}
 function hideGate(){gate.hidden=true;}
 function status(message,color="#b42318"){const s=gate.querySelector("#roAppAuthStatus");s.style.color=color;s.textContent=message;}
 async function refreshProfile(){
- try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;return false;}
+ try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="";return false;}
+ const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="none";
  const u=d.user;profile.hidden=false;profile.querySelector("span").textContent=u.display_name||u.email||"My Profile";
  const img=profile.querySelector("img");img.src=u.photo_url||"/Favicon.png";img.alt=u.display_name||"Profile";
  return true;
