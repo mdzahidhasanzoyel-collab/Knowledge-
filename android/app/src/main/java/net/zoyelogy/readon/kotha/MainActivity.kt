@@ -45,6 +45,7 @@ class MainActivity : android.app.Activity() {
     private var loadingAnimator: AnimatorSet? = null
     private var firstPageLoaded = false
     private var pendingDownloadId: Long = -1L
+    private var pendingInstallUri: Uri? = null
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -215,10 +216,12 @@ class MainActivity : android.app.Activity() {
 
     private fun installDownloadedApk(uri: Uri) {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(this, "Allow ReadOn to install updates, then tap the downloaded APK.", Toast.LENGTH_LONG).show()
+            pendingInstallUri = uri
+            Toast.makeText(this, "Allow ReadOn to install updates. The installer will open when you return.", Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
+        pendingInstallUri = null
         try {
             val install = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
@@ -266,6 +269,14 @@ class MainActivity : android.app.Activity() {
                 ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
             }
             if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), 100)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val uri = pendingInstallUri
+        if (uri != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+            installDownloadedApk(uri)
         }
     }
 
