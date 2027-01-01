@@ -97,22 +97,38 @@ const css=document.createElement("style");
 css.textContent=`
 html.readon-native-app,html.readon-native-app body{min-height:100%;overscroll-behavior-y:contain}
 html.readon-native-app body{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-html.readon-native-app .topbar{min-height:58px!important;padding:7px 12px!important;gap:8px!important;position:sticky!important;top:0!important;z-index:1000!important}
-html.readon-native-app .topbar .brand{gap:7px!important;font-size:17px!important}
-html.readon-native-app .topbar .brand small{font-size:9px!important}
-html.readon-native-app .topbar .head-actions{gap:6px!important}
-html.readon-native-app .topbar nav{max-height:calc(100dvh - 70px);overflow:auto}
+html.readon-native-app .topbar{min-height:60px!important;height:auto!important;padding:7px 10px!important;gap:7px!important;position:sticky!important;top:0!important;z-index:1000!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important}
+html.readon-native-app .topbar .brand{display:flex!important;align-items:center!important;gap:7px!important;flex:0 1 auto!important;min-width:0!important;max-width:34%!important;font-size:17px!important;white-space:nowrap!important;overflow:hidden!important}
+html.readon-native-app .topbar .brand>span:last-child{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:1.15!important}
+html.readon-native-app .topbar .brand small{display:none!important}
+html.readon-native-app .topbar nav{display:none!important}
+html.readon-native-app .topbar .head-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;flex:1 1 auto!important;min-width:0!important;margin-left:auto!important}
+html.readon-native-app .topbar .head-actions #readonNotificationMount,html.readon-native-app .topbar .head-actions #themeToggleBtn,html.readon-native-app .topbar .head-actions #langBtn,html.readon-native-app .topbar .head-actions .admin-link,html.readon-native-app .topbar .head-actions .menu-btn{display:none!important}
 html.readon-native-app #readonAppProfile[hidden]{display:none!important}
-html.readon-native-app #readonAppProfile{display:flex;align-items:center;gap:7px;max-width:150px;min-width:0;padding:4px 8px 4px 4px;border:1px solid #d5e3d9;border-radius:24px;background:#fff;color:#17251d;text-decoration:none;font:650 11px Inter,'Hind Siliguri',sans-serif}
-html.readon-native-app #readonAppProfile img{width:30px;height:30px;flex:0 0 30px;border-radius:50%;object-fit:cover;background:#eaf7ef}
-html.readon-native-app #readonAppProfile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.readon-native-app #readonAppMenu{width:37px;height:37px;display:grid;place-items:center;border:1px solid #d5e3d9;border-radius:11px;background:#fff;color:#0e6545;font-size:19px}
-html.readon-native-app #readonAppSettingsPanel{position:fixed;top:65px;right:10px;bottom:auto;z-index:2147483001;width:min(300px,calc(100vw - 20px));padding:15px;border:1px solid #dce8df;border-radius:16px;background:#fff;color:#17251d;box-shadow:0 12px 36px #102c1d30;font:13px Inter,'Hind Siliguri',sans-serif}
+html.readon-native-app #readonAppProfile{display:flex!important;align-items:center!important;gap:7px!important;max-width:clamp(112px,34vw,176px)!important;min-width:0!important;padding:4px 9px 4px 4px!important;border:1px solid #cfe3d5!important;border-radius:28px!important;background:linear-gradient(135deg,#fff,#f1faf4)!important;color:#17251d!important;text-decoration:none!important;font:650 11px Inter,'Hind Siliguri',sans-serif!important;box-shadow:0 3px 12px #102c1d12!important}
+html.readon-native-app #readonAppProfile .ro-profile-avatar{position:relative;display:block;flex:0 0 32px;width:32px;height:32px}
+html.readon-native-app #readonAppProfile img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eaf7ef;border:2px solid #fff;box-shadow:0 1px 5px #102c1d25}
+html.readon-native-app #readonAppProfile .ro-profile-online{position:absolute;right:-1px;bottom:0;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#16a765;box-shadow:0 0 0 2px #16a76525}
+html.readon-native-app #readonAppProfile .ro-profile-copy{display:flex;flex-direction:column;min-width:0;gap:2px;line-height:1.15}
+html.readon-native-app #readonAppProfile .ro-profile-name{display:block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
+html.readon-native-app #readonAppProfile .ro-profile-status{display:flex;align-items:center;gap:4px;color:#16845b;font-size:9px;font-weight:700;white-space:nowrap}
+html.readon-native-app #readonAppProfile[hidden]{display:none!important}
+html.readon-native-app #readonAppMenu{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid #cfe3d5;border-radius:13px;background:linear-gradient(145deg,#fff,#edf8f1);color:#0e6545;font-size:24px;line-height:1;box-shadow:0 3px 12px #102c1d12}
+html.readon-native-app #readonAppSettingsPanel{position:fixed;top:calc(60px + env(safe-area-inset-top));right:9px;bottom:auto;z-index:2147483001;width:min(330px,calc(100vw - 18px));max-height:calc(100dvh - 82px);overflow:auto;padding:14px;border:1px solid #dce8df;border-radius:18px;background:#fff;color:#17251d;box-shadow:0 16px 44px #102c1d35;font:13px Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppSettingsPanel[hidden]{display:none}
-html.readon-native-app #readonAppSettingsPanel label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-head{display:flex;align-items:center;gap:10px;padding:3px 2px 12px;border-bottom:1px solid #e5eee8}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;background:#eaf7ef}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-user{min-width:0;flex:1}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-user strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-user small{display:block;margin-top:4px;color:#16845b;font-size:10px;font-weight:700}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-links{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-links a,html.readon-native-app #readonAppSettingsPanel .ro-menu-links button{display:flex;align-items:center;gap:8px;min-height:42px;margin:0;padding:8px 10px;border:1px solid #e0ebe3;border-radius:11px;background:#f7fbf8;color:#254331;text-decoration:none;text-align:left;font:650 11px Inter,'Hind Siliguri',sans-serif}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-links i{width:16px;height:16px;color:#16845b}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-divider{height:1px;margin:10px 0;background:#e5eee8}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-setting{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px;color:inherit;font-size:12px}
 html.readon-native-app #readonAppSettingsPanel input{width:20px;height:20px;accent-color:#16845b}
-html.readon-native-app #readonAppSettingsPanel button{width:100%;min-height:40px;margin-top:5px;border:0;border-radius:10px;background:#e9f5ed;color:#0e6545;font-weight:700}
-html.readon-native-app #readonAppSettingsPanel .ro-logout{background:#fff0ed;color:#b42318}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-action{width:100%;min-height:41px;margin-top:6px;border:0;border-radius:11px;background:#e9f5ed;color:#0e6545;font-weight:750}
+html.readon-native-app #readonAppSettingsPanel .ro-menu-logout{background:#fff0ed;color:#b42318}
 html.readon-native-app #readonAppAuthGate{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 0%,#1b8058 0,#0d2d20 48%,#101713 100%);font-family:Inter,'Hind Siliguri',sans-serif}
 html.readon-native-app #readonAppAuthGate[hidden]{display:none}
 html.readon-native-app .ro-app-auth-card{width:min(420px,100%);max-height:100%;overflow:auto;padding:22px 18px;border:1px solid #ffffff20;border-radius:22px;background:#fafffb;box-shadow:0 24px 80px #0005;color:#17251d}
@@ -136,22 +152,26 @@ html.readon-native-app .readon-footer-main{gap:14px!important}
 html.readon-native-app .readon-footer-column p,html.readon-native-app .readon-footer-brand p{margin:7px 0!important}
 html.readon-native-app .readon-footer-bottom{margin-top:15px!important;padding-top:12px!important;gap:7px!important}
 html.readon-native-app main>.section,html.readon-native-app main>.writers-section,html.readon-native-app main>.services-section{padding-top:25px!important;padding-bottom:25px!important}
-html.readon-native-app[data-theme="dark"] #readonAppProfile,html.readon-native-app[data-theme="dark"] #readonAppMenu{background:#14231a;color:#edf5ef;border-color:#385744}
+html.readon-native-app[data-theme="dark"] #readonAppProfile,html.readon-native-app[data-theme="dark"] #readonAppMenu{background:#14231a!important;color:#edf5ef!important;border-color:#385744!important}
 html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel{background:#14231a;color:#edf5ef;border-color:#385744}
-html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel button{background:#1d5037;color:#d9f8e5}
+html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-links a,html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-links button{background:#1a3023;color:#e2f1e6;border-color:#345441}
+html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-divider{background:#345441}
+html.readon-native-app[data-theme="dark"] #readonAppSettingsPanel .ro-menu-action{background:#1d5037;color:#d9f8e5}
 html.readon-native-app[data-theme="dark"] .post-card,html.readon-native-app[data-theme="dark"] .post-content,html.readon-native-app[data-theme="dark"] .reader-section,html.readon-native-app[data-theme="dark"] .article-wrap,html.readon-native-app[data-theme="dark"] .article-body,html.readon-native-app[data-theme="dark"] .profile-card,html.readon-native-app[data-theme="dark"] .registration-dialog{background:#14231a!important;color:#edf5ef!important;border-color:#345441!important}
 html.readon-native-app[data-theme="dark"] .post-card-title,html.readon-native-app[data-theme="dark"] .post-content h3,html.readon-native-app[data-theme="dark"] .article-wrap h1,html.readon-native-app[data-theme="dark"] .article-wrap h2,html.readon-native-app[data-theme="dark"] .article-wrap strong{color:#f0f7f2!important}
 html.readon-native-app[data-theme="dark"] .post-content p,html.readon-native-app[data-theme="dark"] .post-meta,html.readon-native-app[data-theme="dark"] .article-wrap p,html.readon-native-app[data-theme="dark"] .article-meta,html.readon-native-app[data-theme="dark"] .article-body{color:#d0ddd4!important}
 html.readon-native-app[data-theme="dark"] .post-image,html.readon-native-app[data-theme="dark"] .empty-state{background:#1a3023!important}
 html.readon-native-app[data-theme="dark"] .read-more,html.readon-native-app[data-theme="dark"] .article-back,html.readon-native-app[data-theme="dark"] .article-share-button{background:#1d5037!important;color:#d9f8e5!important;border-color:#45634f!important}
 @media(max-width:600px){
- html.readon-native-app .topbar{min-height:54px!important;padding:6px 9px!important}
- html.readon-native-app .topbar .brand small{display:none!important}
+ html.readon-native-app .topbar{min-height:56px!important;padding:6px 8px!important}
+ html.readon-native-app .topbar .brand{max-width:30%!important;font-size:15px!important}
  html.readon-native-app .topbar .brand-mark{width:29px!important;height:29px!important;min-width:29px!important}
  html.readon-native-app .topbar .head-actions{gap:5px!important}
- html.readon-native-app .topbar .head-actions #langBtn,html.readon-native-app .topbar .head-actions .admin-link{display:none!important}
- html.readon-native-app #readonAppProfile{max-width:116px;padding-right:6px}
- html.readon-native-app #readonAppProfile img{width:28px;height:28px;flex-basis:28px}
+ html.readon-native-app #readonAppProfile{max-width:clamp(108px,36vw,154px)!important;padding-right:6px!important}
+ html.readon-native-app #readonAppProfile .ro-profile-avatar,html.readon-native-app #readonAppProfile img{width:29px;height:29px;flex-basis:29px}
+ html.readon-native-app #readonAppProfile .ro-profile-name{max-width:85px}
+ html.readon-native-app #readonAppMenu{width:37px;height:37px;flex-basis:37px}
+ html.readon-native-app #readonAppSettingsPanel{top:calc(56px + env(safe-area-inset-top));}
  html.readon-native-app .readon-footer-main{grid-template-columns:1fr 1fr!important}
  html.readon-native-app .readon-footer-brand{grid-column:1/-1}
  html.readon-native-app .readon-footer-bottom{display:flex;flex-direction:column;text-align:center}
@@ -164,19 +184,21 @@ const settings=document.createElement("button");
 settings.id="readonAppMenu";settings.type="button";settings.textContent="⋮";settings.setAttribute("aria-label","App menu");
 const panel=document.createElement("section");
 panel.id="readonAppSettingsPanel";panel.hidden=true;
-panel.innerHTML='<strong>ReadOn App Menu</strong><label><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" type="button">Account Login</button><button id="readonAppLogout" class="ro-logout" type="button">Logout</button>';
+panel.innerHTML='<div class="ro-menu-head"><img class="ro-menu-avatar" src="/Favicon.png" alt="ReadOn profile"><div class="ro-menu-user"><strong id="roMenuName">ReadOn Guest</strong><small id="roMenuStatus">● Guest mode</small></div></div><div class="ro-menu-links"><a href="/"><i data-lucide="house"></i><span>Home</span></a><a href="/#readonAppSections"><i data-lucide="book-open"></i><span>Explore</span></a><a href="/news.html"><i data-lucide="newspaper"></i><span>News Portal</span></a><a href="/kotha"><i data-lucide="messages-square"></i><span>Kotha Chat</span></a><a href="/profile.html" id="roMenuProfileLink"><i data-lucide="user-round"></i><span>My Profile</span></a><button id="roMenuLanguage" type="button"><i data-lucide="languages"></i><span>Language</span></button><button id="roMenuTheme" type="button"><i data-lucide="moon"></i><span>Appearance</span></button></div><div class="ro-menu-divider"></div><label class="ro-menu-setting"><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" class="ro-menu-action" type="button">Account Login</button><button id="readonAppLogout" class="ro-menu-action ro-menu-logout" type="button" hidden>Logout</button>';
 const headActions=document.querySelector(".topbar .head-actions");
 if(headActions){headActions.append(settings);headActions.append(panel);}
 else document.body.append(settings,panel);
 const profile=document.createElement("a");
-profile.id="readonAppProfile";profile.href="/profile.html";profile.innerHTML='<img alt="Profile"><span>My Profile</span>';
+profile.id="readonAppProfile";profile.href="/profile.html";profile.setAttribute("aria-label","My profile and active status");profile.innerHTML='<span class="ro-profile-avatar"><img alt="Profile"><i class="ro-profile-online" aria-label="Active"></i></span><span class="ro-profile-copy"><strong class="ro-profile-name">My Profile</strong><small class="ro-profile-status"><i data-lucide="circle-dot"></i> Active</small></span>';
 if(headActions)headActions.insertBefore(profile,settings);
 const soundKey="readon_app_click_sound";
 const soundOn=()=>localStorage.getItem(soundKey)!=="off";
 panel.querySelector("#readonAppSoundToggle").checked=soundOn();
-settings.addEventListener("click",()=>{panel.hidden=!panel.hidden;});
+settings.addEventListener("click",()=>{panel.hidden=!panel.hidden;if(!panel.hidden&&window.lucide)window.lucide.createIcons({root:panel});});
 document.addEventListener("click",e=>{if(!panel.hidden&&!panel.contains(e.target)&&e.target!==settings)panel.hidden=true;});
 panel.querySelector("#readonAppSoundToggle").addEventListener("change",e=>localStorage.setItem(soundKey,e.target.checked?"on":"off"));
+panel.querySelector("#roMenuLanguage").addEventListener("click",()=>{const b=document.getElementById("langBtn");if(b)b.click();panel.hidden=true;});
+panel.querySelector("#roMenuTheme").addEventListener("click",()=>{const b=document.getElementById("themeToggleBtn");if(b)b.click();panel.hidden=true;});
 panel.querySelector("#readonAppSignInAgain").addEventListener("click",()=>{panel.hidden=true;showGate();});
 panel.querySelector("#readonAppLogout").addEventListener("click",async()=>{
  const b=panel.querySelector("#readonAppLogout");b.disabled=true;b.textContent="Logout হচ্ছে...";
@@ -198,12 +220,15 @@ function showGate(){gate.hidden=false;panel.hidden=true;}
 function hideGate(){gate.hidden=true;}
 function status(message,color="#b42318"){const s=gate.querySelector("#roAppAuthStatus");s.style.color=color;s.textContent=message;}
 async function refreshProfile(){
- try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="";return false;}
+ try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(!d.user){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector(".ro-menu-avatar").src="/Favicon.png";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="";return false;}
  const register=document.getElementById("showRegistrationBtn");if(register)register.style.display="none";
- const u=d.user;profile.hidden=false;profile.querySelector("span").textContent=u.display_name||u.email||"My Profile";
- const img=profile.querySelector("img");img.src=u.photo_url||"/Favicon.png";img.alt=u.display_name||"Profile";
- return true;
- }catch(_){profile.hidden=true;return false;}
+ const u=d.user,name=u.display_name||u.name||u.email||"ReadOn User",photo=u.photo_url||u.avatar_url||"/Favicon.png";
+ profile.hidden=false;profile.querySelector(".ro-profile-name").textContent=name;
+ const img=profile.querySelector("img");img.src=photo;img.alt=name;
+ panel.querySelector("#roMenuName").textContent=name;panel.querySelector("#roMenuStatus").textContent="● Active now";
+ panel.querySelector(".ro-menu-avatar").src=photo;panel.querySelector("#readonAppSignInAgain").hidden=true;panel.querySelector("#readonAppLogout").hidden=false;
+ if(window.lucide)window.lucide.createIcons({root:profile});return true;
+ }catch(_){profile.hidden=true;panel.querySelector("#roMenuName").textContent="ReadOn Guest";panel.querySelector("#roMenuStatus").textContent="● Guest mode";panel.querySelector("#readonAppSignInAgain").hidden=false;panel.querySelector("#readonAppLogout").hidden=true;return false;}
 }
 async function checkSession(){try{const r=await fetch("/api/me",{credentials:"include",cache:"no-store"});const d=await r.json();if(d.user){hideGate();await refreshProfile();return true;}profile.hidden=true;showGate();return false;}catch(_){showGate();return false;}}
 gate.querySelector("#roAppLoginForm").addEventListener("submit",async e=>{
