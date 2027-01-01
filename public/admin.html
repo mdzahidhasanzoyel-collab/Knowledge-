@@ -156,6 +156,7 @@
     <nav class="sidebar-nav" aria-label="Admin navigation">
       <button class="nav active" data-page="dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
       <button class="nav" data-page="posts"><i data-lucide="files"></i><span>All Posts</span></button>
+      <button class="nav" data-page="news"><i data-lucide="newspaper"></i><span>News Portal</span></button>
       <button class="nav" data-page="editor"><i data-lucide="square-pen"></i><span>Write Article</span></button>
       <button class="nav" data-page="profile"><i data-lucide="user-round-cog"></i><span>My Writer Profile</span></button>
       <button class="nav" data-page="hero"><i data-lucide="images"></i><span>Hero Image Slider</span></button>
@@ -215,6 +216,28 @@
         <div id="allPosts"></div>
       </div>
     </section>
+    <section id="newsPage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>News Portal Management</h2>
+          <button class="btn" type="button" id="newsCreateBtn">+ Publish News</button>
+        </div>
+        <p class="muted">News-এর Category তৈরি ও প্রকাশিত News পরিচালনা করুন।</p>
+        <div id="newsPostsList"><p class="muted">News loading...</p></div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="panel-head"><h2>News Categories</h2></div>
+        <form id="newsCategoryForm" class="editor-form">
+          <label for="newsCategoryName">নতুন News Category</label>
+          <div class="two">
+            <input id="newsCategoryName" maxlength="80" placeholder="যেমন: জাতীয়, আন্তর্জাতিক, প্রযুক্তি" required>
+            <button class="btn" type="submit">+ Add News Category</button>
+          </div>
+          <div id="newsCategoryMsg" class="msg" aria-live="polite"></div>
+        </form>
+        <div id="newsCategoryList"></div>
+      </div>
+    </section>
 
     <!-- ARTICLE EDITOR -->
     <section id="editorPage" class="page hidden">
@@ -241,12 +264,15 @@
               <input id="slug" placeholder="my-article">
             </div>
             <div>
+              <label for="postType">Content Section</label>
+              <select id="postType">
+                <option value="article">Article</option>
+                <option value="news">News Portal</option>
+                <option value="post">Post</option>
+                <option value="job">Job</option>
+              </select>
               <label for="category">Category</label>
-              <input id="category" value="সাধারণ">
-              <label class="news-visibility-option" for="showInNews">
-                <input id="showInNews" type="checkbox">
-                <span>Show in News Portal</span>
-              </label>
+              <input id="category" value="সাধারণ" list="contentCategoryOptions"><datalist id="contentCategoryOptions"></datalist>
             </div>
           </div>
 
