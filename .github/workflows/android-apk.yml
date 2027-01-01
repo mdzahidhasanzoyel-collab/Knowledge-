@@ -22,6 +22,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Use official ReadOn website logo
+        run: |
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o android/app/src/main/res/drawable-nodpi/readon_logo.png
       - name: Build debug APK
         working-directory: android
         run: gradle :app:assembleDebug
