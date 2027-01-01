@@ -1026,6 +1026,17 @@ async function handleApi(req, env, url, ctx) {
       return json({ ok:true, message:{id:messageId,sender_id:member.id,message} },201);
     }
 
+    if (path === "/api/community-chat/call-history" && (method === "GET" || method === "POST")) {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS community_call_history (call_id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL,caller_id TEXT NOT NULL,receiver_id TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'audio',status TEXT NOT NULL DEFAULT 'ringing',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if(method==="GET"){const cid=String(url.searchParams.get("conversation_id")||"");if(!cid||!await isMember(cid))return json({error:"এই Chat আপনার জন্য নয়।"},403);const rows=await env.DB.prepare("SELECT call_id,caller_id,receiver_id,kind,status,created_at FROM community_call_history WHERE conversation_id=? ORDER BY created_at DESC LIMIT 40").bind(cid).all();return json({calls:rows.results||[]});}
+      const data=await body(req),cid=String(data.conversation_id||""),callId=String(data.call_id||"").slice(0,120),action=String(data.action||""),kind=data.kind==="video"?"video":"audio";
+      if(!cid||!callId||!await isMember(cid))return json({error:"Call history request অনুমোদিত নয়।"},403);
+      const c=await env.DB.prepare("SELECT user_one,user_two FROM community_conversations WHERE id=?").bind(cid).first(),other=c.user_one===member.id?c.user_two:c.user_one;
+      if(action==="start")await env.DB.prepare("INSERT OR IGNORE INTO community_call_history (call_id,conversation_id,caller_id,receiver_id,kind,status) VALUES (?,?,?,?,?,'ringing')").bind(callId,cid,member.id,other,kind).run();
+      else{const status=action==="answer"?"answered":action==="rejected"?"rejected":action==="missed"?"missed":"ended";await env.DB.prepare("UPDATE community_call_history SET status=?,updated_at=CURRENT_TIMESTAMP WHERE call_id=? AND conversation_id=?").bind(status,callId,cid).run();}
+      return json({ok:true});
+    }
+
     if (path === "/api/community-chat/signals" && (method === "GET" || method === "POST")) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS community_signals (id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT NOT NULL,sender_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       const data = method === "POST" ? await body(req) : {};
