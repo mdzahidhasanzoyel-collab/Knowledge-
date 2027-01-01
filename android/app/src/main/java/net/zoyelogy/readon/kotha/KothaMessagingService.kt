@@ -18,10 +18,10 @@ class KothaMessagingService : FirebaseMessagingService() {
         val title = data["title"] ?: message.notification?.title ?: "ReadOn"
         val body = data["body"] ?: message.notification?.body ?: "আপনার নতুন নোটিফিকেশন এসেছে।"
         val isCall = data["type"] == "chat_call"
-        showNotification(title, body, isCall)
+        showNotification(title, body, isCall, message.messageId)
     }
 
-    private fun showNotification(title: String, body: String, isCall: Boolean) {
+    private fun showNotification(title: String, body: String, isCall: Boolean, messageId: String?) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = if (isCall) "readon_calls_v2" else "readon_messages_v2"
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -67,7 +67,7 @@ class KothaMessagingService : FirebaseMessagingService() {
             .setVibrate(vibration)
             .setSound(sound)
             .build()
-        val notificationId = message.messageId?.hashCode() ?: System.currentTimeMillis().toInt()
+        val notificationId = messageId?.hashCode() ?: System.currentTimeMillis().toInt()
         manager.notify(notificationId, notification)
     }
 }
