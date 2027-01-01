@@ -117,7 +117,9 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   if (event.action === "dismiss") return;
 
-  const targetUrl = safeNotificationUrl(event.notification.data?.url);\n  // Answer opens Kotha directly; the active page then joins the still-live WebRTC offer.\n  if (event.action && event.action !== "answer" && event.action !== "open") return;
+  const targetUrl = safeNotificationUrl(event.notification.data?.url);
+  // Answer opens Kotha directly; the active page then joins the still-live WebRTC offer.
+  if (event.action && event.action !== "answer" && event.action !== "open") return;
 
   event.waitUntil(
     self.clients.matchAll({
