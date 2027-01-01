@@ -16,3 +16,19 @@
 .ro-chat-friendbtn.secondary{background:#e9eeea;color:#28352c}
 .ro-chat-requestactions{display:flex;gap:4px;flex:0 0 auto}
 @media(max-width:420px){.ro-chat-friendbtn{max-width:90px;padding:7px 6px;font-size:9px}.ro-chat-tabs button{font-size:10px;padding:8px 4px}}
+
+/* Dedicated two-way call controls */
+#readonLiveChat .ro-chat-callui{padding:14px;background:#101713;color:#f2fff5;display:grid;gap:12px}
+#readonLiveChat .ro-chat-callui[hidden]{display:none}
+#readonLiveChat .ro-chat-callperson{display:flex;align-items:center;gap:10px}
+#readonLiveChat .ro-chat-call-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#16845b;color:#fff;font-size:18px;font-weight:700}
+#readonLiveChat .ro-chat-callperson b,#readonLiveChat .ro-chat-callperson small{display:block}
+#readonLiveChat .ro-chat-callperson small{margin-top:3px;color:#a7c5af;font-size:11px}
+#readonLiveChat .ro-chat-callcontrols{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#readonLiveChat .ro-chat-callcontrols button{min-height:39px;padding:8px 11px;border:1px solid #45634d;border-radius:20px;background:#203629;color:#f2fff5;font:600 11px Inter,"Hind Siliguri",sans-serif;cursor:pointer}
+#readonLiveChat .ro-chat-callcontrols button[aria-pressed="false"]{background:#4a3320;border-color:#986b3b}
+#readonLiveChat .ro-chat-callcontrols button.danger{background:#c92f3b;border-color:#c92f3b;color:#fff}
+#readonLiveChat .ro-chat-record-note{color:#b6cbbb;font-size:10px;line-height:1.5;text-align:center}
+#readonLiveChat .ro-chat-videos{grid-template-columns:1fr 1fr}
+#readonLiveChat .ro-chat-videos video{max-height:220px}
+#readonLiveChat #roChatRemoteAudio{display:none}
