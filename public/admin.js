@@ -1731,12 +1731,13 @@ async function savePost(status) {
         : "Draft সংরক্ষিত হয়েছে। Publish করার অনুমতি আপনার নেই।"
     );
 
+    const savedType = p.post_type || "article";
     resetForm();
     await loadPosts();
 
     if (has("dashboard_view")) loadDashboard();
 
-    go("posts");
+    go(savedType === "news" ? "news" : "posts");
   } catch (e) {
     msg("#editorMsg", e.message);
   }
