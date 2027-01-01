@@ -854,12 +854,25 @@ async function handleApi(req, env, url) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS community_signals (id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT NOT NULL,sender_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       const data = method === "POST" ? await body(req) : {};
       const id = String(method === "GET" ? url.searchParams.get("conversation_id") || "" : data.conversation_id || "");
-      if (!await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" },403);
       if (method === "GET") {
         const after = Math.max(0,Number(url.searchParams.get("after")||0));
-        const rows = await env.DB.prepare("SELECT id,sender_id,type,payload FROM community_signals WHERE conversation_id=? AND id>? AND sender_id!=? ORDER BY id LIMIT 100").bind(id,after,member.id).all();
+        if (id && !await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" },403);
+        const rows = id
+          ? await env.DB.prepare("SELECT id,conversation_id,sender_id,type,payload FROM community_signals WHERE conversation_id=? AND id>? AND sender_id!=? ORDER BY id LIMIT 100").bind(id,after,member.id).all()
+          : await env.DB.prepare(`
+              SELECT s.id,s.conversation_id,s.sender_id,s.type,s.payload,
+                CASE WHEN c.user_one=? THEN u2.id ELSE u1.id END AS peer_id,
+                CASE WHEN c.user_one=? THEN COALESCE(u2.display_name,u2.email) ELSE COALESCE(u1.display_name,u1.email) END AS peer_name,
+                CASE WHEN c.user_one=? THEN u2.photo_url ELSE u1.photo_url END AS peer_photo
+              FROM community_signals s
+              JOIN community_conversations c ON c.id=s.conversation_id
+              JOIN users u1 ON u1.id=c.user_one JOIN users u2 ON u2.id=c.user_two
+              WHERE (c.user_one=? OR c.user_two=?) AND s.id>? AND s.sender_id!=?
+              ORDER BY s.id LIMIT 100
+            `).bind(member.id,member.id,member.id,member.id,member.id,after,member.id).all();
         return json({signals:(rows.results||[]).map(x=>({...x,payload:JSON.parse(x.payload||"{}")}))});
       }
+      if (!await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" },403);
       const type=String(data.type||"");
       if (!["offer","answer","ice","hangup"].includes(type)) return json({error:"Invalid call signal"},400);
       const payload=JSON.stringify(data.payload||{});
