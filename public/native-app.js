@@ -5,6 +5,15 @@ window.__READON_NATIVE_APP__=true;
 document.documentElement.classList.add("readon-native-app");
 if(!localStorage.getItem("readon_app_language")){localStorage.setItem("readon_app_language","en");localStorage.setItem("knowledge_lang","en");}
 else localStorage.setItem("knowledge_lang",localStorage.getItem("readon_app_language"));
+document.documentElement.lang="en";
+const applyAppEnglish=()=>{
+ document.querySelectorAll("[data-en]").forEach(el=>{
+  if(el.children.length===0){el.textContent=el.getAttribute("data-en");return;}
+  el.childNodes.forEach(node=>{if(node.nodeType===3&&node.textContent.trim())node.textContent=el.getAttribute("data-en");});
+ });
+ document.querySelectorAll(".header-search input,#searchInput").forEach(el=>{el.placeholder="Search ReadOn";el.setAttribute("aria-label","Search ReadOn");});
+};
+applyAppEnglish();
 const guestModeKey="readon_app_guest_mode";
 const isGuestMode=()=>localStorage.getItem(guestModeKey)==="on";
 const setGuestMode=enabled=>{localStorage.setItem(guestModeKey,enabled?"on":"off");document.documentElement.classList.toggle("ro-app-guest",!!enabled);};
