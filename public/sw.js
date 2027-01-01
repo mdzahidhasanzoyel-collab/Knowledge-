@@ -64,10 +64,15 @@ self.addEventListener("push", event => {
     renotify: true,
     requireInteraction: (notification.type || data.type) === "chat_call",
     vibrate: (notification.type || data.type) === "chat_call" ? [500, 180, 500, 180, 700, 180, 700] : [180, 80, 180],
-    actions: [
-      { action: "open", title: (notification.type || data.type) === "chat_call" ? "কল ধরুন" : "ReadOn খুলুন" },
-      { action: "dismiss", title: "বন্ধ করুন" }
-    ]
+    actions: (notification.type || data.type) === "chat_call"
+      ? [
+          { action: "answer", title: "কল ধরুন" },
+          { action: "dismiss", title: "বন্ধ করুন" }
+        ]
+      : [
+          { action: "open", title: "ReadOn খুলুন" },
+          { action: "dismiss", title: "বন্ধ করুন" }
+        ]
     // No custom sound API exists for web notifications; Android/Chrome controls sound.
   };
 
@@ -112,7 +117,7 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   if (event.action === "dismiss") return;
 
-  const targetUrl = safeNotificationUrl(event.notification.data?.url);
+  const targetUrl = safeNotificationUrl(event.notification.data?.url);\n  // Answer opens Kotha directly; the active page then joins the still-live WebRTC offer.\n  if (event.action && event.action !== "answer" && event.action !== "open") return;
 
   event.waitUntil(
     self.clients.matchAll({

@@ -17,8 +17,8 @@ async function enhanceHtmlResponse(response) {
 
   let html = await response.text();
   html = html
-    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.3$2')
-    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.3$2');
+    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.4$2')
+    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.4$2');
   const headAssets = [
     ['stylesheet', '<link rel="stylesheet" href="/theme.css">', /<link\b[^>]*href=["']\/theme\.css(?:\?[^"']*)?["']/i],
     ['theme-script', '<script src="/theme.js" defer></script>', /<script\b[^>]*src=["']\/theme\.js(?:\?[^"']*)?["']/i],
@@ -33,7 +33,7 @@ async function enhanceHtmlResponse(response) {
   const bodyAssets = [
     ['translator', '<script src="/translate.js" defer></script>', /<script\b[^>]*src=["']\/translate\.js(?:\?[^"']*)?["']/i],
     ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i],
-    ['app-update', '<script src="/app-update.js?v=20270101.3" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
+    ['app-update', '<script src="/app-update.js?v=20270101.4" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
     ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i]
   ];
   if (html.includes('src="/admin.js"')) bodyAssets.pop();
@@ -974,7 +974,7 @@ async function handleApi(req, env, url, ctx) {
           type: "chat_message",
           title: "ReadOn-এ নতুন মেসেজ",
           body: senderName + ": " + message.slice(0, 180),
-          url: "/?openChat=1&peer=" + encodeURIComponent(member.id),
+          url: "/kotha?openChat=1&peer=" + encodeURIComponent(member.id),
           tag: "readon-message-" + messageId
         }));
       }
@@ -989,7 +989,7 @@ async function handleApi(req, env, url, ctx) {
         const after = Math.max(0,Number(url.searchParams.get("after")||0));
         if (id && !await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" },403);
         const rows = id
-          ? await env.DB.prepare("SELECT id,conversation_id,sender_id,type,payload FROM community_signals WHERE conversation_id=? AND id>? AND sender_id!=? ORDER BY id LIMIT 100").bind(id,after,member.id).all()
+          ? await env.DB.prepare("SELECT id,conversation_id,sender_id,type,payload FROM community_signals WHERE conversation_id=? AND id>? AND sender_id!=? AND (type != 'offer' OR created_at >= datetime('now','-90 seconds')) ORDER BY id LIMIT 100").bind(id,after,member.id).all()
           : await env.DB.prepare(`
               SELECT s.id,s.conversation_id,s.sender_id,s.type,s.payload,
                 CASE WHEN c.user_one=? THEN u2.id ELSE u1.id END AS peer_id,
@@ -998,7 +998,7 @@ async function handleApi(req, env, url, ctx) {
               FROM community_signals s
               JOIN community_conversations c ON c.id=s.conversation_id
               JOIN users u1 ON u1.id=c.user_one JOIN users u2 ON u2.id=c.user_two
-              WHERE (c.user_one=? OR c.user_two=?) AND s.id>? AND s.sender_id!=?
+              WHERE (c.user_one=? OR c.user_two=?) AND s.id>? AND s.sender_id!=? AND (s.type != 'offer' OR s.created_at >= datetime('now','-90 seconds'))
               ORDER BY s.id LIMIT 100
             `).bind(member.id,member.id,member.id,member.id,member.id,after,member.id).all();
         return json({signals:(rows.results||[]).map(x=>({...x,payload:JSON.parse(x.payload||"{}")}))});
