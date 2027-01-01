@@ -585,3 +585,15 @@ html[data-theme="dark"] .hero-slider::before,html[data-theme="dark"] .post-image
 .readon-chat-form>small.error{color:#b42318}
 @media(max-width:540px){.readon-chat-widget{right:12px;bottom:max(12px,env(safe-area-inset-bottom))}.readon-chat-launcher{padding:12px 15px}.readon-chat-panel{right:0;bottom:58px;width:min(360px,calc(100vw - 24px));height:min(560px,calc(100dvh - 92px));border-radius:16px}}
 @media(prefers-reduced-motion:reduce){.readon-chat-panel{transition:none}}
+
+
+/* ReadOn clickable content cards and consistent reaction icon system */
+.post-card-clickable{cursor:pointer;outline-offset:3px}
+.post-card-clickable:focus-visible{outline:2px solid #16845b}
+.readon-reaction{display:inline-flex;align-items:center;justify-content:center}
+.readon-reaction svg{width:20px;height:20px;stroke-width:2;stroke:currentColor;fill:none}
+.readon-reaction[data-reaction="love"] svg{stroke:#d94b68}
+.readon-reaction[data-reaction="angry"] svg{stroke:#dc694d}
+.readon-reaction[data-reaction="smile"] svg{stroke:#c48b25}
+.readon-reaction[data-reaction="confusion"] svg{stroke:#6d7fbc}
+.readon-reaction[data-reaction="dua"] svg{stroke:#16845b}
