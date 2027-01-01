@@ -1669,6 +1669,49 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     }
   }
 
+  // Google registration: verified identity, selected account type, pending Main Admin approval.
+  if (path === "/api/auth/google/register" && method === "POST") {
+    await ensureAccountTypeSchema(env);
+    const data = await body(req);
+    const credential = String(data.credential || "").trim();
+    const accountType = String(data.account_type || "").trim().toLowerCase();
+    const fullName = String(data.full_name || "").trim();
+    const fatherName = String(data.father_name || "").trim();
+    const address = String(data.address || "").trim();
+    const phone = String(data.phone || "").trim();
+    if (!credential || credential.length > 10000) return json({ error: "Google credential পাওয়া যায়নি।" }, 400);
+    if (!["reader", "writer", "other"].includes(accountType)) return json({ error: "সঠিক Account Type নির্বাচন করুন।" }, 400);
+    if (!fullName || fullName.length > 100 || !fatherName || fatherName.length > 100 || !address || address.length > 500 || phone.length < 8 || phone.length > 25) {
+      return json({ error: "নাম, পিতার নাম, ঠিকানা ও সঠিক মোবাইল নম্বর দিন।" }, 400);
+    }
+    let claims;
+    try {
+      const verifyResponse = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+      if (!verifyResponse.ok) return json({ error: "Google account যাচাই করা যায়নি।" }, 401);
+      claims = await verifyResponse.json();
+    } catch (error) {
+      console.error("GOOGLE REGISTRATION VERIFY ERROR", String(error));
+      return json({ error: "Google verification service এখন পাওয়া যাচ্ছে না।" }, 503);
+    }
+    const validIssuer = claims.iss === "accounts.google.com" || claims.iss === "https://accounts.google.com";
+    const validAudience = claims.aud === "953658301028-83d9utv592n0ut2pbq665ead970igfch.apps.googleusercontent.com";
+    const validExpiry = Number(claims.exp || 0) * 1000 > Date.now();
+    const verifiedEmail = claims.email_verified === true || claims.email_verified === "true";
+    const email = String(claims.email || "").trim().toLowerCase();
+    if (!validIssuer || !validAudience || !validExpiry || !verifiedEmail || !email || !claims.sub) return json({ error: "Google account verification সঠিক হয়নি।" }, 401);
+    const existingUser = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ?").bind(email).first();
+    if (existingUser) return json({ error: "এই Google email দিয়ে আগে থেকেই ReadOn account আছে। Login করুন।" }, 409);
+    const existingRequest = await env.DB.prepare("SELECT id,status FROM registration_requests WHERE lower(email) = ? ORDER BY created_at DESC LIMIT 1").bind(email).first();
+    if (existingRequest?.status === "pending") return json({ error: "আপনার Registration Request আগেই জমা হয়েছে। Admin-এর সিদ্ধান্তের জন্য অপেক্ষা করুন।" }, 409);
+    const id = randomId();
+    const unusablePasswordHash = await passwordHash(randomId() + randomId(), randomId());
+    await env.DB.prepare(`
+      INSERT INTO registration_requests (id,full_name,father_name,address,email,phone,password_hash,account_type,status)
+      VALUES (?,?,?,?,?,?,?,?,'pending')
+    `).bind(id,fullName,fatherName,address,email,phone,unusablePasswordHash,accountType).run();
+    return json({ ok:true, id, status:"pending", account_type:accountType, message:"আপনার Google Registration Request জমা হয়েছে। Main Admin অনুমোদনের পর Login করতে পারবেন।" },201);
+  }
+
   // Google Sign-In for existing ReadOn accounts.
   if (path === "/api/auth/google" && method === "POST") {
     const data = await body(req);
