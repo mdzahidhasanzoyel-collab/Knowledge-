@@ -1,4 +1,4 @@
-import { handleExtendedApi, createNotification } from "./index2.js";
+import { handleExtendedApi, createNotification, sendUserPush } from "./index2.js";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -747,7 +747,7 @@ function cleanDemo(demo) {
   };
 }
 
-async function handleApi(req, env, url) {
+async function handleApi(req, env, url, ctx) {
   const extendedResponse = await handleExtendedApi(req, env, url);
   if (extendedResponse) return extendedResponse;
 
@@ -847,6 +847,18 @@ async function handleApi(req, env, url) {
         env.DB.prepare("INSERT INTO community_messages (id,conversation_id,sender_id,message) VALUES (?,?,?,?)").bind(messageId,id,member.id,message),
         env.DB.prepare("UPDATE community_conversations SET last_message=?,last_message_at=CURRENT_TIMESTAMP WHERE id=?").bind(message.slice(0,300),id)
       ]);
+      const conversation = await env.DB.prepare("SELECT user_one,user_two FROM community_conversations WHERE id=?").bind(id).first();
+      const recipientId = conversation?.user_one === member.id ? conversation?.user_two : conversation?.user_one;
+      const senderName = String(member.display_name || member.email || "ReadOn Member");
+      if (recipientId && ctx?.waitUntil) {
+        ctx.waitUntil(sendUserPush(env, recipientId, {
+          type: "chat_message",
+          title: "ReadOn-এ নতুন মেসেজ",
+          body: senderName + ": " + message.slice(0, 180),
+          url: "/?openChat=1&peer=" + encodeURIComponent(member.id),
+          tag: "readon-message-" + messageId
+        }));
+      }
       return json({ ok:true, message:{id:messageId,sender_id:member.id,message} },201);
     }
 
@@ -878,6 +890,21 @@ async function handleApi(req, env, url) {
       const payload=JSON.stringify(data.payload||{});
       if(payload.length>120000)return json({error:"Call signal too large"},413);
       const result=await env.DB.prepare("INSERT INTO community_signals (conversation_id,sender_id,type,payload) VALUES (?,?,?,?)").bind(id,member.id,type,payload).run();
+       if (type === "offer" && ctx?.waitUntil) {
+         const conversation = await env.DB.prepare("SELECT user_one,user_two FROM community_conversations WHERE id=?").bind(id).first();
+         const recipientId = conversation?.user_one === member.id ? conversation?.user_two : conversation?.user_one;
+         const callKind = data.payload?.kind === "video" ? "ভিডিও" : "অডিও";
+         const callerName = String(member.display_name || member.email || "ReadOn Member");
+         if (recipientId) {
+           ctx.waitUntil(sendUserPush(env, recipientId, {
+             type: "chat_call",
+             title: "ReadOn-এ " + callKind + " কল আসছে",
+             body: callerName + " আপনাকে " + callKind + " কল করছেন।",
+             url: "/?openChat=1&peer=" + encodeURIComponent(member.id),
+             tag: "readon-call-" + id + "-" + (result.meta?.last_row_id || Date.now())
+           }));
+         }
+       }
       return json({ok:true,id:result.meta?.last_row_id||0},201);
     }
   }
@@ -3309,7 +3336,7 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         await ensureAccountTypeSchema(env);
-        return await handleApi(req, env, url);
+        return await handleApi(req, env, url, ctx);
       } catch (error) {
         console.error("API ERROR", {
           path: url.pathname,
