@@ -2049,7 +2049,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     return json({ ok:true,id,status:'pending',message:'আপনার লেখা Main Admin-এর অনুমোদনের জন্য জমা হয়েছে।' },201);
   }
 
-  const userSubmissionReview = path.match(/^\\/api\\/user-submissions\\/([^/]+)\\/(approve|reject)$/);
+  const userSubmissionReview = path.match(/^\/api\/user-submissions\/([^/]+)\/(approve|reject)$/);
   if (userSubmissionReview && method === "POST") {
     if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin জমা দেওয়া কনটেন্ট অনুমোদন করতে পারবেন।");
     await env.DB.prepare(`
@@ -2072,9 +2072,9 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       await env.DB.prepare("UPDATE user_submissions SET status='rejected',admin_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,id).run();
       return json({ ok:true,status:'rejected' });
     }
-    const slug = (item.title.toLowerCase().trim().replace(/[^\\p{L}\\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || randomId().slice(0,8)) + '-' + randomId().slice(0,5);
+    const slug = (item.title.toLowerCase().trim().replace(/[^\p{L}\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || randomId().slice(0,8)) + '-' + randomId().slice(0,5);
     const postId = randomId();
-    await env.DB.prepare(`INSERT INTO posts (id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,author_name,category,tags,status,author_id,is_news,post_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    await env.DB.prepare(`INSERT INTO posts (id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,author_name,category,tags,status,author_id,is_news,post_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(postId,item.title,'',slug,'','',item.body,item.body,item.image,item.user_id,item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
     await env.DB.prepare("UPDATE user_submissions SET status='approved',admin_note=?,post_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,postId,id).run();
     await createNotification(env,{eventKey:'user-submission:'+id,type:item.content_type==='news'?'news':'article',title:'নতুন কনটেন্ট প্রকাশিত হয়েছে',message:item.title,url:'/article.html?slug='+encodeURIComponent(slug)});
