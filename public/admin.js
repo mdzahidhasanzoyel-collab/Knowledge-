@@ -948,6 +948,7 @@ const pageTitles = {
   profile: "My Writer Profile",
   services: "Our Services",
   "registration-requests": "Registration Requests",
+  "user-submissions": "User Content Submissions",
   footer: "Footer Management"
 };
 
@@ -964,7 +965,7 @@ const pagePermissions = {
 function canAccessPage(page) {
   if (page === "profile") return true;
 
-  if (page === "registration-requests") {
+  if (page === "registration-requests" || page === "user-submissions") {
     return isMainAdmin();
   }
 
@@ -1059,6 +1060,7 @@ function go(page) {
   if (page === "profile") loadWriterProfile();
   if (page === "services") loadServices();
   if (page === "registration-requests") loadRegistrationRequests();
+  if (page === "user-submissions") loadUserSubmissions();
   if (page === "footer") loadFooterSettings();
 
   if (window.lucide) lucide.createIcons();
@@ -1076,6 +1078,23 @@ document.querySelectorAll("[data-goto]").forEach(b => {
     go(b.dataset.goto);
   };
 });
+
+/* USER CONTENT SUBMISSIONS — MAIN ADMIN */
+async function loadUserSubmissions(){
+ const list=$("#userSubmissionsList");if(!isMainAdmin()){if(list)list.textContent="শুধু Main Admin দেখতে পারবেন।";return;}
+ if(list)list.textContent="Loading...";
+ try{const d=await api("/api/user-submissions");const rows=d.submissions||[];
+ if(!rows.length){list.innerHTML='<p class="muted">কোনো submission নেই।</p>';return;}
+ list.innerHTML=rows.map(x=>'<article style="padding:14px 0;border-bottom:1px solid #e2ebe5"><div><strong>'+esc(x.title)+'</strong> <span class="status '+(x.status==='pending'?'draft':'')+'">'+esc(x.status)+'</span></div><p>'+esc(x.display_name||x.email||"User")+' · '+esc(x.content_type)+' · '+esc(x.category)+'</p><p>'+esc(String(x.body||"").slice(0,500))+'</p>'+(x.image?'<p><a href="'+esc(x.image)+'" target="_blank" rel="noopener">Image</a></p>':"")+(x.video_url?'<p><a href="'+esc(x.video_url)+'" target="_blank" rel="noopener">Video</a></p>':"")+(x.status==='pending'?'<div class="actions"><button class="mini" data-submission-action="approve" data-submission-id="'+esc(x.id)+'">Approve & Publish</button><button class="mini delete" data-submission-action="reject" data-submission-id="'+esc(x.id)+'">Reject</button></div>':(x.admin_note?'<small>'+esc(x.admin_note)+'</small>':""))+'</article>').join("");
+ }catch(e){if(list)list.textContent="Load error: "+e.message;}
+}
+$("#userSubmissionsList")?.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-submission-action]");if(!b)return;
+ const action=b.dataset.submissionAction,id=b.dataset.submissionId;
+ if(!confirm(action==="approve"?"এই কনটেন্ট প্রকাশ করবেন?":"এই submission Reject করবেন?"))return;
+ b.disabled=true;try{const d=await api("/api/user-submissions/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:JSON.stringify({})});msg("#userSubmissionsMsg",action==="approve"?"অনুমোদিত ও প্রকাশিত হয়েছে।":"Reject করা হয়েছে।");await loadUserSubmissions();}catch(err){msg("#userSubmissionsMsg",err.message);b.disabled=false;}
+});
+$("#userSubmissionsRefresh")?.addEventListener("click",loadUserSubmissions);
 
 /* REGISTRATION REQUEST MANAGEMENT — MAIN ADMIN */
 
