@@ -397,6 +397,13 @@ footer a:not(.brand){color:var(--readon-green)!important}
   .stats-search{height:46px!important}
   .stats-strip>div{min-width:105px}
 }
+
+/* Header search — responsive, shared website/app search field */
+.header-search{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:90px;max-width:440px;margin:0 12px;padding:0 12px;height:40px;border:1.5px solid #d5e3d9;border-radius:10px;background:#f7fbf8;color:#16845b}
+.header-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#101713;font:500 13px Inter,'Hind Siliguri',sans-serif}
+.header-search svg{width:17px;height:17px;flex:none}
+@media(max-width:600px){.topbar{gap:6px!important}.header-search{flex:1 1 80px;max-width:none;height:37px;margin:0 2px;padding:0 8px}.header-search input{font-size:11px}.header-search input::placeholder{font-size:10px}.topbar .brand{max-width:29%!important}}
+
 </style>
   <link rel="stylesheet" href="/chat.css?v=20270101">
 </head>
@@ -413,12 +420,16 @@ footer a:not(.brand){color:var(--readon-green)!important}
     </span>
     <span>ReadOn<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
   </a>
+  <div class="header-search" role="search"><i data-lucide="search"></i><input id="searchInput" type="search" placeholder="ReadOn-এ খুঁজুন..." aria-label="Search ReadOn"></div>
 
   <nav id="primaryNav">
     <a href="#home" data-bn="হোম" data-en="Home">হোম</a>
     <a href="#latest" data-bn="সর্বশেষ" data-en="Latest">সর্বশেষ</a>
     <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services">আমাদের সেবা</a>
     <a href="#ebooks" data-bn="ই-বুক" data-en="E-Books">ই-বুক</a>
+    <a href="/news.html">News Portal</a>
+    <a href="/?section=job">Job</a>
+    <a href="/mistry-lagbe/">Mistry Lagbe</a>
     <a href="#writers" data-bn="লেখক" data-en="Writers">লেখক</a>
     <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About">আমাদের সম্পর্কে</a>
     <button type="button" class="registration-link" id="showRegistrationBtn">
@@ -524,11 +535,6 @@ footer a:not(.brand){color:var(--readon-green)!important}
   </section>
 
   <section class="stats-strip">
-    <div class="search-box stats-search">
-      <i data-lucide="search"></i>
-      <input id="searchInput" placeholder="লেখা, ক্যাটাগরি বা লেখক খুঁজুন..." aria-label="Search articles">
-    </div>
-
     <div><strong id="publicViews">—</strong><span data-bn="মোট পেজ ভিউ" data-en="Page views">মোট পেজ ভিউ</span></div>
     <div><strong id="postCount">—</strong><span data-bn="মোট লেখা" data-en="Total articles">মোট লেখা</span></div>
   </section>
