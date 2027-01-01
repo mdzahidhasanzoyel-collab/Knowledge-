@@ -24,6 +24,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient.FileChooserParams
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
@@ -46,6 +48,8 @@ class MainActivity : android.app.Activity() {
     private var firstPageLoaded = false
     private var pendingDownloadId: Long = -1L
     private var pendingInstallUri: Uri? = null
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private val fileChooserRequestCode = 4107
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -99,6 +103,27 @@ class MainActivity : android.app.Activity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = filePathCallback
+                    return try {
+                        val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        intent.addCategory(Intent.CATEGORY_OPENABLE)
+                        if (intent.type.isNullOrBlank()) intent.type = "*/*"
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent.createChooser(intent, "Choose image or video"), fileChooserRequestCode)
+                        true
+                    } catch (_: Exception) {
+                        fileChooserCallback?.onReceiveValue(null)
+                        fileChooserCallback = null
+                        Toast.makeText(this@MainActivity, "Could not open Gallery. Please try again.", Toast.LENGTH_LONG).show()
+                        false
+                    }
+                }
+
                 override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
                     runOnUiThread {
                         val allowed = request.resources.filter {
@@ -272,6 +297,16 @@ class MainActivity : android.app.Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API; required for WebView file chooser compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == fileChooserRequestCode) {
+            val result = if (resultCode == RESULT_OK) data?.data?.let { arrayOf(it) } else null
+            fileChooserCallback?.onReceiveValue(result)
+            fileChooserCallback = null
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         val uri = pendingInstallUri
@@ -288,6 +323,8 @@ class MainActivity : android.app.Activity() {
     override fun onDestroy() {
         try { unregisterReceiver(downloadReceiver) } catch (_: Exception) { }
         loadingAnimator?.cancel()
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
