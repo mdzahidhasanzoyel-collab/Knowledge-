@@ -17,8 +17,8 @@ async function enhanceHtmlResponse(response) {
 
   let html = await response.text();
   html = html
-    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.4$2')
-    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.4$2');
+    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270102.1$2')
+    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270102.1$2');
   const headAssets = [
     ['stylesheet', '<link rel="stylesheet" href="/theme.css">', /<link\b[^>]*href=["']\/theme\.css(?:\?[^"']*)?["']/i],
     ['theme-script', '<script src="/theme.js" defer></script>', /<script\b[^>]*src=["']\/theme\.js(?:\?[^"']*)?["']/i],
@@ -33,7 +33,7 @@ async function enhanceHtmlResponse(response) {
   const bodyAssets = [
     ['translator', '<script src="/translate.js" defer></script>', /<script\b[^>]*src=["']\/translate\.js(?:\?[^"']*)?["']/i],
     ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i],
-    ['app-update', '<script src="/app-update.js?v=20270101.4" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
+    ['app-update', '<script src="/app-update.js?v=20270102.1" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
     ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i]
   ];
   if (html.includes('src="/admin.js"')) bodyAssets.pop();
@@ -763,6 +763,51 @@ async function handleApi(req, env, url, ctx) {
   if (path.startsWith("/api/community-chat/")) {
     const member = await auth(req, env);
     if (!member) return json({ error: "কথা ব্যবহার করতে আগে Login করুন।" }, 401);
+
+    // Return the configured Metered TURN ICE servers to authenticated Kotha members.
+    if (path === "/api/community-chat/ice-servers" && method === "GET") {
+      const rawIceServers = String(env.METERED_ICE_SERVERS || "").trim();
+      const fallbackIceServers = [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ];
+
+      if (!rawIceServers) {
+        return json({ iceServers: fallbackIceServers, configured: false });
+      }
+
+      try {
+        const parsed = JSON.parse(rawIceServers);
+        if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 10) {
+          throw new Error("ICE server list must be an array with 1–10 entries.");
+        }
+
+        const iceServers = parsed.map(server => {
+          if (!server || typeof server !== "object" || Array.isArray(server)) {
+            throw new Error("Invalid ICE server entry.");
+          }
+          const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+          if (!urls.length || urls.length > 10 || urls.some(value =>
+            typeof value !== "string" || !/^(stun|stuns|turn|turns):/i.test(value)
+          )) {
+            throw new Error("Invalid ICE server URL.");
+          }
+          const clean = { urls };
+          if (typeof server.username === "string" && server.username) {
+            clean.username = server.username;
+          }
+          if (typeof server.credential === "string" && server.credential) {
+            clean.credential = server.credential;
+          }
+          return clean;
+        });
+
+        return json({ iceServers, configured: true });
+      } catch (error) {
+        console.error("METERED ICE CONFIG ERROR:", String(error));
+        return json({ error: "Metered ICE configuration is invalid." }, 500);
+      }
+    }
     await env.DB.prepare(`
       CREATE TABLE IF NOT EXISTS community_conversations (
         id TEXT PRIMARY KEY,
