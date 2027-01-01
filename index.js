@@ -2014,7 +2014,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     `).run();
     const rows = isMainAdmin(user, env)
       ? await env.DB.prepare(`SELECT s.*,u.display_name,u.email FROM user_submissions s JOIN users u ON u.id=s.user_id ORDER BY CASE WHEN s.status='pending' THEN 0 ELSE 1 END,s.created_at DESC LIMIT 300`).all()
-      : await env.DB.prepare(`SELECT * FROM user_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 100`).bind(user.id).all();
+      : await env.DB.prepare(`SELECT s.*,p.slug FROM user_submissions s LEFT JOIN posts p ON p.id=s.post_id WHERE s.user_id=? ORDER BY s.created_at DESC LIMIT 100`).bind(user.id).all();
     return json({ submissions: rows.results || [] });
   }
 
@@ -2064,7 +2064,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       )
     `).run();
     const id = decodeURIComponent(userSubmissionReview[1]);
-    const item = await env.DB.prepare("SELECT * FROM user_submissions WHERE id=? AND status='pending'").bind(id).first();
+    const item = await env.DB.prepare("SELECT s.*,u.display_name,u.email FROM user_submissions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.status='pending'").bind(id).first();
     if (!item) return json({ error:'Pending submission পাওয়া যায়নি।' },404);
     const data = await body(req);
     const note = String(data.note || '').trim().slice(0,1000);
@@ -2075,7 +2075,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     const slug = (item.title.toLowerCase().trim().replace(/[^\p{L}\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || randomId().slice(0,8)) + '-' + randomId().slice(0,5);
     const postId = randomId();
     await env.DB.prepare(`INSERT INTO posts (id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,author_name,category,tags,status,author_id,is_news,post_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(postId,item.title,'',slug,'','',item.body,item.body,item.image,item.user_id,item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
+      .bind(postId,item.title,'',slug,'','',item.body,item.body,item.image,item.display_name || item.email || 'ReadOn User',item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
     await env.DB.prepare("UPDATE user_submissions SET status='approved',admin_note=?,post_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,postId,id).run();
     await createNotification(env,{eventKey:'user-submission:'+id,type:item.content_type==='news'?'news':'article',title:'নতুন কনটেন্ট প্রকাশিত হয়েছে',message:item.title,url:'/article.html?slug='+encodeURIComponent(slug)});
     return json({ ok:true,status:'approved',post_id:postId,slug });
