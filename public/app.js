@@ -1426,6 +1426,7 @@ if (window.lucide) {
       input.value = "";
       chatStatus("মেসেজ পাঠানো হয়েছে।");
       lastMessageSignature = "";
+      chatBusy = false;
       await chatLoad();
     } catch (error) {
       chatStatus(error.message, true);
