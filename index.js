@@ -843,6 +843,34 @@ async function handleApi(req, env, url) {
       return json({ ok: true, message: { id: messageId, sender: "admin", message } }, 201);
     }
 
+
+    if (path === "/api/chat/signals" && (method === "GET" || method === "POST")) {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS chat_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, sender TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      let data = {};
+      if (method === "POST") data = await body(req.clone());
+      const adminSide = url.searchParams.get("side") === "admin" || data.side === "admin";
+      const id = method === "GET" ? String(url.searchParams.get("conversation_id") || "") : String(data.conversation_id || "");
+      const visitorId = getCookie(req, "readon_chat");
+      const user = adminSide ? await auth(req, env) : null;
+      if (adminSide && (!user || !isMainAdmin(user, env))) return json({ error: "শুধু Main Admin call পরিচালনা করতে পারবেন।" }, 403);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Conversation ID সঠিক নয়।" }, 400);
+      const conversation = await env.DB.prepare("SELECT id FROM chat_conversations WHERE id = ?").bind(id).first();
+      if (!conversation) return json({ error: "Conversation পাওয়া যায়নি।" }, 404);
+      if (!adminSide && visitorId !== id) return json({ error: "Chat session অনুমোদিত নয়।" }, 403);
+      if (method === "GET") {
+        const after = Math.max(0, Number(url.searchParams.get("after") || 0));
+        const rows = await env.DB.prepare("SELECT id,sender,type,payload,created_at FROM chat_signals WHERE conversation_id = ? AND id > ? AND created_at >= datetime('now','-10 minutes') ORDER BY id ASC LIMIT 100").bind(id,after).all();
+        return json({ signals: (rows.results || []).filter(x => x.sender !== (adminSide ? "admin" : "visitor")).map(x => ({...x,payload:JSON.parse(x.payload || "{}")})) });
+      }
+      const callType = String(data.type || "");
+      if (!["offer","answer","ice","hangup"].includes(callType)) return json({ error: "Call signal type সঠিক নয়।" }, 400);
+      const payload = JSON.stringify(data.payload || {});
+      if (payload.length > 120000) return json({ error: "Call signal payload বেশি বড়।" }, 413);
+      const sender = adminSide ? "admin" : "visitor";
+      const result = await env.DB.prepare("INSERT INTO chat_signals (conversation_id,sender,type,payload) VALUES (?,?,?,?)").bind(id,sender,callType,payload).run();
+      return json({ ok: true, id: result.meta?.last_row_id || 0 }, 201);
+    }
+
     if (path === "/api/chat/admin/close" && method === "POST") {
       const data = await body(req);
       const id = String(data.conversation_id || "");
