@@ -1,0 +1,27 @@
+{
+  "project_info": {
+    "project_number": "972690100813",
+    "project_id": "readon-kotha",
+    "storage_bucket": "readon-kotha.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:972690100813:android:1deea1cb7fd070e8a48204",
+        "android_client_info": {
+          "package_name": "net.zoyelogy.readon.kotha"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDw4BxWuLALrnp0JB__DNgh4zMPASw0yTs"
+        }
+      ],
+      "services": {
+        "appinvite_service": { "other_platform_oauth_client": [] }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
