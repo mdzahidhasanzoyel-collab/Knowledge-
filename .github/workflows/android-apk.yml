@@ -49,21 +49,21 @@ jobs:
           seen = bytearray(w * h)
           q = deque()
 
-          def near_white(x, y):
+          def outer_background(x, y):
               r, g, b, a = px[x, y]
               return a > 10 and min(r, g, b) >= 218 and max(r, g, b) - min(r, g, b) <= 24
 
           # Flood-fill only near-white pixels connected to the image edge.
           for x in range(w):
               for y in (0, h - 1):
-                  if near_white(x, y):
+                  if outer_background(x, y):
                       idx = y * w + x
                       if not seen[idx]:
                           seen[idx] = 1
                           q.append((x, y))
           for y in range(h):
               for x in (0, w - 1):
-                  if near_white(x, y):
+                  if outer_background(x, y):
                       idx = y * w + x
                       if not seen[idx]:
                           seen[idx] = 1
@@ -75,7 +75,7 @@ jobs:
               for nx, ny in ((x-1,y), (x+1,y), (x,y-1), (x,y+1)):
                   if 0 <= nx < w and 0 <= ny < h:
                       idx = ny * w + nx
-                      if not seen[idx] and near_white(nx, ny):
+                      if not seen[idx] and outer_background(nx, ny):
                           seen[idx] = 1
                           q.append((nx, ny))
           bbox = image.getbbox()
