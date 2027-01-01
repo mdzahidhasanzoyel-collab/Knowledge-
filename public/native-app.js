@@ -49,7 +49,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  document.head.appendChild(appStyle);
  const tabs=section.querySelector("#roAppSectionTabs"),content=section.querySelector("#roAppSectionContent");
  const sectionInfo={article:{label:"Article",icon:"book-open"},news:{label:"News Portal",icon:"newspaper"},post:{label:"Post",icon:"layers"},job:{label:"Job",icon:"briefcase-business"}};
- let currentType="article",currentCategory="all",contentPosts=[];
+ let currentType="article",currentCategory="all",contentPosts=[],contentCategories=[];
  const escApp=value=>String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const typeOf=p=>p.post_type||((Number(p.is_news)||p.is_news===true||p.is_news==="1")?"news":"article");
  function render(){
@@ -58,7 +58,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
   if(!available.includes(currentType))currentType=available[0];
   tabs.innerHTML=available.map(type=>'<button type="button" class="ro-app-section-tab '+(type===currentType?"active":"")+'" data-app-type="'+type+'"><i data-lucide="'+sectionInfo[type].icon+'"></i><span>'+sectionInfo[type].label+'</span></button>').join("");
   const rows=contentPosts.filter(p=>typeOf(p)===currentType);
-  const cats=[...new Set(rows.map(p=>String(p.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const cats=[...new Set([...contentCategories.filter(x=>x.content_type===currentType).map(x=>String(x.name||"").trim()),...rows.map(p=>String(p.category||"").trim())].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(currentCategory!=="all"&&!cats.includes(currentCategory))currentCategory="all";
   const filtered=rows.filter(p=>currentCategory==="all"||p.category===currentCategory);
   const chips=['<button type="button" class="'+(currentCategory==="all"?"active":"")+'" data-app-category="all">সব</button>',...cats.map(c=>'<button type="button" class="'+(currentCategory===c?"active":"")+'" data-app-category="'+escApp(c)+'">'+escApp(c)+'</button>')].join("");
@@ -78,7 +78,15 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  });
  content.addEventListener("keydown",e=>{const card=e.target.closest("[data-app-post-url]");if(card&&(e.key==="Enter"||e.key===" ")){e.preventDefault();location.href=card.dataset.appPostUrl;}});
  const loadContent=async()=>{
-  try{const r=await fetch("/api/posts",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();contentPosts=Array.isArray(d.posts)?d.posts:[];render();contentPosts.forEach(p=>{if(typeof loadPostReactions==="function")loadPostReactions(p);});}
+  try{
+   const [postsResponse,categoriesResponse]=await Promise.all([fetch("/api/posts",{cache:"no-store"}),fetch("/api/content-categories",{cache:"no-store"})]);
+   if(!postsResponse.ok)throw Error();
+   const d=await postsResponse.json();
+   contentPosts=Array.isArray(d.posts)?d.posts:[];
+   if(categoriesResponse.ok){const categoryData=await categoriesResponse.json();contentCategories=Array.isArray(categoryData.categories)?categoryData.categories:[];}
+   render();
+   contentPosts.forEach(p=>{if(typeof loadPostReactions==="function")loadPostReactions(p);});
+  }
   catch(_){content.innerHTML='<div class="ro-app-loading">কনটেন্ট লোড করা যায়নি। আবার চেষ্টা করুন।</div>';}
  };
  loadContent();
