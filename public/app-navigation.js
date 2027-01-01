@@ -3,6 +3,7 @@
 if(!/(; wv\)|ReadOnApp)/i.test(navigator.userAgent))return;
 if(location.pathname==="/"||location.pathname==="/index.html")return;
 if(document.getElementById("readonAppBackButton"))return;
+if([...document.querySelectorAll("button,a,[role=button]")].some(x=>/^back$/i.test((x.textContent||"").trim())&&!x.hidden))return;
 const b=document.createElement("button");
 b.id="readonAppBackButton";b.type="button";b.textContent="Back";b.setAttribute("aria-label","Back to previous page");
 b.addEventListener("click",function(){if(history.length>1)history.back();else location.href="/";});
