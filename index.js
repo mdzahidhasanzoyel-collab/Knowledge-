@@ -17,8 +17,8 @@ async function enhanceHtmlResponse(response) {
 
   let html = await response.text();
   html = html
-    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.2$2')
-    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.2$2');
+    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.3$2')
+    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.3$2');
   const headAssets = [
     ['stylesheet', '<link rel="stylesheet" href="/theme.css">', /<link\b[^>]*href=["']\/theme\.css(?:\?[^"']*)?["']/i],
     ['theme-script', '<script src="/theme.js" defer></script>', /<script\b[^>]*src=["']\/theme\.js(?:\?[^"']*)?["']/i],
@@ -33,7 +33,7 @@ async function enhanceHtmlResponse(response) {
   const bodyAssets = [
     ['translator', '<script src="/translate.js" defer></script>', /<script\b[^>]*src=["']\/translate\.js(?:\?[^"']*)?["']/i],
     ['notifications', '<script src="/push.js" defer></script>', /<script\b[^>]*src=["']\/push\.js(?:\?[^"']*)?["']/i],
-    ['app-update', '<script src="/app-update.js?v=20270101.2" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
+    ['app-update', '<script src="/app-update.js?v=20270101.3" defer></script>', /<script\b[^>]*src=["']\/app-update\.js(?:\?[^"']*)?["']/i],
     ['live-chat', '<script src="/chat.js" defer></script>', /<script\b[^>]*src=["']\/chat\.js(?:\?[^"']*)?["']/i]
   ];
   if (html.includes('src="/admin.js"')) bodyAssets.pop();
