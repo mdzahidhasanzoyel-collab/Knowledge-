@@ -1996,6 +1996,91 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     return json({ categories: rows.results || [] });
   }
 
+
+  // User-submitted public content. Main Admin controls approval and publication.
+  if (path === "/api/user-submissions" && method === "GET") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Unauthorized" }, 401);
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS user_submissions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, content_type TEXT NOT NULL,
+        title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'সাধারণ',
+        image TEXT NOT NULL DEFAULT '', video_url TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        admin_note TEXT NOT NULL DEFAULT '', post_id TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TEXT
+      )
+    `).run();
+    const rows = isMainAdmin(user, env)
+      ? await env.DB.prepare(`SELECT s.*,u.display_name,u.email FROM user_submissions s JOIN users u ON u.id=s.user_id ORDER BY CASE WHEN s.status='pending' THEN 0 ELSE 1 END,s.created_at DESC LIMIT 300`).all()
+      : await env.DB.prepare(`SELECT * FROM user_submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 100`).bind(user.id).all();
+    return json({ submissions: rows.results || [] });
+  }
+
+  if (path === "/api/user-submissions" && method === "POST") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Login করে জমা দিন।" }, 401);
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS user_submissions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, content_type TEXT NOT NULL,
+        title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'সাধারণ',
+        image TEXT NOT NULL DEFAULT '', video_url TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        admin_note TEXT NOT NULL DEFAULT '', post_id TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TEXT
+      )
+    `).run();
+    const data = await body(req);
+    const contentType = String(data.content_type || '').trim().toLowerCase();
+    const title = String(data.title || '').trim().slice(0,180);
+    const category = String(data.category || 'সাধারণ').trim().slice(0,80);
+    const image = String(data.image || '').trim().slice(0,1000);
+    const videoUrl = String(data.video_url || '').trim().slice(0,1000);
+    const bodyText = String(data.body || '').trim().slice(0,50000);
+    if (!['article','news','post','job'].includes(contentType) || !title || bodyText.length < 20) {
+      return json({ error: 'ধরন, শিরোনাম এবং কমপক্ষে ২০ অক্ষরের বিবরণ দিন।' }, 400);
+    }
+    if (!validHttpUrl(image) || !validHttpUrl(videoUrl)) return json({ error: 'ছবি বা ভিডিওর URL সঠিক নয়।' }, 400);
+    const id = randomId();
+    await env.DB.prepare(`INSERT INTO user_submissions (id,user_id,content_type,title,category,image,video_url,body) VALUES (?,?,?,?,?,?,?,?)`)
+      .bind(id,user.id,contentType,title,category || 'সাধারণ',image,videoUrl,bodyText).run();
+    return json({ ok:true,id,status:'pending',message:'আপনার লেখা Main Admin-এর অনুমোদনের জন্য জমা হয়েছে।' },201);
+  }
+
+  const userSubmissionReview = path.match(/^\\/api\\/user-submissions\\/([^/]+)\\/(approve|reject)$/);
+  if (userSubmissionReview && method === "POST") {
+    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin জমা দেওয়া কনটেন্ট অনুমোদন করতে পারবেন।");
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS user_submissions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, content_type TEXT NOT NULL,
+        title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'সাধারণ',
+        image TEXT NOT NULL DEFAULT '', video_url TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        admin_note TEXT NOT NULL DEFAULT '', post_id TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TEXT
+      )
+    `).run();
+    const id = decodeURIComponent(userSubmissionReview[1]);
+    const item = await env.DB.prepare("SELECT * FROM user_submissions WHERE id=? AND status='pending'").bind(id).first();
+    if (!item) return json({ error:'Pending submission পাওয়া যায়নি।' },404);
+    const data = await body(req);
+    const note = String(data.note || '').trim().slice(0,1000);
+    if (userSubmissionReview[2] === 'reject') {
+      await env.DB.prepare("UPDATE user_submissions SET status='rejected',admin_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,id).run();
+      return json({ ok:true,status:'rejected' });
+    }
+    const slug = (item.title.toLowerCase().trim().replace(/[^\\p{L}\\p{N}-]+/gu,'-').replace(/^-+|-+$/g,'') || randomId().slice(0,8)) + '-' + randomId().slice(0,5);
+    const postId = randomId();
+    await env.DB.prepare(`INSERT INTO posts (id,title_bn,title_en,slug,excerpt_bn,excerpt_en,body_bn,body_en,image,author_name,category,tags,status,author_id,is_news,post_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(postId,item.title,'',slug,'','',item.body,item.body,item.image,item.user_id,item.category,'','published',item.user_id,item.content_type==='news'?1:0,item.content_type).run();
+    await env.DB.prepare("UPDATE user_submissions SET status='approved',admin_note=?,post_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(note,postId,id).run();
+    await createNotification(env,{eventKey:'user-submission:'+id,type:item.content_type==='news'?'news':'article',title:'নতুন কনটেন্ট প্রকাশিত হয়েছে',message:item.title,url:'/article.html?slug='+encodeURIComponent(slug)});
+    return json({ ok:true,status:'approved',post_id:postId,slug });
+  }
+
   // Public post reactions
   const reactionMatch = path.match(/^\/api\/posts\/([^/]+)\/reactions$/);
 
