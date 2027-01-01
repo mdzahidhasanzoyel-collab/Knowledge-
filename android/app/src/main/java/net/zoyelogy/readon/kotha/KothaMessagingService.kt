@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -13,22 +15,38 @@ import com.google.firebase.messaging.RemoteMessage
 class KothaMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
-        val title = data["title"] ?: message.notification?.title ?: "ReadOn Kotha"
-        val body = data["body"] ?: message.notification?.body ?: "আপনার নতুন কল বা মেসেজ এসেছে।"
-        showNotification(title, body, data["type"] == "chat_call")
+        val title = data["title"] ?: message.notification?.title ?: "ReadOn"
+        val body = data["body"] ?: message.notification?.body ?: "আপনার নতুন নোটিফিকেশন এসেছে।"
+        val isCall = data["type"] == "chat_call"
+        showNotification(title, body, isCall)
     }
 
     private fun showNotification(title: String, body: String, isCall: Boolean) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = if (isCall) "readon_calls" else "readon_messages"
+        val channelId = if (isCall) "readon_calls_v2" else "readon_messages_v2"
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val vibration = longArrayOf(0, 250, 120, 250)
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                if (isCall) "ReadOn Kotha Calls" else "ReadOn Kotha Messages",
-                if (isCall) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
-            )
-            manager.createNotificationChannel(channel)
+            if (manager.getNotificationChannel(channelId) == null) {
+                val channel = NotificationChannel(
+                    channelId,
+                    if (isCall) "ReadOn Calls" else "ReadOn Notifications",
+                    if (isCall) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = if (isCall) "Incoming ReadOn Kotha calls" else "ReadOn messages and updates"
+                    enableVibration(true)
+                    vibrationPattern = vibration
+                    setSound(sound, AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                }
+                manager.createNotificationChannel(channel)
+            }
         }
+
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -44,8 +62,12 @@ class KothaMessagingService : FirebaseMessagingService() {
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(if (isCall) NotificationCompat.CATEGORY_CALL else NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(if (isCall) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVibrate(vibration)
+            .setSound(sound)
             .build()
-        manager.notify(if (isCall) 2001 else 2002, notification)
+        val notificationId = message.messageId?.hashCode() ?: System.currentTimeMillis().toInt()
+        manager.notify(notificationId, notification)
     }
 }
