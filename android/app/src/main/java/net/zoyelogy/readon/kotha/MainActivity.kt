@@ -4,25 +4,39 @@ import android.Manifest
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : android.app.Activity() {
     private lateinit var webView: WebView
@@ -30,6 +44,22 @@ class MainActivity : android.app.Activity() {
     private lateinit var loadingLogo: ImageView
     private var loadingAnimator: AnimatorSet? = null
     private var firstPageLoaded = false
+    private var pendingDownloadId: Long = -1L
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (completedId != pendingDownloadId) return
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val uri = manager.getUriForDownloadedFile(completedId)
+            if (uri == null) {
+                Toast.makeText(this@MainActivity, "Download failed. Please try again.", Toast.LENGTH_LONG).show()
+                return
+            }
+            installDownloadedApk(uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,8 +129,106 @@ class MainActivity : android.app.Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         setContentView(root)
+
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(downloadReceiver, filter)
+
         showLoading()
         webView.loadUrl("https://readon.zoyelogy.net/")
+        checkForAppUpdate()
+    }
+
+    private fun checkForAppUpdate() {
+        thread(name = "readon-update-check") {
+            try {
+                val connection = (URL("https://api.github.com/repos/mdzahidhasanzoyel-collab/Knowledge-/releases/latest").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "ReadOn-Android")
+                }
+                val json = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val release = JSONObject(json)
+                val latestVersion = release.optString("tag_name").removePrefix("v")
+                val apkUrl = release.optJSONArray("assets")?.let { assets ->
+                    (0 until assets.length()).map { assets.getJSONObject(it) }
+                        .firstOrNull { it.optString("name").endsWith(".apk", true) }
+                        ?.optString("browser_download_url")
+                }.orEmpty()
+                val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+                if (apkUrl.isNotBlank() && isNewerVersion(latestVersion, currentVersion)) {
+                    runOnUiThread { showUpdateDialog(latestVersion, apkUrl, release.optString("body")) }
+                }
+            } catch (_: Exception) {
+                // Update checks are optional; keep the website available when offline or GitHub is unreachable.
+            }
+        }
+    }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val a = latest.split(".").map { it.toIntOrNull() ?: 0 }
+        val b = current.split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val av = a.getOrElse(i) { 0 }
+            val bv = b.getOrElse(i) { 0 }
+            if (av != bv) return av > bv
+        }
+        return false
+    }
+
+    private fun showUpdateDialog(version: String, apkUrl: String, notes: String) {
+        if (isFinishing || isDestroyed) return
+        val message = buildString {
+            append("A new ReadOn version is available (")
+            append(version)
+            append(").\n\nUpdate now to get the latest improvements.")
+            if (notes.isNotBlank()) append("\n\n").append(notes.take(500))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ReadOn update available")
+            .setMessage(message)
+            .setCancelable(true)
+            .setPositiveButton("Update now") { _, _ -> downloadUpdate(apkUrl, version) }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun downloadUpdate(apkUrl: String, version: String) {
+        try {
+            val request = DownloadManager.Request(Uri.parse(apkUrl))
+                .setTitle("ReadOn $version")
+                .setDescription("Downloading ReadOn update")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ReadOn-$version.apk")
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            pendingDownloadId = manager.enqueue(request)
+            Toast.makeText(this, "Update download started.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not start update download.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun installDownloadedApk(uri: Uri) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, "Allow ReadOn to install updates, then tap the downloaded APK.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        try {
+            val install = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(install)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Open the downloaded ReadOn APK from Downloads to install.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showLoading() {
@@ -147,6 +275,7 @@ class MainActivity : android.app.Activity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(downloadReceiver) } catch (_: Exception) { }
         loadingAnimator?.cancel()
         if (::webView.isInitialized) {
             webView.stopLoading()
