@@ -572,6 +572,7 @@
         </div>
         <div class="panel chat-thread-panel">
           <div class="panel-head"><div><h2 id="chatThreadTitle">Select a conversation</h2><p class="muted" id="chatThreadMeta">Visitor messages will appear here.</p></div></div>
+          <div class="chat-call-controls"><button type="button" class="btn" id="adminChatAudio">Start Audio Call</button><button type="button" class="btn" id="adminChatVideo">Start Video Call</button><button type="button" class="btn danger" id="adminChatHangup" disabled>End Call</button><span id="adminChatCallState" class="muted">Select a visitor to call.</span></div><div id="adminChatVideos" class="admin-chat-videos" hidden><video id="adminChatRemote" autoplay playsinline></video><video id="adminChatLocal" autoplay muted playsinline></video></div>
           <div id="chatThreadMessages" class="chat-thread-messages"><p class="muted">কোনো Conversation নির্বাচন করুন।</p></div>
           <form id="chatReplyForm" class="chat-reply-form"><textarea id="chatReplyInput" rows="2" maxlength="4000" placeholder="উত্তর লিখুন..." required></textarea><button class="btn" type="submit">Send Reply</button></form>
           <div id="chatAdminStatus" class="msg" aria-live="polite"></div>
