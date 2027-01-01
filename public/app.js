@@ -62,76 +62,12 @@ function esc(value = "") {
 ========================================= */
 
 const reactionIcons = {
-  like: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M17 21.5 25 8.8c1.2-2 4.2-1.2 4.3 1.1l.3 7.2h8.1c3 0 4.8 2.8 4 5.6l-3.9 13.2a4.8 4.8 0 0 1-4.6 3.5H17z"
-        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M5 21h9.5v18H5a2 2 0 0 1-2-2V23a2 2 0 0 1 2-2Z"
-        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M21 25v10M27 23v12M33 23v11"
-        fill="none" stroke="#16845b" stroke-width="1.5" stroke-linecap="round" opacity=".65"/>
-    </svg>`,
-
-  love: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 40S5 28.8 5 16.5C5 8.2 15.2 4.2 22 11.2l2 2.2 2-2.2C32.8 4.2 43 8.2 43 16.5 43 28.8 24 40 24 40Z"
-        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M12 16c.8-3 3.5-4.5 6.3-3.5"
-        fill="none" stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
-      <path d="M24 18c-3-3-7-1-7 2 0 3 7 7 7 7s7-4 7-7c0-3-4-5-7-2Z"
-        fill="#16845b" opacity=".18"/>
-    </svg>`,
-
-  angry: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 4.5c10.8 0 19.5 8.7 19.5 19.5S34.8 43.5 24 43.5 4.5 34.8 4.5 24 13.2 4.5 24 4.5Z"
-        fill="none" stroke="#16845b" stroke-width="2.8"/>
-      <path d="m11.5 16.5 9 3M36.5 16.5l-9 3"
-        fill="none" stroke="#16845b" stroke-width="3" stroke-linecap="round"/>
-      <path d="M16 23v2M32 23v2"
-        stroke="#16845b" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M15 35c3-7 15-7 18 0"
-        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M19 34h10"
-        stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
-    </svg>`,
-
-  smile: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="19.5"
-        fill="none" stroke="#16845b" stroke-width="2.8"/>
-      <path d="M15.5 19.5v3M32.5 19.5v3"
-        stroke="#16845b" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M13.5 27c2.2 8.5 18.8 11 21 0"
-        fill="none" stroke="#16845b" stroke-width="2.8" stroke-linecap="round"/>
-      <path d="M18 30c3 2.5 9 2.5 12 0"
-        fill="none" stroke="#16845b" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
-    </svg>`,
-
-  confusion: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="22" cy="25" r="18.5"
-        fill="none" stroke="#16845b" stroke-width="2.8"/>
-      <path d="M12.5 17.5c2-2 5-2.5 7.5-1M26 16.5c2.5-1.5 5.5-1 7.5 1"
-        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="16.5" cy="24" r="1.7" fill="#16845b"/>
-      <circle cx="29.5" cy="24" r="1.7" fill="#16845b"/>
-      <path d="M18 34c2-2 7-2.5 9.5-.5"
-        fill="none" stroke="#16845b" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M34 5c4-1 7 1.5 7 4.5 0 2.5-2 3.7-4 5.2-.8.7-1.2 1.6-1.2 2.8"
-        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="35.8" cy="22" r="1.4" fill="#16845b"/>
-    </svg>`,
-
-  dua: `
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M10 27c-2-2-2-5 0-7 2-2 4-1 6 1l5 5V12c0-2 1.3-3.5 3-3.5s3 1.5 3 3.5v12l3-4c1.4-1.8 3.2-2 4.5-.7 1.2 1.2 1 3-.1 4.5l-7 11c-1.5 2.3-3.4 3.7-6.5 3.7-4.5 0-7.2-3.4-10.9-11.5Z"
-        fill="none" stroke="#16845b" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M26 12V7M20 13l-2-4M31 14l3-4"
-        fill="none" stroke="#16845b" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M7 12c-2-2-2-4 0-6M41 12c2-2 2-4 0-6"
-        fill="none" stroke="#16845b" stroke-width="2" stroke-linecap="round"/>
-    </svg>`
+  like: "thumbs-up",
+  love: "heart",
+  angry: "angry",
+  smile: "smile",
+  confusion: "help-circle",
+  dua: "hand-heart"
 };
 
 /* =========================================
@@ -306,7 +242,7 @@ function reactionMarkup(post) {
           aria-pressed="${saved.myReaction === item.id}"
           title="${item.label}"
         >
-          ${reactionIcons[item.id]}
+          <i data-lucide="${reactionIcons[item.id]}" aria-hidden="true"></i>
           <span class="readon-reaction-count" data-count="${item.id}">
             ${formatReactionCount(saved.counts[item.id])}
           </span>
@@ -317,9 +253,7 @@ function reactionMarkup(post) {
 }
 
 function updateReactionMarkup(slug) {
-  const container = grid?.querySelector(
-    `[data-reaction-post="${CSS.escape(slug)}"]`
-  );
+  const container = document.querySelector(`[data-reaction-post="${CSS.escape(slug)}"]`);
 
   if (!container) return;
 
@@ -625,7 +559,7 @@ function renderPosts(query = "") {
       : "";
 
     return `
-      <article class="post-card">
+      <article class="post-card post-card-clickable" tabindex="0" role="link" data-post-url="/article.html?slug=${encodeURIComponent(post.slug || "")}">
 
         <h3 class="post-card-title">${esc(title || "")}</h3>
 
@@ -645,13 +579,6 @@ function renderPosts(query = "") {
 
           ${authorMarkup}
 
-          <a
-            class="read-more"
-            href="/article.html?slug=${encodeURIComponent(post.slug || "")}"
-          >
-            ${lang === "bn" ? "বিস্তারিত পড়ুন" : "Read article"}
-            <i data-lucide="arrow-up-right"></i>
-          </a>
           <button
             type="button"
             class="readon-share-button"
@@ -711,6 +638,11 @@ async function shareReadOnArticle(title, url) {
 /* Reaction and share click handling */
 if (grid) {
   grid.addEventListener("click", event => {
+    const card = event.target.closest("[data-post-url]");
+    if (card && grid.contains(card) && !event.target.closest("button,a,input,textarea,select")) {
+      window.location.href = card.dataset.postUrl;
+      return;
+    }
     const shareButton = event.target.closest("[data-share-url]");
     if (shareButton && grid.contains(shareButton)) {
       shareReadOnArticle(shareButton.dataset.shareTitle, shareButton.dataset.shareUrl);
@@ -721,6 +653,18 @@ if (grid) {
     if (!button || !grid.contains(button)) return;
 
     submitPostReaction(button);
+  });
+}
+
+if (grid) {
+  grid.addEventListener("keydown", event => {
+    const card = event.target.closest("[data-post-url]");
+    if (card && (event.key === "Enter" || event.key === " ")) {
+      if (event.target === card) {
+        event.preventDefault();
+        window.location.href = card.dataset.postUrl;
+      }
+    }
   });
 }
 
