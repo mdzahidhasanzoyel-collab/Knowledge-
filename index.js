@@ -17,8 +17,8 @@ async function enhanceHtmlResponse(response) {
 
   let html = await response.text();
   html = html
-    .replace(/(<link\\b[^>]*href=["'])\\/chat\\.css(?:\\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.2$2')
-    .replace(/(<script\\b[^>]*src=["'])\\/chat\\.js(?:\\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.2$2');
+    .replace(/(<link\b[^>]*href=["'])\/chat\.css(?:\?[^"']*)?(["'])/gi, '$1/chat.css?v=20270101.2$2')
+    .replace(/(<script\b[^>]*src=["'])\/chat\.js(?:\?[^"']*)?(["'])/gi, '$1/chat.js?v=20270101.2$2');
   const headAssets = [
     ['stylesheet', '<link rel="stylesheet" href="/theme.css">', /<link\b[^>]*href=["']\/theme\.css(?:\?[^"']*)?["']/i],
     ['theme-script', '<script src="/theme.js" defer></script>', /<script\b[^>]*src=["']\/theme\.js(?:\?[^"']*)?["']/i],
