@@ -10,6 +10,8 @@
     <application
         android:allowBackup="false"
         android:label="ReadOn Kotha"
+        android:icon="@drawable/ic_kotha_launcher"
+        android:roundIcon="@drawable/ic_kotha_launcher"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
