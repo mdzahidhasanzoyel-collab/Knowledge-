@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-if(!/(; wv\\)|ReadOnApp)/i.test(navigator.userAgent))return;
+if(!/(; wv\)|ReadOnApp)/i.test(navigator.userAgent))return;
 if(location.pathname==="/"||location.pathname==="/index.html")return;
 if(document.getElementById("readonAppBackButton"))return;
 const b=document.createElement("button");
