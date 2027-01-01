@@ -3,6 +3,7 @@ package net.zoyelogy.readon.kotha
 import android.Manifest
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -25,7 +26,6 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : android.app.Activity() {
     private lateinit var webView: WebView
-    private lateinit var root: FrameLayout
     private lateinit var loadingOverlay: FrameLayout
     private lateinit var loadingLogo: ImageView
     private var loadingAnimator: AnimatorSet? = null
@@ -37,12 +37,9 @@ class MainActivity : android.app.Activity() {
         window.statusBarColor = Color.rgb(14, 101, 69)
         window.navigationBarColor = Color.rgb(16, 23, 19)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-
         requestAppPermissions()
 
-        root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(245, 250, 246))
-        }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(245, 250, 246)) }
         webView = WebView(this).apply {
             setBackgroundColor(Color.rgb(245, 250, 246))
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -54,14 +51,11 @@ class MainActivity : android.app.Activity() {
             settings.loadsImagesAutomatically = true
             settings.blockNetworkImage = false
             settings.setSupportMultipleWindows(false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                settings.safeBrowsingEnabled = true
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     if (firstPageLoaded) showLoading()
                 }
-
                 override fun onPageFinished(view: WebView?, url: String?) {
                     firstPageLoaded = true
                     hideLoading()
@@ -80,7 +74,6 @@ class MainActivity : android.app.Activity() {
             }
         }
 
-        // Keep the website below the Android status bar and above the navigation bar.
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(0, bars.top, 0, bars.bottom)
@@ -114,18 +107,21 @@ class MainActivity : android.app.Activity() {
         if (!::loadingOverlay.isInitialized) return
         loadingOverlay.visibility = View.VISIBLE
         loadingAnimator?.cancel()
-        loadingLogo.scaleX = 0.88f
-        loadingLogo.scaleY = 0.88f
-        loadingLogo.alpha = 0.72f
-        val scaleX = ObjectAnimator.ofFloat(loadingLogo, View.SCALE_X, 0.88f, 1.08f, 0.88f)
-        val scaleY = ObjectAnimator.ofFloat(loadingLogo, View.SCALE_Y, 0.88f, 1.08f, 0.88f)
-        val alpha = ObjectAnimator.ofFloat(loadingLogo, View.ALPHA, 0.72f, 1f, 0.72f)
+        loadingLogo.scaleX = 0.9f
+        loadingLogo.scaleY = 0.9f
+        loadingLogo.alpha = 0.75f
+        val scaleX = ObjectAnimator.ofFloat(loadingLogo, View.SCALE_X, 0.9f, 1.07f)
+        val scaleY = ObjectAnimator.ofFloat(loadingLogo, View.SCALE_Y, 0.9f, 1.07f)
+        val alpha = ObjectAnimator.ofFloat(loadingLogo, View.ALPHA, 0.75f, 1f)
+        listOf(scaleX, scaleY, alpha).forEach {
+            it.duration = 900
+            it.repeatCount = ValueAnimator.INFINITE
+            it.repeatMode = ValueAnimator.REVERSE
+        }
         loadingAnimator = AnimatorSet().apply {
             playTogether(scaleX, scaleY, alpha)
-            duration = 1150
             start()
         }
-        loadingAnimator?.let { it.start(); it.doOnRepeatCompat() }
     }
 
     private fun hideLoading() {
@@ -158,8 +154,4 @@ class MainActivity : android.app.Activity() {
         }
         super.onDestroy()
     }
-}
-
-private fun AnimatorSet.doOnRepeatCompat() {
-    // The pulsing animation is restarted on every page-load event.
 }
