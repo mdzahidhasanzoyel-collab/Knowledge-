@@ -2051,7 +2051,8 @@ if (!["writer", "reader", "other"].includes(accountType)) {
 
   const userSubmissionReview = path.match(/^\/api\/user-submissions\/([^/]+)\/(approve|reject)$/);
   if (userSubmissionReview && method === "POST") {
-    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin জমা দেওয়া কনটেন্ট অনুমোদন করতে পারবেন।");
+    const reviewer = await auth(req, env);
+    if (!isMainAdmin(reviewer, env)) return forbidden("শুধু Main Admin জমা দেওয়া কনটেন্ট অনুমোদন করতে পারবেন।");
     await env.DB.prepare(`
       CREATE TABLE IF NOT EXISTS user_submissions (
         id TEXT PRIMARY KEY, user_id TEXT NOT NULL, content_type TEXT NOT NULL,
