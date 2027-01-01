@@ -399,6 +399,26 @@ async function ensurePostNewsSchema(env) {
   }
 }
 
+// Content type and category schema for ReadOn Article / News / Post / Job sections.
+async function ensureContentSchema(env) {
+  await ensurePostNewsSchema(env);
+  const columns = await env.DB.prepare("PRAGMA table_info(posts)").all();
+  if (!(columns.results || []).some(column => column.name === "post_type")) {
+    await env.DB.prepare("ALTER TABLE posts ADD COLUMN post_type TEXT NOT NULL DEFAULT 'article'").run();
+    await env.DB.prepare("UPDATE posts SET post_type = 'news' WHERE is_news = 1").run();
+  }
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS content_categories (
+      id TEXT PRIMARY KEY,
+      content_type TEXT NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(content_type, name)
+    )
+  `).run();
+}
+
+
 // Account Type Database Migration
 async function ensureAccountTypeSchema(env) {
   await ensureRegistrationTable(env);
@@ -439,6 +459,7 @@ const cleanPost = p => ({
   writer_website_url: p.writer_website_url || "",
   category: p.category,
   is_news: Number(p.is_news || 0) === 1 ? 1 : 0,
+  post_type: String(p.post_type || (Number(p.is_news || 0) === 1 ? "news" : "article")),
   tags: p.tags,
   status: p.status,
   views: p.views,
@@ -1892,6 +1913,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
 
   // Public posts list / authorized private article list
   if (path === "/api/posts" && method === "GET") {
+    await ensureContentSchema(env);
     const user = await auth(req, env);
     const status = url.searchParams.get("status");
     const newsOnly = url.searchParams.get("news") === "1";
@@ -1961,6 +1983,17 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     }
 
     return json({ posts });
+  }
+
+  // Public content categories, grouped by Article / News / Post / Job.
+  if (path === "/api/content-categories" && method === "GET") {
+    await ensureContentSchema(env);
+    const rows = await env.DB.prepare(`
+      SELECT id, content_type, name
+      FROM content_categories
+      ORDER BY content_type ASC, name COLLATE NOCASE ASC
+    `).all();
+    return json({ categories: rows.results || [] });
   }
 
   // Public post reactions
@@ -2317,6 +2350,25 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   // All remaining management API routes require authentication.
   const admin = await auth(req, env);
   if (!admin) return json({ error: "Unauthorized" }, 401);
+
+  // Main Admin / authorised article staff can add a category to a content section.
+  if (path === "/api/content-categories" && method === "POST") {
+    if (!can(admin, env, "article_write")) return forbidden();
+    await ensureContentSchema(env);
+    const data = await body(req);
+    const contentType = String(data.content_type || "").trim().toLowerCase();
+    const name = String(data.name || "").trim().slice(0, 80);
+    if (!["article", "news", "post", "job"].includes(contentType) || !name) {
+      return json({ error: "সঠিক Section ও Category নাম দিন।" }, 400);
+    }
+    try {
+      const id = randomId();
+      await env.DB.prepare("INSERT INTO content_categories (id, content_type, name) VALUES (?, ?, ?)").bind(id, contentType, name).run();
+      return json({ ok: true, category: { id, content_type: contentType, name } }, 201);
+    } catch (error) {
+      return json({ error: "এই Category আগে থেকেই আছে।" }, 409);
+    }
+  }
 
   // Footer content can only be changed by users with footer_manage permission.
   if (path === "/api/site-settings" && method === "PUT") {
@@ -3233,6 +3285,7 @@ WHERE id = ? AND status = 'pending'
   // Create post
   if (path === "/api/posts" && method === "POST") {
     if (!can(admin, env, "article_write")) return forbidden();
+    await ensureContentSchema(env);
 
     const p = await body(req);
     const id = randomId();
@@ -3256,9 +3309,9 @@ WHERE id = ? AND status = 'pending'
           id, title_bn, title_en, slug,
           excerpt_bn, excerpt_en,
           body_bn, body_en, image,
-          author_name, category, tags, status, author_id, is_news
+          author_name, category, tags, status, author_id, is_news, post_type
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         id,
         p.title_bn || "নতুন পোস্ট",
@@ -3274,7 +3327,8 @@ WHERE id = ? AND status = 'pending'
         p.tags || "",
         status,
         admin.id,
-        p.is_news === 1 || p.is_news === true ? 1 : 0
+        p.post_type === "news" || p.is_news === 1 || p.is_news === true ? 1 : 0,
+        ["article", "news", "post", "job"].includes(String(p.post_type || "")) ? String(p.post_type) : (p.is_news === 1 || p.is_news === true ? "news" : "article")
       ).run();
 
       if (status === "published") {
@@ -3299,6 +3353,7 @@ WHERE id = ? AND status = 'pending'
 
   // Update post
   if (path.startsWith("/api/posts/") && method === "PUT") {
+    await ensureContentSchema(env);
     const id = decodeURIComponent(path.split("/").pop());
 
     const existing = await env.DB.prepare(
@@ -3331,7 +3386,7 @@ WHERE id = ? AND status = 'pending'
           title_bn = ?, title_en = ?, slug = ?,
           excerpt_bn = ?, excerpt_en = ?,
           body_bn = ?, body_en = ?, image = ?,
-          author_name = ?, category = ?, tags = ?, is_news = ?,
+          author_name = ?, category = ?, tags = ?, is_news = ?, post_type = ?,
           status = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).bind(
@@ -3346,7 +3401,8 @@ WHERE id = ? AND status = 'pending'
         String(p.author_name || "").trim().slice(0, 100),
         p.category || "সাধারণ",
         p.tags || "",
-        p.is_news === 1 || p.is_news === true ? 1 : 0,
+        p.post_type === "news" || p.is_news === 1 || p.is_news === true ? 1 : 0,
+        ["article", "news", "post", "job"].includes(String(p.post_type || "")) ? String(p.post_type) : (p.is_news === 1 || p.is_news === true ? "news" : "article"),
         status,
         id
       ).run();
