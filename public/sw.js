@@ -38,22 +38,32 @@ self.addEventListener("push", event => {
   const notificationData = data.data && typeof data.data === "object"
     ? data.data
     : {};
-  const title = String(notification.title || data.title || DEFAULT_TITLE).slice(0, 150);
+  const originalType = String(notification.type || data.type || "general");
+  const sentAt = data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime())
+    ? new Date(data.timestamp).getTime()
+    : Date.now();
+  // A WebRTC offer is only answerable while its ICE/SDP session is fresh.
+  // Keep the Push queued for up to 24h, but turn late deliveries into a missed-call notice.
+  const missedCall = originalType === "chat_call" && Date.now() - sentAt > 90000;
+  const type = missedCall ? "chat_call_missed" : originalType;
+  const title = missedCall
+    ? "ReadOn-এ মিসড কল"
+    : String(notification.title || data.title || DEFAULT_TITLE).slice(0, 150);
+  const message = String(
+    notification.message ||
+    notification.body ||
+    data.message ||
+    data.body ||
+    "ReadOn-এ নতুন আপডেট এসেছে।"
+  ).slice(0, 500);
   const options = {
-    body: String(
-      notification.message ||
-      notification.body ||
-      data.message ||
-      data.body ||
-      "ReadOn-এ নতুন আপডেট এসেছে।"
-    ).slice(0, 500),
-    data: { url: safeNotificationUrl(notification.url || notificationData.url || data.url), type: String(notification.type || data.type || "general") },
+    body: missedCall ? message + " কলটি মিস হয়েছে। চাইলে Kotha থেকে ফিরতি কল করুন।" : message,
+    data: { url: safeNotificationUrl(notification.url || notificationData.url || data.url), type },
     icon: "/Favicon.png",
     badge: "/Favicon.png",
-    timestamp: data.timestamp && !Number.isNaN(new Date(data.timestamp).getTime()) ? new Date(data.timestamp).getTime() : Date.now(),
+    timestamp: sentAt,
     silent: false,
     dir: "auto",
-    // A fresh tag per push prevents Android from silently replacing an older notice.
     tag: String(
       notification.tag ||
       data.tag ||
@@ -62,18 +72,23 @@ self.addEventListener("push", event => {
       ("readon-" + (data.timestamp || Date.now()))
     ).slice(0, 100),
     renotify: true,
-    requireInteraction: (notification.type || data.type) === "chat_call",
-    vibrate: (notification.type || data.type) === "chat_call" ? [500, 180, 500, 180, 700, 180, 700] : [180, 80, 180],
-    actions: (notification.type || data.type) === "chat_call"
+    requireInteraction: type === "chat_call",
+    vibrate: type === "chat_call" ? [500, 180, 500, 180, 700, 180, 700] : [180, 80, 180],
+    actions: type === "chat_call"
       ? [
           { action: "answer", title: "কল ধরুন" },
           { action: "dismiss", title: "বন্ধ করুন" }
         ]
-      : [
-          { action: "open", title: "ReadOn খুলুন" },
-          { action: "dismiss", title: "বন্ধ করুন" }
-        ]
-    // No custom sound API exists for web notifications; Android/Chrome controls sound.
+      : type === "chat_call_missed"
+        ? [
+            { action: "callback", title: "Kotha খুলুন" },
+            { action: "dismiss", title: "বন্ধ করুন" }
+          ]
+        : [
+            { action: "open", title: "ReadOn খুলুন" },
+            { action: "dismiss", title: "বন্ধ করুন" }
+          ]
+    // Browser/Android controls notification sound; websites cannot force it.
   };
 
   event.waitUntil((async () => {
@@ -119,7 +134,7 @@ self.addEventListener("notificationclick", event => {
 
   const targetUrl = safeNotificationUrl(event.notification.data?.url);
   // Answer opens Kotha directly; the active page then joins the still-live WebRTC offer.
-  if (event.action && event.action !== "answer" && event.action !== "open") return;
+  if (event.action && !["answer", "open", "callback"].includes(event.action)) return;
 
   event.waitUntil(
     self.clients.matchAll({
