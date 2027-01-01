@@ -1789,7 +1789,7 @@ $("#newsCreateBtn")?.addEventListener("click", () => {
   if ($("#postType")) $("#postType").value = "news";
   go("editor");
 });
-async async function loadEditorCategoryOptions() {
+async function loadEditorCategoryOptions() {
   const list = $("#contentCategoryOptions");
   if (!list) return;
   try {
