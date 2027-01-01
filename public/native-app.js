@@ -52,7 +52,7 @@ if (heroSection && !document.getElementById("readonAppSections")) {
  document.head.appendChild(appStyle);
  const tabs=section.querySelector("#roAppSectionTabs"),content=section.querySelector("#roAppSectionContent");
  const sectionInfo={article:{label:"Article",icon:"book-open"},news:{label:"News Portal",icon:"newspaper"},post:{label:"Post",icon:"layers"},job:{label:"Job",icon:"briefcase-business"}};
- let currentType="article",currentCategory="all",contentPosts=[],contentCategories=[];
+ let currentType=new URLSearchParams(location.search).get("section")==="job"?"job":"article",currentCategory="all",contentPosts=[],contentCategories=[];
  const escApp=value=>String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const typeOf=p=>p.post_type||((Number(p.is_news)||p.is_news===true||p.is_news==="1")?"news":"article");
  function render(){
@@ -105,8 +105,8 @@ html.readon-native-app .topbar{min-height:60px!important;height:auto!important;p
 html.readon-native-app .topbar .brand{display:flex!important;align-items:center!important;gap:7px!important;flex:0 1 auto!important;min-width:0!important;max-width:34%!important;font-size:17px!important;white-space:nowrap!important;overflow:hidden!important}
 html.readon-native-app .topbar .brand>span:last-child{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:1.15!important}
 html.readon-native-app .topbar .brand small{display:none!important}
-html.readon-native-app .topbar nav{display:none!important}
-html.readon-native-app .topbar .head-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;flex:1 1 auto!important;min-width:0!important;margin-left:auto!important}
+html.readon-native-app .topbar nav{display:none!important}html.readon-native-app .stats-strip{display:none!important}
+html.readon-native-app .topbar .header-search{display:flex!important;flex:1 1 60px!important;min-width:55px!important;max-width:none!important;height:36px!important;margin:0 2px!important;padding:0 7px!important}html.readon-native-app .topbar .header-search input{font-size:10px!important}html.readon-native-app .topbar .head-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:5px!important;flex:1 1 auto!important;min-width:0!important;margin-left:auto!important}
 html.readon-native-app .topbar .head-actions #readonNotificationMount,html.readon-native-app .topbar .head-actions #themeToggleBtn,html.readon-native-app .topbar .head-actions #langBtn,html.readon-native-app .topbar .head-actions .admin-link,html.readon-native-app .topbar .head-actions .menu-btn{display:none!important}
 html.readon-native-app #readonAppProfile[hidden]{display:none!important}
 html.readon-native-app #readonAppProfile{display:flex!important;align-items:center!important;gap:7px!important;max-width:clamp(112px,34vw,176px)!important;min-width:0!important;padding:4px 7px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#17251d!important;text-decoration:none!important;font:650 11px Inter,'Hind Siliguri',sans-serif!important;box-shadow:none!important}
