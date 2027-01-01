@@ -754,6 +754,121 @@ async function handleApi(req, env, url) {
   const path = url.pathname;
   const method = req.method;
 
+
+  // Registered-member private messaging for Kotha.
+  if (path.startsWith("/api/community-chat/")) {
+    const member = await auth(req, env);
+    if (!member) return json({ error: "কথা ব্যবহার করতে আগে Login করুন।" }, 401);
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS community_conversations (
+        id TEXT PRIMARY KEY,
+        user_one TEXT NOT NULL,
+        user_two TEXT NOT NULL,
+        last_message TEXT NOT NULL DEFAULT '',
+        last_message_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_one,user_two)
+      )
+    `).run();
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS community_messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        sender_id TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+    const isMember = async id => env.DB.prepare(
+      "SELECT id FROM community_conversations WHERE id = ? AND (user_one = ? OR user_two = ?)"
+    ).bind(id, member.id, member.id).first();
+
+    if (path === "/api/community-chat/users" && method === "GET") {
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+      const rows = await env.DB.prepare(`
+        SELECT id, display_name, email, photo_url, account_type
+        FROM users
+        WHERE is_active = 1 AND id != ?
+          AND (? = '' OR display_name LIKE ? OR email LIKE ?)
+        ORDER BY display_name COLLATE NOCASE LIMIT 40
+      `).bind(member.id, q, "%" + q + "%", "%" + q + "%").all();
+      return json({ users: rows.results || [] });
+    }
+
+    if (path === "/api/community-chat/conversations" && method === "GET") {
+      const rows = await env.DB.prepare(`
+        SELECT c.id,
+          CASE WHEN c.user_one = ? THEN u2.id ELSE u1.id END AS user_id,
+          CASE WHEN c.user_one = ? THEN COALESCE(u2.display_name,u2.email) ELSE COALESCE(u1.display_name,u1.email) END AS display_name,
+          CASE WHEN c.user_one = ? THEN u2.photo_url ELSE u1.photo_url END AS photo_url,
+          c.last_message,c.last_message_at,
+          (SELECT COUNT(*) FROM community_messages m WHERE m.conversation_id=c.id AND m.sender_id != ?
+            AND m.created_at > COALESCE((SELECT MAX(own.created_at) FROM community_messages own WHERE own.conversation_id=c.id AND own.sender_id=?),'1970-01-01')) AS unread
+        FROM community_conversations c
+        JOIN users u1 ON u1.id=c.user_one JOIN users u2 ON u2.id=c.user_two
+        WHERE c.user_one=? OR c.user_two=?
+        ORDER BY c.last_message_at DESC LIMIT 100
+      `).bind(member.id,member.id,member.id,member.id,member.id,member.id,member.id).all();
+      return json({ conversations: rows.results || [] });
+    }
+
+    if (path === "/api/community-chat/conversations" && method === "POST") {
+      const data = await body(req);
+      const otherId = String(data.user_id || "");
+      if (!otherId || otherId === member.id) return json({ error: "সঠিক Member নির্বাচন করুন।" }, 400);
+      const other = await env.DB.prepare("SELECT id FROM users WHERE id=? AND is_active=1").bind(otherId).first();
+      if (!other) return json({ error: "এই Member পাওয়া যায়নি।" }, 404);
+      const one = member.id < otherId ? member.id : otherId;
+      const two = member.id < otherId ? otherId : member.id;
+      let conversation = await env.DB.prepare("SELECT id FROM community_conversations WHERE user_one=? AND user_two=?").bind(one,two).first();
+      if (!conversation) {
+        const id = randomId();
+        await env.DB.prepare("INSERT OR IGNORE INTO community_conversations (id,user_one,user_two) VALUES (?,?,?)").bind(id,one,two).run();
+        conversation = await env.DB.prepare("SELECT id FROM community_conversations WHERE user_one=? AND user_two=?").bind(one,two).first();
+      }
+      return json({ conversation });
+    }
+
+    if (path === "/api/community-chat/messages" && method === "GET") {
+      const id = String(url.searchParams.get("conversation_id") || "");
+      if (!await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" }, 403);
+      const rows = await env.DB.prepare("SELECT id,sender_id,message,created_at FROM community_messages WHERE conversation_id=? ORDER BY created_at ASC,rowid ASC LIMIT 500").bind(id).all();
+      return json({ messages: rows.results || [] });
+    }
+
+    if (path === "/api/community-chat/messages" && method === "POST") {
+      const data = await body(req);
+      const id = String(data.conversation_id || "");
+      const message = String(data.message || "").trim();
+      if (!await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" }, 403);
+      if (!message || message.length > 4000) return json({ error: "মেসেজ ১-৪০০০ অক্ষরের মধ্যে লিখুন।" }, 400);
+      const messageId = randomId();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO community_messages (id,conversation_id,sender_id,message) VALUES (?,?,?,?)").bind(messageId,id,member.id,message),
+        env.DB.prepare("UPDATE community_conversations SET last_message=?,last_message_at=CURRENT_TIMESTAMP WHERE id=?").bind(message.slice(0,300),id)
+      ]);
+      return json({ ok:true, message:{id:messageId,sender_id:member.id,message} },201);
+    }
+
+    if (path === "/api/community-chat/signals" && (method === "GET" || method === "POST")) {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS community_signals (id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT NOT NULL,sender_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL DEFAULT '{}',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const data = method === "POST" ? await body(req) : {};
+      const id = String(method === "GET" ? url.searchParams.get("conversation_id") || "" : data.conversation_id || "");
+      if (!await isMember(id)) return json({ error: "এই Chat আপনার জন্য নয়।" },403);
+      if (method === "GET") {
+        const after = Math.max(0,Number(url.searchParams.get("after")||0));
+        const rows = await env.DB.prepare("SELECT id,sender_id,type,payload FROM community_signals WHERE conversation_id=? AND id>? AND sender_id!=? ORDER BY id LIMIT 100").bind(id,after,member.id).all();
+        return json({signals:(rows.results||[]).map(x=>({...x,payload:JSON.parse(x.payload||"{}")}))});
+      }
+      const type=String(data.type||"");
+      if (!["offer","answer","ice","hangup"].includes(type)) return json({error:"Invalid call signal"},400);
+      const payload=JSON.stringify(data.payload||{});
+      if(payload.length>120000)return json({error:"Call signal too large"},413);
+      const result=await env.DB.prepare("INSERT INTO community_signals (conversation_id,sender_id,type,payload) VALUES (?,?,?,?)").bind(id,member.id,type,payload).run();
+      return json({ok:true,id:result.meta?.last_row_id||0},201);
+    }
+  }
+
   // ReadOn live chat: visitor conversation and Main Admin inbox.
   if (path.startsWith("/api/chat/")) {
     await env.DB.prepare(`
