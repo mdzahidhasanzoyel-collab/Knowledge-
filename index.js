@@ -2018,6 +2018,24 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     return json({ submissions: rows.results || [] });
   }
 
+  if (path === "/api/user-submissions/upload-sign" && method === "POST") {
+    const user = await auth(req, env);
+    if (!user) return json({ error: "Login করে Upload করুন।" }, 401);
+    const config = await cloudinaryConfig(env);
+    if (!config.ok) return json({ error: "Cloudinary configuration is incomplete.", missing: config.missing }, 500);
+    const data = await body(req);
+    const resourceType = data.resource_type === "video" ? "video" : "image";
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = "knowledge/user-submissions/" + resourceType + "s";
+    const params = { folder, timestamp: String(timestamp) };
+    const signature = await cloudinarySignature(params, env.CLOUDINARY_API_SECRET);
+    return json({
+      ok: true, cloud_name: env.CLOUDINARY_CLOUD_NAME, api_key: env.CLOUDINARY_API_KEY,
+      timestamp, folder, signature, resource_type: resourceType,
+      upload_url: `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`
+    });
+  }
+
   if (path === "/api/user-submissions" && method === "POST") {
     const user = await auth(req, env);
     if (!user) return json({ error: "Login করে জমা দিন।" }, 401);
