@@ -36,7 +36,7 @@
   settings.id="readonAppSettings";settings.type="button";settings.textContent="⚙";settings.setAttribute("aria-label","App settings");
   const panel=document.createElement("section");
   panel.id="readonAppSettingsPanel";panel.hidden=true;
-  panel.innerHTML='<strong>ReadOn App Settings</strong><label><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" type="button">Account Login</button>';
+  panel.innerHTML='<strong>ReadOn App Settings</strong><label><span>App click sound</span><input id="readonAppSoundToggle" type="checkbox"></label><button id="readonAppSignInAgain" type="button">Account Login</button><button id="readonAppLogout" type="button" style="background:#fff0ed;color:#b42318">Logout</button>';
   document.body.append(settings,panel);
   const soundKey="readon_app_click_sound";
   const soundOn=()=>localStorage.getItem(soundKey)!=="off";
@@ -44,6 +44,17 @@
   settings.addEventListener("click",()=>{panel.hidden=!panel.hidden;});
   panel.querySelector("#readonAppSoundToggle").addEventListener("change",e=>localStorage.setItem(soundKey,e.target.checked?"on":"off"));
   panel.querySelector("#readonAppSignInAgain").addEventListener("click",()=>{panel.hidden=true;showGate();});
+  panel.querySelector("#readonAppLogout").addEventListener("click",async()=>{
+    const button=panel.querySelector("#readonAppLogout");
+    button.disabled=true;button.textContent="Logout হচ্ছে...";
+    try{
+      await fetch("/api/logout",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},cache:"no-store"});
+      hideGate();panel.hidden=true;location.reload();
+    }catch(_){
+      button.disabled=false;button.textContent="Logout";
+      alert("Logout সম্পন্ন হয়নি। আবার চেষ্টা করুন।");
+    }
+  });
   let audioContext=null,lastSound=0;
   document.addEventListener("click",e=>{
     if(!soundOn()||e.target.closest("#readonAppAuthGate")||e.target.closest("#readonAppSettingsPanel"))return;
