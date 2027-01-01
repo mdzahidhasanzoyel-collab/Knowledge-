@@ -513,3 +513,25 @@ html[data-theme="dark"] .hero-slider::before,html[data-theme="dark"] .post-image
 .posts-grid>.post-card{min-width:0;align-self:stretch}
 .posts-grid>.post-card>.post-image{display:block;width:100%;height:auto;aspect-ratio:16/9!important;flex:0 0 auto;overflow:hidden}
 .posts-grid>.post-card>.post-image>img{display:block;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover!important;object-position:center center}
+
+/* Ensure the mobile navigation control remains clearly visible above the header. */
+@media(max-width:800px){
+  .topbar .menu-btn{
+    position:relative!important;z-index:110;display:grid!important;
+    place-items:center!important;flex:0 0 42px;width:42px;height:42px;
+    min-width:42px;min-height:42px;padding:0!important;
+    border:1px solid #16845b!important;border-radius:11px!important;
+    background:#16845b!important;color:#fff!important;
+    opacity:1!important;visibility:visible!important;cursor:pointer;
+    box-shadow:0 3px 10px #16845b30;
+  }
+  .topbar .menu-btn svg{
+    display:block!important;width:23px!important;height:23px!important;
+    min-width:23px;min-height:23px;stroke:#fff!important;fill:none!important;
+    stroke-width:2.2!important;opacity:1!important;visibility:visible!important;
+  }
+  .topbar .menu-btn::after{
+    content:"";position:absolute;inset:-5px;pointer-events:none;
+  }
+  .topbar nav.open{z-index:109;box-shadow:0 12px 25px #102d1b18}
+}
