@@ -7,7 +7,6 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 
-# Prevent concurrent APK builds from racing to create different signing keys.
 concurrency:
   group: readon-android-apk-signing
   cancel-in-progress: false
@@ -27,13 +26,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      # The first successful build creates this key; later builds reuse it.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: readon-android-debug-signing-v1
-      - name: Use official ReadOn logo and remove outer white background
+      - name: Clean and enhance transparent ReadOn logo edges
         run: |
           mkdir -p android/app/src/main/res/drawable-nodpi
           curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o /tmp/readon-logo-original.png
@@ -49,21 +47,16 @@ jobs:
           seen = bytearray(w * h)
           q = deque()
 
-          def outer_background(x, y):
+          def outer_matte(x, y):
               r, g, b, a = px[x, y]
-              return a > 10 and min(r, g, b) >= 218 and max(r, g, b) - min(r, g, b) <= 24
+              return a > 8 and min(r, g, b) >= 170 and max(r, g, b) - min(r, g, b) <= 55
 
-          # Flood-fill only near-white pixels connected to the image edge.
-          for x in range(w):
-              for y in (0, h - 1):
-                  if outer_background(x, y):
-                      idx = y * w + x
-                      if not seen[idx]:
-                          seen[idx] = 1
-                          q.append((x, y))
+          # Remove connected white, grey and anti-aliased matte pixels, including diagonal edge pixels.
           for y in range(h):
-              for x in (0, w - 1):
-                  if outer_background(x, y):
+              for x in range(w):
+                  if x not in (0, w - 1) and y not in (0, h - 1):
+                      continue
+                  if outer_matte(x, y):
                       idx = y * w + x
                       if not seen[idx]:
                           seen[idx] = 1
@@ -72,13 +65,20 @@ jobs:
           while q:
               x, y = q.popleft()
               px[x, y] = (0, 0, 0, 0)
-              for nx, ny in ((x-1,y), (x+1,y), (x,y-1), (x,y+1)):
-                  if 0 <= nx < w and 0 <= ny < h:
-                      idx = ny * w + nx
-                      if not seen[idx] and outer_background(nx, ny):
-                          seen[idx] = 1
-                          q.append((nx, ny))
-          bbox = image.getbbox()
+              for dy in (-1, 0, 1):
+                  for dx in (-1, 0, 1):
+                      if dx == 0 and dy == 0:
+                          continue
+                      nx, ny = x + dx, y + dy
+                      if 0 <= nx < w and 0 <= ny < h:
+                          idx = ny * w + nx
+                          if not seen[idx] and outer_matte(nx, ny):
+                              seen[idx] = 1
+                              q.append((nx, ny))
+
+          # Trim fully transparent margins and preserve white details inside the green logo.
+          alpha = image.getchannel("A")
+          bbox = alpha.getbbox()
           if bbox:
               image = image.crop(bbox)
           image.save("android/app/src/main/res/drawable-nodpi/readon_logo.png", optimize=True)
