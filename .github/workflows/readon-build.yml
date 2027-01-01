@@ -26,6 +26,7 @@ jobs:
           node --check public/push.js
           node --check public/translate.js
           node --check public/sw.js
+          node --check public/chat.js
       - name: Build Cloudflare Worker (dry run)
         run: npm run build
 
