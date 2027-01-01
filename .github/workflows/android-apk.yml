@@ -1,4 +1,4 @@
-name: Build ReadOn Kotha Android APK
+name: Build ReadOn Android APK
 
 on:
   workflow_dispatch:
@@ -22,16 +22,41 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Use official ReadOn website logo
+      # Keep the same runner debug certificate so future debug APKs can update
+      # an already-installed APK instead of failing with a signature mismatch.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: readon-android-debug-signing-v1
+      - name: Use official ReadOn logo and crop outer white border
         run: |
           mkdir -p android/app/src/main/res/drawable-nodpi
-          curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o android/app/src/main/res/drawable-nodpi/readon_logo.png
+          curl -fL "https://raw.githubusercontent.com/mdzahidhasanzoyel-collab/Knowledge-/main/public/Favicon.png" -o /tmp/readon-logo-original.png
+          python3 - <<'PY'
+          from PIL import Image
+          image = Image.open("/tmp/readon-logo-original.png").convert("RGBA")
+          pixels = image.load()
+          points = []
+          for y in range(image.height):
+              for x in range(image.width):
+                  r, g, b, a = pixels[x, y]
+                  if a > 10 and not (r > 242 and g > 242 and b > 242):
+                      points.append((x, y))
+          if points:
+              left = min(p[0] for p in points)
+              top = min(p[1] for p in points)
+              right = max(p[0] for p in points) + 1
+              bottom = max(p[1] for p in points) + 1
+              image = image.crop((left, top, right, bottom))
+          image.save("android/app/src/main/res/drawable-nodpi/readon_logo.png", optimize=True)
+          PY
       - name: Build debug APK
         working-directory: android
         run: gradle :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: readon-kotha-debug-apk
+          name: readon-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
