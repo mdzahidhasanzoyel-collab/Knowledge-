@@ -926,6 +926,7 @@ const pageTitles = {
   hero: "Hero Image Slider",
   ebooks: "E-Book Library",
   comments: "Comments",
+  chat: "Live Chat",
   reviews: "Reviews & Ratings",
   users: "Users & Permissions",
   profile: "My Writer Profile",
