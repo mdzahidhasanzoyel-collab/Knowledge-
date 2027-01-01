@@ -3,7 +3,8 @@
 if(window.__READON_NATIVE_APP__)return;
 window.__READON_NATIVE_APP__=true;
 document.documentElement.classList.add("readon-native-app");
-if(!localStorage.getItem("knowledge_lang"))localStorage.setItem("knowledge_lang","en");
+if(!localStorage.getItem("readon_app_language")){localStorage.setItem("readon_app_language","en");localStorage.setItem("knowledge_lang","en");}
+else localStorage.setItem("knowledge_lang",localStorage.getItem("readon_app_language"));
 const guestModeKey="readon_app_guest_mode";
 const isGuestMode=()=>localStorage.getItem(guestModeKey)==="on";
 const setGuestMode=enabled=>{localStorage.setItem(guestModeKey,enabled?"on":"off");document.documentElement.classList.toggle("ro-app-guest",!!enabled);};
@@ -236,7 +237,7 @@ settings.addEventListener("click",()=>{panel.hidden=!panel.hidden;document.docum
 panel.querySelector(".ro-menu-head").insertAdjacentHTML("afterbegin",'<button type="button" id="roMenuBack" aria-label="Close menu">Back</button>');
 panel.querySelector("#roMenuBack").addEventListener("click",()=>{panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
 panel.querySelector("#readonAppSoundToggle").addEventListener("change",e=>localStorage.setItem(soundKey,e.target.checked?"on":"off"));
-panel.querySelector("#roMenuLanguage").addEventListener("click",()=>{const b=document.getElementById("langBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
+panel.querySelector("#roMenuLanguage").addEventListener("click",()=>{const b=document.getElementById("langBtn");if(b)b.click();localStorage.setItem("readon_app_language",localStorage.getItem("knowledge_lang")||"en");panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
 panel.querySelector("#roMenuTheme").addEventListener("click",()=>{const b=document.getElementById("themeToggleBtn");if(b)b.click();panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");document.body.style.overflow="";});
 panel.querySelector("#readonAppSignInAgain").addEventListener("click",()=>{panel.hidden=true;document.documentElement.classList.remove("ro-app-menu-open");showGate();});
 panel.querySelector("#readonAppLogout").addEventListener("click",async()=>{
