@@ -7,6 +7,9 @@ on:
       - "android/**"
       - ".github/workflows/android-apk.yml"
 
+permissions:
+  contents: write
+
 concurrency:
   group: readon-android-apk-signing
   cancel-in-progress: false
@@ -26,6 +29,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
@@ -51,7 +59,6 @@ jobs:
               r, g, b, a = px[x, y]
               return a > 8 and min(r, g, b) >= 170 and max(r, g, b) - min(r, g, b) <= 55
 
-          # Remove connected white, grey and anti-aliased matte pixels, including diagonal edge pixels.
           for y in range(h):
               for x in range(w):
                   if x not in (0, w - 1) and y not in (0, h - 1):
@@ -76,9 +83,7 @@ jobs:
                               seen[idx] = 1
                               q.append((nx, ny))
 
-          # Trim fully transparent margins and preserve white details inside the green logo.
-          alpha = image.getchannel("A")
-          bbox = alpha.getbbox()
+          bbox = image.getchannel("A").getbbox()
           if bbox:
               image = image.crop(bbox)
           image.save("android/app/src/main/res/drawable-nodpi/readon_logo.png", optimize=True)
@@ -86,9 +91,16 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle :app:assembleDebug
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: readon-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish APK release for in-app updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: ReadOn v${{ steps.app_version.outputs.version }}
+          generate_release_notes: true
+          files: android/app/build/outputs/apk/debug/app-debug.apk
