@@ -357,6 +357,51 @@ async function sendPush(subscription, message, env) {
   });
 }
 
+/* Send a private Web Push only to devices subscribed to one ReadOn member. */
+export async function sendUserPush(env, userId, notification) {
+  try {
+    if (!userId) return { ok: true, sent: 0 };
+    const rows = await env.DB.prepare(`
+      SELECT id, endpoint, p256dh, auth
+      FROM push_subscriptions
+      WHERE user_id = ?
+    `).bind(userId).all();
+
+    const payload = {
+      title: String(notification.title || "ReadOn").slice(0, 150),
+      body: String(notification.body || notification.message || "").slice(0, 500),
+      message: String(notification.body || notification.message || "").slice(0, 500),
+      url: String(notification.url || "/"),
+      type: String(notification.type || "chat_message"),
+      tag: String(notification.tag || ("readon-chat-" + randomId())).slice(0, 100),
+      timestamp: new Date().toISOString()
+    };
+
+    let sent = 0;
+    const expired = [];
+    await Promise.all((rows.results || []).map(async subscription => {
+      try {
+        const response = await sendPush(subscription, payload, env);
+        if (response.ok) sent++;
+        else if (response.status === 404 || response.status === 410) expired.push(subscription.id);
+        else console.error("PRIVATE CHAT PUSH PROVIDER ERROR", response.status);
+      } catch (error) {
+        console.error("PRIVATE CHAT PUSH ERROR", String(error));
+      }
+    }));
+
+    if (expired.length) {
+      await env.DB.batch(expired.map(id =>
+        env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id)
+      ));
+    }
+    return { ok: true, sent, failed: Math.max(0, (rows.results || []).length - sent) };
+  } catch (error) {
+    console.error("PRIVATE CHAT PUSH ERROR", String(error));
+    return { ok: false, sent: 0 };
+  }
+}
+
 /*
 Creates one notification record and sends push to all subscribed visitors.
 eventKey is UNIQUE in the notifications table, preventing duplicates.
