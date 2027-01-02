@@ -167,6 +167,7 @@
           <button class="nav" data-page="hero"><i data-lucide="images"></i><span>Hero Image Slider</span></button>
           <button class="nav" data-page="ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></button>
           <button class="nav" data-page="services"><i data-lucide="briefcase-business"></i><span>Our Services</span></button>
+          <button class="nav" data-page="navigation"><i data-lucide="list-tree"></i><span>Website Navigation</span></button>
           <button class="nav" data-page="user-submissions" id="userSubmissionsNav"><i data-lucide="inbox"></i><span>User Submissions</span></button>
         </div>
       </div>
@@ -248,6 +249,26 @@
           <div id="newsCategoryMsg" class="msg" aria-live="polite"></div>
         </form>
         <div id="newsCategoryList"></div>
+      </div>
+    </section>
+
+    <section id="navigationPage" class="page hidden">
+      <div class="panel">
+        <div class="panel-head"><h2>Website Navigation Features</h2><button type="button" class="btn light" id="navigationReloadBtn">Reload</button></div>
+        <p class="muted">ওয়েবসাইটের Navigation Menu-এর Feature, নাম, বিবরণ ও Link এখান থেকে পরিচালনা করুন। Visitor মেনুতে Hover বা Focus করলে বিবরণ দেখবে। Save করলে ওয়েবসাইটে নতুন তথ্য স্বয়ংক্রিয়ভাবে আপডেট হবে।</p>
+        <div id="navigationFeatureList"><p class="muted">Navigation loading...</p></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2 id="navigationEditorTitle">Add Navigation Feature</h2><button type="button" class="btn light" id="navigationResetBtn">Clear Form</button></div>
+        <form id="navigationFeatureForm" class="editor-form">
+          <input type="hidden" id="navigationFeatureId">
+          <div class="two"><div><label for="navigationTitleBn">Feature Name (বাংলা)</label><input id="navigationTitleBn" maxlength="100" required></div><div><label for="navigationTitleEn">Feature Name (English)</label><input id="navigationTitleEn" maxlength="100"></div></div>
+          <div class="two"><div><label for="navigationDescriptionBn">Hover Details (বাংলা)</label><textarea id="navigationDescriptionBn" rows="3" maxlength="500" required></textarea></div><div><label for="navigationDescriptionEn">Hover Details (English)</label><textarea id="navigationDescriptionEn" rows="3" maxlength="500"></textarea></div></div>
+          <label for="navigationUrl">Website Link</label><input id="navigationUrl" maxlength="500" placeholder="/news.html অথবা #latest" required>
+          <label><input id="navigationEnabled" type="checkbox" checked> Show this feature on website</label>
+          <div class="form-actions"><button class="btn" type="submit" id="navigationSaveBtn">Save Feature</button></div>
+          <div id="navigationMsg" class="msg" aria-live="polite"></div>
+        </form>
       </div>
     </section>
 
