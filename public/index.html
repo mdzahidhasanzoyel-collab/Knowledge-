@@ -418,6 +418,51 @@ footer a:not(.brand){color:var(--readon-green)!important}
 @media(max-width:900px){.topbar nav#primaryNav .nav-feature-item{display:block;width:100%}.topbar nav#primaryNav .nav-feature-link{align-items:flex-start;width:100%}.topbar nav#primaryNav .nav-submenu{position:static;display:none;transform:none;width:100%;margin:3px 0 8px;box-shadow:none;opacity:1;visibility:visible;pointer-events:auto}.topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu{display:block;transform:none}}
 </style>
   <link rel="stylesheet" href="/chat.css?v=20270101">
+<style id="website-header-services-refresh">
+/* Website-only header and navigation refresh */
+.topbar{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;height:auto!important;min-height:0!important;padding:0 clamp(14px,4vw,54px)!important;background:rgba(255,255,255,.97)!important}
+.topbar-main{width:100%;min-height:68px;display:flex;align-items:center;gap:14px}
+.topbar .head-actions{gap:10px!important}
+.topbar .menu-btn{display:none!important}
+.topbar nav#primaryNav{position:relative!important;inset:auto!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(12px,2vw,28px)!important;width:100%!important;min-height:48px!important;padding:7px 0 10px!important;background:transparent!important;border-top:1px solid #e6eee8!important;overflow:visible!important;flex-wrap:nowrap!important}
+.topbar nav#primaryNav>a,.topbar nav#primaryNav .nav-feature-link{color:#24352b!important;font-weight:650!important;font-size:13px!important;white-space:nowrap!important;padding:5px 0!important}
+.topbar nav#primaryNav .nav-feature-link:hover,.topbar nav#primaryNav>a:hover{color:#16845b!important}
+.topbar nav#primaryNav .nav-description{display:none!important}
+.topbar nav#primaryNav .nav-submenu{top:calc(100% + 1px)!important}
+.registration-link{width:42px!important;height:42px!important;min-width:42px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#25372d!important;box-shadow:none!important}
+.registration-link:hover{background:#edf5ef!important;color:#16845b!important}
+.registration-link i,.registration-link svg{width:23px!important;height:23px!important}
+.services-section{padding-top:32px!important;padding-bottom:38px!important;background:#f4f8f5!important}
+.service-card{cursor:pointer}
+.service-card:focus-visible{outline:3px solid #16845b;outline-offset:3px}
+.nav-submenu-text{cursor:default}
+html,body,*{scrollbar-width:none!important}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
+.readon-footer{background:#173b2a!important;color:#eaf7ef!important;border-top:0!important}
+.readon-footer .readon-footer-brand .brand,.readon-footer .brand-name-read,.readon-footer-column h3{color:#fff!important}
+.readon-footer .brand-name-on,.readon-footer small,.readon-footer-column a:hover,.readon-footer-bottom a{color:#9be2b6!important}
+.readon-footer p{color:#c8d9ce!important}
+.readon-footer-column a{color:#e0eee5!important}
+.readon-footer-bottom{border-color:#41614e!important;color:#b8cabc!important}
+@media(max-width:900px){
+ .topbar{padding:0 14px!important}
+ .topbar-main{min-height:62px!important}
+ .topbar nav#primaryNav{display:flex!important;position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;justify-content:flex-start!important;overflow-x:auto!important;overflow-y:visible!important;flex-wrap:nowrap!important;gap:20px!important;min-height:45px!important}
+ .topbar nav#primaryNav .nav-feature-item{display:flex!important;flex:0 0 auto!important;width:auto!important}
+ .topbar nav#primaryNav .nav-feature-link{align-items:center!important;width:auto!important}
+ .topbar nav#primaryNav .nav-submenu{position:absolute!important;top:100%!important;left:0!important;transform:none!important;width:min(290px,80vw)!important;box-shadow:0 16px 36px rgba(15,48,27,.16)!important}
+ .topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu{display:block!important}
+}
+@media(max-width:600px){
+ .topbar-main{gap:7px!important}
+ .topbar .brand{max-width:32%!important}
+ .topbar .header-search{flex:1 1 auto!important;min-width:50px!important;margin:0!important}
+ .topbar .head-actions{gap:3px!important}
+ .registration-link{width:36px!important;height:36px!important;min-width:36px!important}
+ .topbar nav#primaryNav{gap:17px!important;min-height:42px!important}
+ .topbar nav#primaryNav>a,.topbar nav#primaryNav .nav-feature-link{font-size:12px!important}
+}
+</style>
 </head>
 
 <body>
@@ -444,24 +489,22 @@ footer a:not(.brand){color:var(--readon-green)!important}
       <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Switch to dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.003.803.401Z"></path></svg></button>
       <button id="langBtn" class="lang-btn">English</button>
       <a class="admin-link" href="/admin.html"><i data-lucide="shield-check"></i> Admin</a>
-      <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle navigation menu" aria-controls="primaryNav" aria-expanded="false" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <button type="button" class="registration-link" id="showRegistrationBtn" aria-label="Create account" title="Create account">
-        <i data-lucide="user-plus"></i>
-        <span data-bn="নিবন্ধন" data-en="Registration">নিবন্ধন</span>
+      <button type="button" class="registration-link" id="showRegistrationBtn" aria-label="অ্যাকাউন্ট তৈরি করুন" title="অ্যাকাউন্ট তৈরি করুন">
+        <i data-lucide="user-round-plus"></i>
       </button>
     </div>
   </div>
 
   <nav id="primaryNav" aria-label="Main navigation">
-    <a href="#home" data-bn="হোম" data-en="Home"><span>হোম</span><span class="nav-description">ReadOn-এর মূল পাতায় ফিরে যান।</span></a>
-    <a href="#latest" data-bn="সর্বশেষ" data-en="Latest"><span>সর্বশেষ</span><span class="nav-description">নতুন প্রকাশিত লেখা ও আপডেট দেখুন।</span></a>
-    <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services"><span>আমাদের সেবা</span><span class="nav-description">ReadOn-এর সেবা ও সুবিধাগুলো দেখুন।</span></a>
-    <a href="#ebooks" data-bn="ই-বুক" data-en="E-Books"><span>ই-বুক</span><span class="nav-description">ই-বুক পড়ুন ও ডাউনলোড করুন।</span></a>
-    <a href="/news.html"><span>News Portal</span><span class="nav-description">সর্বশেষ সংবাদ ও গুরুত্বপূর্ণ আপডেট পড়ুন।</span></a>
-    <a href="/?section=job"><span>Job</span><span class="nav-description">চাকরি ও ক্যারিয়ার সম্পর্কিত তথ্য দেখুন।</span></a>
-    <a href="/mistry-lagbe/"><span>Mistry Lagbe</span><span class="nav-description">সার্ভিস ও কাজের প্রয়োজনীয় তথ্য দেখুন।</span></a>
-    <a href="#writers" data-bn="লেখক" data-en="Writers"><span>লেখক</span><span class="nav-description">লেখক ও তাঁদের প্রকাশিত লেখা দেখুন।</span></a>
-    <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About"><span>আমাদের সম্পর্কে</span><span class="nav-description">ReadOn সম্পর্কে আরও জানুন।</span></a>
+    <a href="#home" data-bn="হোম" data-en="Home"><span>হোম</span></a>
+    <a href="#latest" data-bn="সর্বশেষ" data-en="Latest"><span>সর্বশেষ</span></a>
+    <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services"><span>আমাদের সেবা</span></a>
+    <a href="#ebooks" data-bn="ই-বুক" data-en="E-Books"><span>ই-বুক</span></a>
+    <a href="/news.html" data-bn="নিউজ পোর্টাল" data-en="News Portal"><span>নিউজ পোর্টাল</span></a>
+    <a href="/?section=job" data-bn="চাকরি" data-en="Jobs"><span>চাকরি</span></a>
+    <a href="/mistry-lagbe/" data-bn="মিস্ত্রি লাগবে" data-en="Mistry Lagbe"><span>মিস্ত্রি লাগবে</span></a>
+    <a href="#writers" data-bn="লেখক" data-en="Writers"><span>লেখক</span></a>
+    <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About"><span>আমাদের সম্পর্কে</span></a>
   </nav>
 </header>
 
@@ -575,6 +618,19 @@ footer a:not(.brand){color:var(--readon-green)!important}
     </div>
   </section>
 
+  <section id="services" class="section services-section">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">READON SERVICES</span>
+        <h2 data-bn="আমাদের <em>সেবাসমূহ</em>" data-en="Our <em>Services</em>">আমাদের <em>সেবাসমূহ</em></h2>
+        <p data-bn="ReadOn-এর বিভিন্ন সেবা সম্পর্কে জানুন।" data-en="Explore the services offered by ReadOn.">ReadOn-এর বিভিন্ন সেবা সম্পর্কে জানুন।</p>
+      </div>
+    </div>
+    <div id="servicesGrid" class="services-grid">
+      <div class="services-empty">সেবাগুলো লোড হচ্ছে...</div>
+    </div>
+  </section>
+
   <section id="latest" class="section">
     <div class="section-heading">
       <div>
@@ -601,19 +657,6 @@ footer a:not(.brand){color:var(--readon-green)!important}
     </div>
   </section>
 
-
-  <section id="services" class="section services-section">
-    <div class="section-heading">
-      <div>
-        <span class="eyebrow">READON SERVICES</span>
-        <h2 data-bn="আমাদের <em>সেবাসমূহ</em>" data-en="Our <em>Services</em>">আমাদের <em>সেবাসমূহ</em></h2>
-        <p data-bn="ReadOn-এর বিভিন্ন সেবা সম্পর্কে জানুন।" data-en="Explore the services offered by ReadOn.">ReadOn-এর বিভিন্ন সেবা সম্পর্কে জানুন।</p>
-      </div>
-    </div>
-    <div id="servicesGrid" class="services-grid">
-      <div class="services-empty">সেবাগুলো লোড হচ্ছে...</div>
-    </div>
-  </section>
 
   <section id="writers" class="section writers-section">
     <div class="section-heading">
@@ -999,10 +1042,10 @@ footer a:not(.brand){color:var(--readon-green)!important}
   function render(services){
     const cards=services.map(service=>{
       const title=service.title||"Service",description=service.short_description||"",image=service.image_url||"",slug=service.slug||"",button=service.button_text||"বিস্তারিত দেখুন";
-      return `<article class="service-card">${image?`<img src="${escHTML(window.ReadOnImage?window.ReadOnImage(image,900):image)}" alt="${escHTML(title)}" loading="lazy" decoding="async">`:''}<div class="service-card-content"><h3>${escHTML(title)}</h3><p>${escHTML(description)}</p><a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">${escHTML(button)} <i data-lucide="arrow-right"></i></a></div></article>`;
+      return `<article class="service-card" role="link" tabindex="0" data-service-url="/service.html?slug=${encodeURIComponent(slug)}">${image?`<img src="${escHTML(window.ReadOnImage?window.ReadOnImage(image,900):image)}" alt="${escHTML(title)}" loading="lazy" decoding="async">`:''}<div class="service-card-content"><h3>${escHTML(title)}</h3><p>${escHTML(description)}</p><a class="service-card-link" href="/service.html?slug=${encodeURIComponent(slug)}">${escHTML(button)} <i data-lucide="arrow-right"></i></a></div></article>`;
     }).join("");
-    const mistry=`<article class="service-card"><div class="service-card-content"><div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px"><i data-lucide="hammer" style="width:27px;height:27px"></i></div><h3>মিস্ত্রি লাগবে</h3><p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p><a class="service-card-link" href="/mistry-lagbe/">সেবা নিন <i data-lucide="arrow-right"></i></a></div></article>`;
-    grid.innerHTML=cards+mistry;if(window.lucide)window.lucide.createIcons({root:grid});
+    const mistry=`<article class="service-card" role="link" tabindex="0" data-service-url="/mistry-lagbe/"><div class="service-card-content"><div style="width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#eaf7ef;color:#16845b;margin-bottom:14px"><i data-lucide="hammer" style="width:27px;height:27px"></i></div><h3>মিস্ত্রি লাগবে</h3><p>বাসা বা প্রতিষ্ঠানের প্রয়োজনীয় কাজের জন্য দক্ষ মিস্ত্রি খুঁজুন এবং সহজেই কাজের অনুরোধ পাঠান।</p><a class="service-card-link" href="/mistry-lagbe/">সেবা নিন <i data-lucide="arrow-right"></i></a></div></article>`;
+    grid.innerHTML=cards+mistry;grid.querySelectorAll(".service-card[data-service-url]").forEach(card=>{card.addEventListener("click",event=>{if(event.target.closest("a"))return;location.href=card.dataset.serviceUrl;});card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();location.href=card.dataset.serviceUrl;}});});if(window.lucide)window.lucide.createIcons({root:grid});
   }
   try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c&&Array.isArray(c.services)&&Date.now()-c.savedAt<86400000)render(c.services);}catch{}
   try{const response=await fetch("/api/services",{method:"GET",cache:"no-store",headers:{"Accept":"application/json"}});
@@ -1026,11 +1069,12 @@ footer a:not(.brand){color:var(--readon-green)!important}
         const bn=String(item.title_bn||item.title_en||""),en=String(item.title_en||bn),db=String(item.description_bn||""),de=String(item.description_en||db);
         const subs=Array.isArray(item.subfeatures)?item.subfeatures.filter(s=>s&&s.enabled!==false):[];
         const subMenu=subs.length?'<div class="nav-submenu" role="menu">'+subs.map(s=>{
-          const sh=String(s.url||"").trim();if(!/^(\/|#|https:\/\/)/i.test(sh)||/^\/\//.test(sh))return "";
+          const sh=String(s.url||"").trim(),validLink=/^(\/|#|https:\/\/)/i.test(sh)&&!/^\/\//.test(sh);
           const sb=String(s.title_bn||s.title_en||""),se=String(s.title_en||sb),sdb=String(s.description_bn||""),sde=String(s.description_en||sdb);
-          return '<a class="nav-submenu-item" role="menuitem" href="'+esc(sh)+'" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'"><strong>'+esc(sb)+'</strong><small data-bn="'+esc(sdb)+'" data-en="'+esc(sde)+'">'+esc(sdb)+'</small></a>';
+          const label='<strong>'+esc(sb)+'</strong>'+(sdb?'<small data-bn="'+esc(sdb)+'" data-en="'+esc(sde)+'">'+esc(sdb)+'</small>':'');
+          return validLink?'<a class="nav-submenu-item" role="menuitem" href="'+esc(sh)+'" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'">'+label+'</a>':'<div class="nav-submenu-item nav-submenu-text" role="menuitem" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'">'+label+'</div>';
         }).join("")+'</div>':'';
-        return '<div class="nav-feature-item"><a class="nav-feature-link" href="'+esc(href)+'" data-bn="'+esc(bn)+'" data-en="'+esc(en)+'"><span>'+esc(bn)+'</span>'+(db?'<span class="nav-description" data-bn="'+esc(db)+'" data-en="'+esc(de)+'">'+esc(db)+'</span>':'')+'</a>'+subMenu+'</div>';
+        return '<div class="nav-feature-item"><a class="nav-feature-link" href="'+esc(href)+'" data-bn="'+esc(bn)+'" data-en="'+esc(en)+'"><span>'+esc(bn)+'</span></a>'+subMenu+'</div>';
       }).join("");
       if(!loaded||markup!==lastMarkup){nav.innerHTML=markup;lastMarkup=markup;loaded=true;if(window.readonTranslateRefresh)window.readonTranslateRefresh();}
     }catch(error){console.warn("Managed navigation unavailable; keeping default navigation.",error);}
