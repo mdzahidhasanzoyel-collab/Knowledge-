@@ -2879,78 +2879,24 @@ $("#footerForm")?.addEventListener("submit", async event => {
 });
 $("#footerReloadBtn")?.addEventListener("click", loadFooterSettings);
 
-/* WEBSITE HEADER NAVIGATION FEATURE MANAGEMENT — website header only */
-let navigationFeatures = [];
-function navigationSubfeaturesToText(items) {
-  return (Array.isArray(items) ? items : []).map(item => [
-    item.title_bn || "", item.title_en || "", item.url || "",
-    item.description_bn || "", item.description_en || ""
-  ].join(" | ")).join("\n");
-}
-function navigationSubfeaturesFromText(value) {
-  return String(value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
-    const parts = line.split("|").map(part => part.trim());
-    if (parts.length < 2 || !parts[0]) throw new Error("Sub-feature-এর বাংলা নাম দিন।");
-    return { id: "sub-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)),
-      title_bn: parts[0], title_en: parts[1] || parts[0], url: parts[2] || "", description_bn: parts[3] || "", description_en: parts[4] || parts[3] || "", enabled: true };
-  });
-}
-function resetNavigationFeatureForm() {
-  $("#navigationFeatureForm")?.reset();
-  if ($("#navigationFeatureId")) $("#navigationFeatureId").value = "";
-  if ($("#navigationEnabled")) $("#navigationEnabled").checked = true;
-  if ($("#navigationEditorTitle")) $("#navigationEditorTitle").textContent = "Add Header Feature";
-  if ($("#navigationSaveBtn")) $("#navigationSaveBtn").innerHTML = '<i data-lucide="save"></i> Save Feature';
-  if (window.lucide) lucide.createIcons();
-}
-function renderNavigationFeatures() {
-  const list = $("#navigationFeatureList"), count = $("#navigationFeatureCount");
-  if (count) count.textContent = navigationFeatures.length + " items";
-  if (!list) return;
-  if (!navigationFeatures.length) { list.innerHTML = '<p class="muted">কোনো Header Feature নেই। Form থেকে নতুন Feature যোগ করুন।</p>'; return; }
-  list.innerHTML = '<div class="navigation-feature-list">' + navigationFeatures.map((feature,index) => {
-    const subs = Array.isArray(feature.subfeatures) ? feature.subfeatures.filter(x=>x.enabled!==false) : [];
-    return '<article class="navigation-feature-row"><div class="navigation-order">'+String(index+1).padStart(2,"0")+'</div><div class="navigation-feature-copy"><strong>'+esc(feature.title_bn||feature.title_en)+'</strong><p>'+esc(feature.description_bn||"")+'</p><small>'+esc(feature.url||"")+'</small><div class="navigation-meta"><span>'+subs.length+' Sub-feature</span><span class="'+(feature.enabled===false?'is-hidden':'is-visible')+'">'+(feature.enabled===false?'Hidden':'Live on website')+'</span></div>'+(subs.length?'<ul class="navigation-sub-preview">'+subs.map(s=>'<li>'+esc(s.title_bn||s.title_en)+'</li>').join("")+'</ul>':'')+'</div><div class="actions"><button type="button" class="mini" onclick="editNavigationFeature(\''+esc(feature.id)+'\')"><i data-lucide="pencil"></i> Edit</button><button type="button" class="mini delete" onclick="deleteNavigationFeature(\''+esc(feature.id)+'\')"><i data-lucide="trash-2"></i></button></div></article>';
-  }).join("") + "</div>";
-  if (window.lucide) lucide.createIcons({root:list});
-}
-async function loadNavigationFeatures() {
-  const list = $("#navigationFeatureList");
-  if (list) list.innerHTML = '<p class="muted">Header Features loading...</p>';
-  try { const data = await api("/api/navigation-features"); navigationFeatures = Array.isArray(data.features) ? data.features : []; renderNavigationFeatures(); msg("#navigationMsg", ""); }
-  catch (error) { if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
-}
-window.editNavigationFeature = id => {
-  const feature = navigationFeatures.find(item => String(item.id) === String(id)); if (!feature) return;
-  $("#navigationFeatureId").value = feature.id || ""; $("#navigationTitleBn").value = feature.title_bn || "";
-  $("#navigationTitleEn").value = feature.title_en || ""; $("#navigationUrl").value = feature.url || "";
-  $("#navigationEnabled").checked = feature.enabled !== false; $("#navigationSubfeatures").value = navigationSubfeaturesToText(feature.subfeatures);
-  $("#navigationEditorTitle").textContent = "Edit Header Feature"; $("#navigationSaveBtn").innerHTML = '<i data-lucide="save"></i> Update Feature';
-  if (window.lucide) lucide.createIcons(); $("#navigationTitleBn").focus();
-};
-window.deleteNavigationFeature = async id => {
-  const feature = navigationFeatures.find(item => String(item.id) === String(id));
-  if (!feature || !confirm('"' + (feature.title_bn || feature.title_en) + '" Header Feature Delete করবেন?')) return;
-  const next = navigationFeatures.filter(item => String(item.id) !== String(id));
-  try { const result = await api("/api/navigation-features", {method:"PUT",body:JSON.stringify({features:next})}); navigationFeatures=Array.isArray(result.features)?result.features:next; renderNavigationFeatures(); msg("#navigationMsg","Feature Delete হয়েছে এবং Website Header আপডেট হয়েছে।"); }
-  catch (error) { msg("#navigationMsg","Delete Error: "+error.message); }
-};
-$("#navigationFeatureForm")?.addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!isMainAdmin()) { msg("#navigationMsg","শুধু Main Admin Header Navigation পরিচালনা করতে পারবেন।"); return; }
-  let subfeatures; try { subfeatures=navigationSubfeaturesFromText($("#navigationSubfeatures").value); } catch(error) { msg("#navigationMsg",error.message); return; }
-  const id=$("#navigationFeatureId").value || (crypto.randomUUID?crypto.randomUUID():"nav-"+Date.now());
-  const feature={id,title_bn:$("#navigationTitleBn").value.trim(),title_en:$("#navigationTitleEn").value.trim(),description_bn:"",description_en:"",url:$("#navigationUrl").value.trim(),enabled:$("#navigationEnabled").checked,subfeatures};
-  if(!feature.title_bn||!feature.url){msg("#navigationMsg","বাংলা নাম ও Main Feature Link দিন।");return;}
-  const index=navigationFeatures.findIndex(item=>String(item.id)===String(id)),next=[...navigationFeatures];
-  if(index>=0)next[index]=feature;else next.push(feature);
-  const button=$("#navigationSaveBtn");if(button)button.disabled=true;msg("#navigationMsg","Saving Header Feature...");
-  try { const result=await api("/api/navigation-features",{method:"PUT",body:JSON.stringify({features:next})});navigationFeatures=Array.isArray(result.features)?result.features:next;renderNavigationFeatures();resetNavigationFeatureForm();msg("#navigationMsg","Header Feature ও Sub-features Website-এ আপডেট হয়েছে।"); }
-  catch(error){msg("#navigationMsg","Save Error: "+error.message);} finally{if(button)button.disabled=false;}
-});
-$("#navigationReloadBtn")?.addEventListener("click",loadNavigationFeatures);
-$("#navigationResetBtn")?.addEventListener("click",resetNavigationFeatureForm);
-
+/* WEBSITE HEADER FEATURE TAXONOMY MANAGER */
+let navigationFeatures=[],navigationTree=[];
+const navId=()=>"nav-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2));
+const navSafe=s=>esc(String(s??""));
+function navCapture(){const host=$("#navigationTaxonomyEditor");if(!host)return;[...host.querySelectorAll(".nav-tax-category")].forEach((el,i)=>{const c=navigationTree[i];el.querySelectorAll(":scope > .nav-tax-head input").forEach(x=>c[x.dataset.field]=x.value.trim());[...el.querySelectorAll(".nav-tax-sub")].forEach((sub,j)=>sub.querySelectorAll("input").forEach(x=>c.subcategories[j][x.dataset.field]=x.value.trim()));});}
+function navRender(){const host=$("#navigationTaxonomyEditor");if(!host)return;if(!navigationTree.length){host.innerHTML='<p class="muted">এখনো কোনো Category যোগ করা হয়নি।</p>';return;}host.innerHTML=navigationTree.map((c,i)=>'<div class="nav-tax-category" data-cat="'+i+'"><div class="nav-tax-head"><b>'+(i+1)+'</b><div class="nav-tax-names"><input data-field="title_bn" placeholder="Category বাংলা নাম" value="'+navSafe(c.title_bn)+'"><input data-field="title_en" placeholder="Category English name" value="'+navSafe(c.title_en)+'"></div><button type="button" class="mini delete" data-action="del-cat">×</button></div><div class="nav-tax-subs">'+(c.subcategories||[]).map((s,j)=>'<div class="nav-tax-sub" data-sub="'+j+'"><span>↳</span><input data-field="title_bn" placeholder="Sub-category বাংলা নাম" value="'+navSafe(s.title_bn)+'"><input data-field="title_en" placeholder="Sub-category English name" value="'+navSafe(s.title_en)+'"><button type="button" class="mini delete" data-action="del-sub">×</button></div>').join("")+'</div><button type="button" class="btn light nav-add-sub" data-action="add-sub">+ Sub-category যোগ করুন</button></div>').join("");}
+function navTreeData(items){return(items||[]).map(c=>({id:c.id||navId(),title_bn:c.title_bn||"",title_en:c.title_en||"",subcategories:(c.subfeatures||[]).map(s=>({id:s.id||navId(),title_bn:s.title_bn||"",title_en:s.title_en||""}))}));}
+function navTreePayload(items){return(items||[]).map(c=>({id:c.id||navId(),title_bn:c.title_bn||"",title_en:c.title_en||"",url:"",description_bn:"",description_en:"",enabled:true,subfeatures:(c.subcategories||[]).map(s=>({id:s.id||navId(),title_bn:s.title_bn||"",title_en:s.title_en||"",url:"",description_bn:"",description_en:"",enabled:true}))}));}
+function resetNavigationFeatureForm(){$("#navigationFeatureForm")?.reset();$("#navigationFeatureId").value="";$("#navigationEnabled").checked=true;navigationTree=[];navRender();$("#navigationEditorTitle").textContent="মূল Feature যোগ করুন";$("#navigationSaveBtn").textContent="Save Feature";}
+function renderNavigationFeatures(){const list=$("#navigationFeatureList"),count=$("#navigationFeatureCount");if(count)count.textContent=navigationFeatures.length+" items";if(!list)return;list.innerHTML=navigationFeatures.map((f,i)=>'<article class="navigation-feature-row"><div class="navigation-order">'+(i+1)+'</div><div class="navigation-feature-copy"><strong>'+navSafe(f.title_bn||f.title_en)+'</strong><p>'+navSafe(f.title_en||"")+'</p><div class="navigation-meta"><span>'+(f.subfeatures||[]).length+' Category</span><span>'+(f.enabled===false?"Hidden":"Live on website")+'</span></div></div><div class="actions"><button type="button" class="mini" onclick="editNavigationFeature(\''+navSafe(f.id)+'\')">Edit</button><button type="button" class="mini delete" onclick="deleteNavigationFeature(\''+navSafe(f.id)+'\')">Delete</button></div></article>').join("");}
+async function loadNavigationFeatures(){try{const d=await api("/api/navigation-features");navigationFeatures=d.features||[];renderNavigationFeatures();}catch(e){msg("#navigationMsg",e.message);}}
+window.editNavigationFeature=id=>{const f=navigationFeatures.find(x=>String(x.id)===String(id));if(!f)return;$("#navigationFeatureId").value=f.id;$("#navigationTitleBn").value=f.title_bn||"";$("#navigationTitleEn").value=f.title_en||"";$("#navigationEnabled").checked=f.enabled!==false;navigationTree=navTreeData(f.subfeatures);navRender();$("#navigationEditorTitle").textContent="মূল Feature সম্পাদনা";$("#navigationSaveBtn").textContent="Update Feature";};
+window.deleteNavigationFeature=async id=>{if(!confirm("এই Feature Delete করবেন?"))return;const next=navigationFeatures.filter(x=>String(x.id)!==String(id));try{const r=await api("/api/navigation-features",{method:"PUT",body:JSON.stringify({features:next})});navigationFeatures=r.features||next;renderNavigationFeatures();}catch(e){msg("#navigationMsg",e.message);}};
+$("#navigationAddCategory")?.addEventListener("click",()=>{navCapture();navigationTree.push({id:navId(),title_bn:"",title_en:"",subcategories:[]});navRender();});
+$("#navigationTaxonomyEditor")?.addEventListener("input",e=>{const c=e.target.closest(".nav-tax-category");if(!c)return;const i=+c.dataset.cat,s=e.target.closest(".nav-tax-sub");if(s)navigationTree[i].subcategories[+s.dataset.sub][e.target.dataset.field]=e.target.value;else navigationTree[i][e.target.dataset.field]=e.target.value;});
+$("#navigationTaxonomyEditor")?.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(!b)return;navCapture();const c=b.closest(".nav-tax-category"),i=+c.dataset.cat;if(b.dataset.action==="del-cat")navigationTree.splice(i,1);if(b.dataset.action==="del-sub")navigationTree[i].subcategories.splice(+b.closest(".nav-tax-sub").dataset.sub,1);if(b.dataset.action==="add-sub")navigationTree[i].subcategories.push({id:navId(),title_bn:"",title_en:""});navRender();});
+$("#navigationFeatureForm")?.addEventListener("submit",async e=>{e.preventDefault();if(!isMainAdmin()){msg("#navigationMsg","শুধু Main Admin এই অংশ পরিচালনা করতে পারবেন।");return;}navCapture();const bn=$("#navigationTitleBn").value.trim(),en=$("#navigationTitleEn").value.trim();if(!bn&&!en){msg("#navigationMsg","মূল Feature-এর বাংলা অথবা English নাম দিন।");return;}for(const c of navigationTree){if(!c.title_bn&&!c.title_en){msg("#navigationMsg","প্রতিটি Category-তে অন্তত একটি নাম দিন।");return;}for(const s of c.subcategories)if(!s.title_bn&&!s.title_en){msg("#navigationMsg","প্রতিটি Sub-category-তে অন্তত একটি নাম দিন।");return;}}const id=$("#navigationFeatureId").value||navId(),f={id,title_bn:bn,title_en:en,description_bn:"",description_en:"",url:"",enabled:$("#navigationEnabled").checked,subfeatures:navTreePayload(navigationTree)},next=[...navigationFeatures],i=next.findIndex(x=>String(x.id)===String(id));if(i<0)next.push(f);else next[i]=f;try{const r=await api("/api/navigation-features",{method:"PUT",body:JSON.stringify({features:next})});navigationFeatures=r.features||next;renderNavigationFeatures();resetNavigationFeatureForm();msg("#navigationMsg","Feature ও Category আপডেট হয়েছে।");}catch(err){msg("#navigationMsg",err.message);}});
+$("#navigationReloadBtn")?.addEventListener("click",loadNavigationFeatures);$("#navigationResetBtn")?.addEventListener("click",resetNavigationFeatureForm);
 /* START */
 
 check();
