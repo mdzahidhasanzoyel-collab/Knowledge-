@@ -1005,13 +1005,13 @@ footer a:not(.brand){color:var(--readon-green)!important}
   const nav=document.getElementById("primaryNav"); if(!nav)return;
   const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   let lastMarkup="";
+  let hasLoaded=false;
   async function refresh(){
     try{
       const response=await fetch("/api/navigation-features",{cache:"no-store",headers:{"Accept":"application/json"}});
       if(!response.ok)throw new Error("Navigation unavailable");
       const data=await response.json();
       const features=Array.isArray(data.features)?data.features.filter(item=>item&&item.enabled!==false):[];
-      if(!features.length)return;
       const markup=features.map(item=>{
         const href=String(item.url||"").trim();
         if(!/^(\/|#|https:\/\/)/i.test(href)||/^\/\//.test(href))return "";
@@ -1019,8 +1019,8 @@ footer a:not(.brand){color:var(--readon-green)!important}
         const descBn=String(item.description_bn||""), descEn=String(item.description_en||descBn);
         return '<a href="'+escapeHtml(href)+'" data-bn="'+escapeHtml(bn)+'" data-en="'+escapeHtml(en)+'"><span>'+escapeHtml(bn)+'</span><span class="nav-description" data-bn="'+escapeHtml(descBn)+'" data-en="'+escapeHtml(descEn)+'">'+escapeHtml(descBn)+'</span></a>';
       }).join("");
-      if(markup&&markup!==lastMarkup){
-        nav.innerHTML=markup; lastMarkup=markup;
+      if(!hasLoaded||markup!==lastMarkup){
+        nav.innerHTML=markup; lastMarkup=markup; hasLoaded=true;
         if(window.readonTranslateRefresh)window.readonTranslateRefresh();
       }
     }catch(error){console.warn("Managed navigation unavailable; keeping default navigation.",error);}
