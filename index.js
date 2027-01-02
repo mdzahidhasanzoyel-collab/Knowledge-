@@ -353,6 +353,8 @@ async function ensureFooterSettingsTable(env) {
   `).run();
 }
 
+const DEFAULT_NAVIGATION_FEATURES = [{"id":"home","title_bn":"হোম","title_en":"Home","description_bn":"ReadOn-এর মূল পাতায় ফিরে যান।","description_en":"Return to the ReadOn homepage.","url":"#home"},{"id":"latest","title_bn":"সর্বশেষ","title_en":"Latest","description_bn":"নতুন প্রকাশিত লেখা ও আপডেট দেখুন।","description_en":"Explore newly published articles and updates.","url":"#latest"},{"id":"services","title_bn":"আমাদের সেবা","title_en":"Our Services","description_bn":"ReadOn-এর সেবা ও সুবিধাগুলো দেখুন।","description_en":"Explore ReadOn services and features.","url":"#services"},{"id":"ebooks","title_bn":"ই-বুক","title_en":"E-Books","description_bn":"ই-বুক পড়ুন ও ডাউনলোড করুন।","description_en":"Read and download e-books.","url":"#ebooks"},{"id":"news","title_bn":"News Portal","title_en":"News Portal","description_bn":"সর্বশেষ সংবাদ ও গুরুত্বপূর্ণ আপডেট পড়ুন।","description_en":"Read the latest news and important updates.","url":"/news.html"},{"id":"jobs","title_bn":"Job","title_en":"Jobs","description_bn":"চাকরি ও ক্যারিয়ার সম্পর্কিত তথ্য দেখুন।","description_en":"Explore jobs and career opportunities.","url":"/?section=job"},{"id":"mistry-lagbe","title_bn":"Mistry Lagbe","title_en":"Mistry Lagbe","description_bn":"সার্ভিস ও কাজের প্রয়োজনীয় তথ্য দেখুন।","description_en":"Find services and skilled professionals.","url":"/mistry-lagbe/"},{"id":"writers","title_bn":"লেখক","title_en":"Writers","description_bn":"লেখক ও তাঁদের প্রকাশিত লেখা দেখুন।","description_en":"Meet writers and explore their publications.","url":"#writers"},{"id":"about","title_bn":"আমাদের সম্পর্কে","title_en":"About","description_bn":"ReadOn সম্পর্কে আরও জানুন।","description_en":"Learn more about ReadOn.","url":"#about"}];
+
 const DEFAULT_FOOTER_SETTINGS = {
   tagline: "জ্ঞান • গল্প • অনুপ্রেরণা",
   description: "ReadOn হলো জ্ঞান, গল্প, সংবাদ ও চিন্তাশীল পাঠের একটি স্বাধীন ডিজিটাল প্ল্যাটফর্ম।",
@@ -1997,6 +1999,17 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   }
 
 
+  // Public website navigation features, editable from the Admin Panel.
+  if (path === "/api/navigation-features" && method === "GET") {
+    await ensureFooterSettingsTable(env);
+    const saved = await env.DB.prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?").bind("navigation_features").first();
+    let features = DEFAULT_NAVIGATION_FEATURES;
+    if (saved?.setting_value) {
+      try { const parsed = JSON.parse(saved.setting_value); if (Array.isArray(parsed)) features = parsed; } catch (_) {}
+    }
+    return json({ features });
+  }
+
   // User-submitted public content. Main Admin controls approval and publication.
   if (path === "/api/user-submissions" && method === "GET") {
     const user = await auth(req, env);
@@ -2472,6 +2485,36 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     } catch (error) {
       return json({ error: "এই Category আগে থেকেই আছে।" }, 409);
     }
+  }
+
+  // Main Admin can manage public website navigation using the existing site_settings store.
+  if (path === "/api/navigation-features" && method === "PUT") {
+    if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin Website Navigation পরিচালনা করতে পারবেন।");
+    await ensureFooterSettingsTable(env);
+    const data = await body(req);
+    if (!Array.isArray(data.features) || data.features.length > 40) return json({ error: "সর্বোচ্চ ৪০টি Navigation Feature যোগ করা যাবে।" }, 400);
+    const features = [];
+    const ids = new Set();
+    for (const item of data.features) {
+      const id = String(item.id || randomId()).trim().slice(0, 80);
+      const titleBn = String(item.title_bn || "").trim().slice(0, 100);
+      const titleEn = String(item.title_en || titleBn).trim().slice(0, 100);
+      const descriptionBn = String(item.description_bn || "").trim().slice(0, 500);
+      const descriptionEn = String(item.description_en || descriptionBn).trim().slice(0, 500);
+      const href = String(item.url || "").trim().slice(0, 500);
+      const enabled = item.enabled !== false;
+      if (!titleBn || !descriptionBn || !href) return json({ error: "প্রতিটি Feature-এর নাম, বিবরণ ও Link দিতে হবে।" }, 400);
+      if (!/^(\/|#|https:\/\/)/i.test(href) || /^\/\//.test(href) || /[\r\n]/.test(href)) return json({ error: "Feature Link অবশ্যই নিরাপদ relative path, anchor অথবা HTTPS URL হতে হবে।" }, 400);
+      if (ids.has(id)) return json({ error: "একই Feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
+      ids.add(id);
+      features.push({ id, title_bn: titleBn, title_en: titleEn, description_bn: descriptionBn, description_en: descriptionEn, url: href, enabled });
+    }
+    await env.DB.prepare(`
+      INSERT INTO site_settings (setting_key, setting_value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP
+    `).bind("navigation_features", JSON.stringify(features)).run();
+    return json({ ok: true, features, message: "Website Navigation আপডেট হয়েছে।" });
   }
 
   // Footer content can only be changed by users with footer_manage permission.
