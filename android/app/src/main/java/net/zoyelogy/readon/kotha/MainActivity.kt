@@ -15,6 +15,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -50,6 +52,9 @@ class MainActivity : android.app.Activity() {
     private var pendingInstallUri: Uri? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequestCode = 4107
+    private val readyHandler = Handler(Looper.getMainLooper())
+    private var readyCheckAttempts = 0
+    private var readyCheckRunnable: Runnable? = null
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -96,12 +101,14 @@ class MainActivity : android.app.Activity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     firstPageLoaded = true
-                    hideLoading()
                     if (url?.startsWith("https://readon.zoyelogy.net/") == true) {
                         view?.evaluateJavascript(
-                            "(function(){var id='readon-android-scroll-fix';if(!document.getElementById(id)){var st=document.createElement('style');st.id=id;st.textContent='html.readon-native-app{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}html.readon-native-app body{height:auto!important;min-height:100vh!important;overflow-x:hidden!important;overflow-y:visible!important;touch-action:pan-y!important;position:relative!important}';document.head.appendChild(st);}if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;document.head.appendChild(s);})();",
+                            "(function(){document.documentElement.classList.add('readon-native-app');var id='readon-android-scroll-fix';if(!document.getElementById(id)){var st=document.createElement('style');st.id=id;st.textContent='html.readon-native-app{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:visible!important}html.readon-native-app body{display:block!important;height:auto!important;min-height:100vh!important;margin:0!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;position:relative!important}';document.head.appendChild(st);}if(window.__readonAppScriptLoading||window.__READON_NATIVE_APP__)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;s.onerror=function(){window.__readonAppScriptLoading=false;};document.head.appendChild(s);})();",
                             null
                         )
+                        waitForNativeAppReady()
+                    } else {
+                        hideLoading()
                     }
                 }
             }
@@ -166,6 +173,26 @@ class MainActivity : android.app.Activity() {
         showLoading()
         webView.loadUrl("https://readon.zoyelogy.net/")
         checkForAppUpdate()
+    }
+
+    private fun waitForNativeAppReady() {
+        readyCheckRunnable?.let { readyHandler.removeCallbacks(it) }
+        readyCheckAttempts = 0
+        val checker = object : Runnable {
+            override fun run() {
+                if (!::webView.isInitialized || isFinishing || isDestroyed) return
+                webView.evaluateJavascript("window.__READON_NATIVE_APP_READY__ === true") { result ->
+                    if (result == "true") {
+                        readyCheckRunnable = null
+                        hideLoading()
+                    } else if (readyCheckAttempts++ < 300) {
+                        readyHandler.postDelayed(this, 100)
+                    }
+                }
+            }
+        }
+        readyCheckRunnable = checker
+        readyHandler.postDelayed(checker, 100)
     }
 
     private fun checkForAppUpdate() {
@@ -326,6 +353,7 @@ class MainActivity : android.app.Activity() {
     override fun onDestroy() {
         try { unregisterReceiver(downloadReceiver) } catch (_: Exception) { }
         loadingAnimator?.cancel()
+        readyCheckRunnable?.let { readyHandler.removeCallbacks(it) }
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
         if (::webView.isInitialized) {
