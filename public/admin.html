@@ -253,27 +253,14 @@
     </section>
 
     <section id="navigationPage" class="page hidden">
-      <div class="navigation-admin-intro">
-        <div><span class="navigation-eyebrow">WEBSITE CONTROL CENTER</span><h2>Header Navigation Manager</h2><p>শুধু Website Header-এর Feature, Hover Details এবং Sub-feature পরিচালনা করুন। এখানে Save করা পরিবর্তন Website-এ স্বয়ংক্রিয়ভাবে দেখা যাবে।</p></div>
-        <button type="button" class="btn light" id="navigationReloadBtn"><i data-lucide="refresh-cw"></i> Reload</button>
-      </div>
+      <div class="navigation-admin-intro"><div><span class="navigation-eyebrow">WEBSITE CONTROL CENTER</span><h2>Header Feature Manager</h2><p>মূল Feature-এর নাম, Category ও Sub-category পরিচালনা করুন। কোনো Link বা বিবরণ যোগ করতে হবে না।</p></div><button type="button" class="btn light" id="navigationReloadBtn"><i data-lucide="refresh-cw"></i> Reload</button></div>
       <div class="navigation-admin-layout">
-        <section class="panel navigation-list-panel"><div class="panel-head"><div><h2>Header Features</h2><p class="muted">Feature নির্বাচন করে Edit করুন, অথবা নতুন Feature যোগ করুন।</p></div><span class="navigation-count" id="navigationFeatureCount">0 items</span></div><div id="navigationFeatureList"><p class="muted">Navigation loading...</p></div></section>
-        <section class="panel navigation-editor-panel"><div class="panel-head"><div><span class="navigation-eyebrow">FEATURE DETAILS</span><h2 id="navigationEditorTitle">Add Header Feature</h2></div><button type="button" class="btn light" id="navigationResetBtn">Clear</button></div>
-          <form id="navigationFeatureForm" class="editor-form">
-            <input type="hidden" id="navigationFeatureId">
-            <div class="navigation-form-section"><h3><i data-lucide="panel-top"></i> Main Feature</h3>
-              <div class="two"><div><label for="navigationTitleBn">নাম (বাংলা)</label><input id="navigationTitleBn" maxlength="100" placeholder="যেমন: আমাদের সেবা" required></div><div><label for="navigationTitleEn">Name (English)</label><input id="navigationTitleEn" maxlength="100" placeholder="Our Services"></div></div>
-              <label for="navigationUrl">Main Feature Link (যেখানে ক্লিক করলে যাবে)</label><input id="navigationUrl" maxlength="500" placeholder="/services অথবা #services" required>
-              <p class="muted">Header-এ শুধু Feature-এর নাম দেখাবে। নামের ওপর Hover করলে নিচে Sub-feature থাকলে দেখা যাবে।</p>
-              <label class="navigation-check"><input id="navigationEnabled" type="checkbox" checked> Website-এ এই Feature দেখাবে</label>
-            </div>
-            <div class="navigation-form-section"><div class="navigation-sub-head"><div><h3><i data-lucide="list-tree"></i> Sub-features</h3><p class="muted">এই Feature-এর নিচে Hover/Dropdown-এ দেখানোর item যোগ করুন। প্রতি লাইনে একটি Sub-feature।</p></div><span class="navigation-count">Optional</span></div>
-              <label for="navigationSubfeatures">Sub-feature details</label><textarea id="navigationSubfeatures" rows="8" class="navigation-sub-input" placeholder="বাংলা নাম | English name | Link (optional) | বাংলা বিবরণ | English description&#10;ওয়েব ডেভেলপমেন্ট | Web Development | /web-development | ওয়েবসাইট তৈরি ও উন্নয়ন | Website development&#10;ডিজিটাল মার্কেটিং | Digital Marketing | | অনলাইন প্রচারণা | Online promotion"></textarea>
-              <p class="muted">Format: বাংলা নাম | English name | Link (optional) | বাংলা বিবরণ | English description. Link না দিলেও Sub-feature দেখাবে।</p>
-            </div>
-            <div class="form-actions"><button class="btn" type="submit" id="navigationSaveBtn"><i data-lucide="save"></i> Save Feature</button></div>
-            <div id="navigationMsg" class="msg" aria-live="polite"></div>
+        <section class="panel navigation-list-panel"><div class="panel-head"><div><h2>মূল Feature</h2><p class="muted">Website Header-এর Feature তালিকা</p></div><span class="navigation-count" id="navigationFeatureCount">0</span></div><div id="navigationFeatureList"><p class="muted">Loading...</p></div></section>
+        <section class="panel navigation-editor-panel"><div class="panel-head"><div><span class="navigation-eyebrow">FEATURE STRUCTURE</span><h2 id="navigationEditorTitle">মূল Feature যোগ করুন</h2></div><button type="button" class="btn light" id="navigationResetBtn">Clear</button></div>
+          <form id="navigationFeatureForm" class="editor-form"><input type="hidden" id="navigationFeatureId">
+            <div class="navigation-form-section"><h3><i data-lucide="panel-top"></i> মূল Feature</h3><div class="two"><div><label for="navigationTitleBn">বাংলা নাম (ঐচ্ছিক)</label><input id="navigationTitleBn" maxlength="100" placeholder="যেমন: খবরাখবর"></div><div><label for="navigationTitleEn">English Name (Optional)</label><input id="navigationTitleEn" maxlength="100" placeholder="News Portal"></div></div><label class="navigation-check"><input id="navigationEnabled" type="checkbox" checked> Website-এ দেখাবে</label><p class="muted">বাংলা অথবা English—যেকোনো একটি নাম দিলেই হবে। দুটোই দিলে Language অনুযায়ী দেখাবে।</p></div>
+            <div class="navigation-form-section"><div class="navigation-sub-head"><div><h3><i data-lucide="list-tree"></i> Category ও Sub-category</h3><p class="muted">যেমন: খবরাখবর → জাতীয় → নির্বাচন। Link দেওয়ার দরকার নেই।</p></div><button type="button" class="btn light" id="navigationAddCategory"><i data-lucide="plus"></i> Category যোগ করুন</button></div><div id="navigationTaxonomyEditor" class="navigation-taxonomy-editor"><p class="muted">এখনো কোনো Category যোগ করা হয়নি।</p></div></div>
+            <div class="form-actions"><button class="btn" type="submit" id="navigationSaveBtn"><i data-lucide="save"></i> Save Feature</button></div><div id="navigationMsg" class="msg" aria-live="polite"></div>
           </form>
         </section>
       </div>
