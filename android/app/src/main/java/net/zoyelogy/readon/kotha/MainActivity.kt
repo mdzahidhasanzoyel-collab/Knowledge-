@@ -78,6 +78,9 @@ class MainActivity : android.app.Activity() {
         webView = WebView(this).apply {
             setBackgroundColor(Color.rgb(245, 250, 246))
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -96,7 +99,7 @@ class MainActivity : android.app.Activity() {
                     hideLoading()
                     if (url?.startsWith("https://readon.zoyelogy.net/") == true) {
                         view?.evaluateJavascript(
-                            "(function(){if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;document.head.appendChild(s);})();",
+                            "(function(){var id='readon-android-scroll-fix';if(!document.getElementById(id)){var st=document.createElement('style');st.id=id;st.textContent='html.readon-native-app{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}html.readon-native-app body{height:auto!important;min-height:100vh!important;overflow-x:hidden!important;overflow-y:visible!important;touch-action:pan-y!important;position:relative!important}';document.head.appendChild(st);}if(window.__readonAppScriptLoading)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;document.head.appendChild(s);})();",
                             null
                         )
                     }
