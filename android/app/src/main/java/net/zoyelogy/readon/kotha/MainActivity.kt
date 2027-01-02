@@ -181,7 +181,7 @@ class MainActivity : android.app.Activity() {
         val checker = object : Runnable {
             override fun run() {
                 if (!::webView.isInitialized || isFinishing || isDestroyed) return
-                webView.evaluateJavascript("window.__READON_NATIVE_APP_READY__ === true") { result ->
+                webView.evaluateJavascript("document.documentElement.classList.contains('ro-app-ready') || document.documentElement.classList.contains('ro-app-auth-open')") { result ->
                     if (result == "true") {
                         readyCheckRunnable = null
                         hideLoading()
