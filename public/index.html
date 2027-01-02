@@ -415,7 +415,8 @@ footer a:not(.brand){color:var(--readon-green)!important}
 .topbar nav#primaryNav .nav-submenu-item:hover,.topbar nav#primaryNav .nav-submenu-item:focus-visible{background:#eff8f1}
 .topbar nav#primaryNav .nav-submenu-item strong{font-size:12px;font-weight:700}
 .topbar nav#primaryNav .nav-submenu-item small{font-size:10px;line-height:1.45;color:#718276}
-@media(max-width:900px){.topbar nav#primaryNav .nav-feature-item{display:block;width:100%}.topbar nav#primaryNav .nav-feature-link{align-items:flex-start;width:100%}.topbar nav#primaryNav .nav-submenu{position:static;display:none;transform:none;width:100%;margin:3px 0 8px;box-shadow:none;opacity:1;visibility:visible;pointer-events:auto}.topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu{display:block;transform:none}}
+@media(max-width:900px){.topbar nav#primaryNav .nav-feature-item{display:block;width:100%}.topbar nav#primaryNav .nav-feature-link{align-items:flex-start;width:100%}.topbar nav#primaryNav .nav-submenu{position:static;display:none;transform:none;width:100%;margin:3px 0 8px;box-shadow:none;opacity:1;visibility:visible;pointer-events:auto}.topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu,.topbar nav#primaryNav .nav-feature-item.is-open .nav-submenu{display:block;transform:none}}
+ .nav-tax-item{position:relative}.nav-submenu-nested{position:absolute;left:100%;top:0;width:220px;padding:7px;background:#fff;border:1px solid #e2eee5;border-radius:10px;box-shadow:0 12px 28px #0f301b22;display:none}.nav-tax-item:hover>.nav-submenu-nested,.nav-tax-item:focus-within>.nav-submenu-nested{display:block}
 </style>
   <link rel="stylesheet" href="/chat.css?v=20270101">
 <style id="website-header-services-refresh">
@@ -451,7 +452,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0!imp
  .topbar nav#primaryNav .nav-feature-item{display:flex!important;flex:0 0 auto!important;width:auto!important}
  .topbar nav#primaryNav .nav-feature-link{align-items:center!important;width:auto!important}
  .topbar nav#primaryNav .nav-submenu{position:absolute!important;top:100%!important;left:0!important;transform:none!important;width:min(290px,80vw)!important;box-shadow:0 16px 36px rgba(15,48,27,.16)!important}
- .topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu{display:block!important}
+ .topbar nav#primaryNav .nav-feature-item:hover .nav-submenu,.topbar nav#primaryNav .nav-feature-item:focus-within .nav-submenu,.topbar nav#primaryNav .nav-feature-item.is-open .nav-submenu{display:block!important}
 }
 @media(max-width:600px){
  .topbar-main{gap:7px!important}
@@ -1054,33 +1055,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0!imp
     try{localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),services}));}catch{}render(services);
   }catch(error){console.error("Services loading error:",error);}
 })();
-/* Admin-managed website header navigation with hover sub-feature menu. */
-(function loadManagedNavigation(){
-  const nav=document.getElementById("primaryNav");if(!nav)return;
-  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let lastMarkup="",loaded=false;
-  async function refresh(){
-    try{
-      const response=await fetch("/api/navigation-features",{cache:"no-store",headers:{"Accept":"application/json"}});
-      if(!response.ok)throw new Error("Navigation unavailable");
-      const data=await response.json(),features=Array.isArray(data.features)?data.features.filter(x=>x&&x.enabled!==false):[];
-      const markup=features.map(item=>{
-        const href=String(item.url||"").trim();if(!/^(\/|#|https:\/\/)/i.test(href)||/^\/\//.test(href))return "";
-        const bn=String(item.title_bn||item.title_en||""),en=String(item.title_en||bn),db=String(item.description_bn||""),de=String(item.description_en||db);
-        const subs=Array.isArray(item.subfeatures)?item.subfeatures.filter(s=>s&&s.enabled!==false):[];
-        const subMenu=subs.length?'<div class="nav-submenu" role="menu">'+subs.map(s=>{
-          const sh=String(s.url||"").trim(),validLink=/^(\/|#|https:\/\/)/i.test(sh)&&!/^\/\//.test(sh);
-          const sb=String(s.title_bn||s.title_en||""),se=String(s.title_en||sb),sdb=String(s.description_bn||""),sde=String(s.description_en||sdb);
-          const label='<strong>'+esc(sb)+'</strong>'+(sdb?'<small data-bn="'+esc(sdb)+'" data-en="'+esc(sde)+'">'+esc(sdb)+'</small>':'');
-          return validLink?'<a class="nav-submenu-item" role="menuitem" href="'+esc(sh)+'" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'">'+label+'</a>':'<div class="nav-submenu-item nav-submenu-text" role="menuitem" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'">'+label+'</div>';
-        }).join("")+'</div>':'';
-        return '<div class="nav-feature-item"><a class="nav-feature-link" href="'+esc(href)+'" data-bn="'+esc(bn)+'" data-en="'+esc(en)+'"><span>'+esc(bn)+'</span></a>'+subMenu+'</div>';
-      }).join("");
-      if(!loaded||markup!==lastMarkup){nav.innerHTML=markup;lastMarkup=markup;loaded=true;if(window.readonTranslateRefresh)window.readonTranslateRefresh();}
-    }catch(error){console.warn("Managed navigation unavailable; keeping default navigation.",error);}
-  }
-  refresh();window.setInterval(refresh,30000);
-})();
+/* Dynamic header feature/category/sub-category navigation */
+(function(){const nav=document.getElementById("primaryNav");if(!nav)return;const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const map={news:"news",article:"article",articles:"article",post:"post",posts:"post",job:"job",jobs:"job"};const defaultHref={home:"#home",latest:"#latest",services:"#services",ebooks:"#ebooks",writers:"#writers",about:"#about","mistry-lagbe":"/mistry-lagbe/"};let old="";function url(type,c,s){const p=new URLSearchParams({type});if(c)p.set("category",c);if(s)p.set("subcategory",s);return "/content.html?"+p.toString();}async function load(){try{const r=await fetch("/api/navigation-features",{cache:"no-store"}),d=await r.json(),fs=(d.features||[]).filter(f=>f.enabled!==false);const html=fs.map(f=>{const id=String(f.id||"").toLowerCase(),type=map[id]||"article",bn=f.title_bn||f.title_en||"",en=f.title_en||f.title_bn||"",cats=f.subfeatures||[],href=f.url||defaultHref[id]||url(type,"","");const children=cats.map(c=>{const cb=c.title_bn||c.title_en||"",ce=c.title_en||c.title_bn||"",subs=c.subfeatures||[];return '<div class="nav-tax-item"><a class="nav-submenu-item" href="'+url(type,cb,"")+'" data-bn="'+esc(cb)+'" data-en="'+esc(ce)+'"><strong>'+esc(cb)+'</strong></a>'+(subs.length?'<div class="nav-submenu nav-submenu-nested">'+subs.map(s=>{const sb=s.title_bn||s.title_en||"",se=s.title_en||s.title_bn||"";return '<a class="nav-submenu-item" href="'+url(type,cb,sb)+'" data-bn="'+esc(sb)+'" data-en="'+esc(se)+'"><strong>'+esc(sb)+'</strong></a>';}).join("")+'</div>':'')+'</div>';}).join("");return '<div class="nav-feature-item"><a class="nav-feature-link" href="'+esc(href)+'" data-bn="'+esc(bn)+'" data-en="'+esc(en)+'"><span>'+esc(bn)+'</span></a>'+(children?'<div class="nav-submenu">'+children+'</div>':'')+'</div>';}).join("");if(html!==old){nav.innerHTML=html;old=html;if(window.readonTranslateRefresh)window.readonTranslateRefresh();}}catch(e){console.warn("Navigation load failed",e);}}nav.addEventListener("click",e=>{const a=e.target.closest(".nav-feature-link");if(a&&a.parentElement.querySelector(".nav-submenu")){e.preventDefault();a.parentElement.classList.toggle("is-open");}});load();setInterval(load,30000);})();
 if(window.lucide)window.lucide.createIcons();
 </script>
 
