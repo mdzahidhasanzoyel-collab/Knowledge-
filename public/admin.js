@@ -2923,8 +2923,7 @@ async function loadNavigationFeatures() {
 window.editNavigationFeature = id => {
   const feature = navigationFeatures.find(item => String(item.id) === String(id)); if (!feature) return;
   $("#navigationFeatureId").value = feature.id || ""; $("#navigationTitleBn").value = feature.title_bn || "";
-  $("#navigationTitleEn").value = feature.title_en || ""; $("#navigationDescriptionBn").value = feature.description_bn || "";
-  $("#navigationDescriptionEn").value = feature.description_en || ""; $("#navigationUrl").value = feature.url || "";
+  $("#navigationTitleEn").value = feature.title_en || ""; $("#navigationUrl").value = feature.url || "";
   $("#navigationEnabled").checked = feature.enabled !== false; $("#navigationSubfeatures").value = navigationSubfeaturesToText(feature.subfeatures);
   $("#navigationEditorTitle").textContent = "Edit Header Feature"; $("#navigationSaveBtn").innerHTML = '<i data-lucide="save"></i> Update Feature';
   if (window.lucide) lucide.createIcons(); $("#navigationTitleBn").focus();
@@ -2941,7 +2940,7 @@ $("#navigationFeatureForm")?.addEventListener("submit", async event => {
   if (!isMainAdmin()) { msg("#navigationMsg","শুধু Main Admin Header Navigation পরিচালনা করতে পারবেন।"); return; }
   let subfeatures; try { subfeatures=navigationSubfeaturesFromText($("#navigationSubfeatures").value); } catch(error) { msg("#navigationMsg",error.message); return; }
   const id=$("#navigationFeatureId").value || (crypto.randomUUID?crypto.randomUUID():"nav-"+Date.now());
-  const feature={id,title_bn:$("#navigationTitleBn").value.trim(),title_en:$("#navigationTitleEn").value.trim(),description_bn:$("#navigationDescriptionBn").value.trim(),description_en:$("#navigationDescriptionEn").value.trim(),url:$("#navigationUrl").value.trim(),enabled:$("#navigationEnabled").checked,subfeatures};
+  const feature={id,title_bn:$("#navigationTitleBn").value.trim(),title_en:$("#navigationTitleEn").value.trim(),description_bn:"",description_en:"",url:$("#navigationUrl").value.trim(),enabled:$("#navigationEnabled").checked,subfeatures};
   if(!feature.title_bn||!feature.url){msg("#navigationMsg","বাংলা নাম ও Main Feature Link দিন।");return;}
   const index=navigationFeatures.findIndex(item=>String(item.id)===String(id)),next=[...navigationFeatures];
   if(index>=0)next[index]=feature;else next.push(feature);
