@@ -1999,7 +1999,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
   }
 
 
-  // Public website navigation features, editable from the Admin Panel.
+  // Public website navigation features, including nested sub-features.
   if (path === "/api/navigation-features" && method === "GET") {
     await ensureFooterSettingsTable(env);
     const saved = await env.DB.prepare("SELECT setting_value FROM site_settings WHERE setting_key = ?").bind("navigation_features").first();
@@ -2007,7 +2007,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     if (saved?.setting_value) {
       try { const parsed = JSON.parse(saved.setting_value); if (Array.isArray(parsed)) features = parsed; } catch (_) {}
     }
-    return json({ features });
+    return json({ features: features.map(item => ({ ...item, subfeatures: Array.isArray(item.subfeatures) ? item.subfeatures : [] })) });
   }
 
   // User-submitted public content. Main Admin controls approval and publication.
@@ -2487,12 +2487,12 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     }
   }
 
-  // Main Admin can manage public website navigation using the existing site_settings store.
+  // Main Admin manages only the public website header navigation and its nested links.
   if (path === "/api/navigation-features" && method === "PUT") {
     if (!isMainAdmin(admin, env)) return forbidden("শুধু Main Admin Website Navigation পরিচালনা করতে পারবেন।");
     await ensureFooterSettingsTable(env);
     const data = await body(req);
-    if (!Array.isArray(data.features) || data.features.length > 40) return json({ error: "সর্বোচ্চ ৪০টি Navigation Feature যোগ করা যাবে।" }, 400);
+    if (!Array.isArray(data.features) || data.features.length > 40) return json({ error: "সর্বোচ্চ ৪০টি Header Feature যোগ করা যাবে।" }, 400);
     const features = [];
     const ids = new Set();
     for (const item of data.features) {
@@ -2503,18 +2503,35 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       const descriptionEn = String(item.description_en || descriptionBn).trim().slice(0, 500);
       const href = String(item.url || "").trim().slice(0, 500);
       const enabled = item.enabled !== false;
-      if (!titleBn || !descriptionBn || !href) return json({ error: "প্রতিটি Feature-এর নাম, বিবরণ ও Link দিতে হবে।" }, 400);
+      if (!titleBn || !descriptionBn || !href) return json({ error: "প্রতিটি Header Feature-এর বাংলা নাম, বিবরণ ও Link দিতে হবে।" }, 400);
       if (!/^(\/|#|https:\/\/)/i.test(href) || /^\/\//.test(href) || /[\r\n]/.test(href)) return json({ error: "Feature Link অবশ্যই নিরাপদ relative path, anchor অথবা HTTPS URL হতে হবে।" }, 400);
       if (ids.has(id)) return json({ error: "একই Feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
       ids.add(id);
-      features.push({ id, title_bn: titleBn, title_en: titleEn, description_bn: descriptionBn, description_en: descriptionEn, url: href, enabled });
+      const rawSubs = Array.isArray(item.subfeatures) ? item.subfeatures : [];
+      if (rawSubs.length > 30) return json({ error: "প্রতি Header Feature-এ সর্বোচ্চ ৩০টি Sub-feature যোগ করা যাবে।" }, 400);
+      const subIds = new Set();
+      const subfeatures = [];
+      for (const sub of rawSubs) {
+        const subId = String(sub.id || randomId()).trim().slice(0, 80);
+        const subBn = String(sub.title_bn || "").trim().slice(0, 100);
+        const subEn = String(sub.title_en || subBn).trim().slice(0, 100);
+        const subDescBn = String(sub.description_bn || "").trim().slice(0, 300);
+        const subDescEn = String(sub.description_en || subDescBn).trim().slice(0, 300);
+        const subUrl = String(sub.url || "").trim().slice(0, 500);
+        if (!subBn || !subDescBn || !subUrl) return json({ error: "প্রতিটি Sub-feature-এর বাংলা নাম, বিবরণ ও Link দিন।" }, 400);
+        if (!/^(\/|#|https:\/\/)/i.test(subUrl) || /^\/\//.test(subUrl) || /[\r\n]/.test(subUrl)) return json({ error: "Sub-feature Link অবশ্যই নিরাপদ relative path, anchor অথবা HTTPS URL হতে হবে।" }, 400);
+        if (subIds.has(subId)) return json({ error: "একই Sub-feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
+        subIds.add(subId);
+        subfeatures.push({ id: subId, title_bn: subBn, title_en: subEn, description_bn: subDescBn, description_en: subDescEn, url: subUrl, enabled: sub.enabled !== false });
+      }
+      features.push({ id, title_bn: titleBn, title_en: titleEn, description_bn: descriptionBn, description_en: descriptionEn, url: href, enabled, subfeatures });
     }
     await env.DB.prepare(`
       INSERT INTO site_settings (setting_key, setting_value, updated_at)
       VALUES (?, ?, CURRENT_TIMESTAMP)
       ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP
     `).bind("navigation_features", JSON.stringify(features)).run();
-    return json({ ok: true, features, message: "Website Navigation আপডেট হয়েছে।" });
+    return json({ ok: true, features, message: "Website Header Navigation আপডেট হয়েছে।" });
   }
 
   // Footer content can only be changed by users with footer_manage permission.
