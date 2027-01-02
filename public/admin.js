@@ -947,6 +947,7 @@ const pageTitles = {
   users: "Users & Permissions",
   profile: "My Writer Profile",
   services: "Our Services",
+  navigation: "Website Navigation Features",
   "registration-requests": "Registration Requests",
   "user-submissions": "User Content Submissions",
   footer: "Footer Management"
@@ -1059,6 +1060,7 @@ function go(page) {
   if (page === "ebooks") loadEbooks();
   if (page === "profile") loadWriterProfile();
   if (page === "services") loadServices();
+  if (page === "navigation") loadNavigationFeatures();
   if (page === "registration-requests") loadRegistrationRequests();
   if (page === "user-submissions") loadUserSubmissions();
   if (page === "footer") loadFooterSettings();
@@ -2876,6 +2878,87 @@ $("#footerForm")?.addEventListener("submit", async event => {
   finally { if (button) button.disabled = false; }
 });
 $("#footerReloadBtn")?.addEventListener("click", loadFooterSettings);
+
+/* WEBSITE NAVIGATION FEATURE MANAGEMENT */
+let navigationFeatures = [];
+function resetNavigationFeatureForm() {
+  $("#navigationFeatureForm")?.reset();
+  if ($("#navigationFeatureId")) $("#navigationFeatureId").value = "";
+  if ($("#navigationEnabled")) $("#navigationEnabled").checked = true;
+  if ($("#navigationEditorTitle")) $("#navigationEditorTitle").textContent = "Add Navigation Feature";
+  if ($("#navigationSaveBtn")) $("#navigationSaveBtn").textContent = "Save Feature";
+}
+function renderNavigationFeatures() {
+  const list = $("#navigationFeatureList");
+  if (!list) return;
+  if (!navigationFeatures.length) {
+    list.innerHTML = '<p class="muted">কোনো Navigation Feature নেই। নিচের Form থেকে নতুন Feature যোগ করুন।</p>';
+    return;
+  }
+  list.innerHTML = '<div class="navigation-feature-list">' + navigationFeatures.map(feature => `
+    <article class="navigation-feature-row"><div class="navigation-feature-copy">
+      <strong>${esc(feature.title_bn || feature.title_en)}</strong><p>${esc(feature.description_bn || "")}</p>
+      <small>${esc(feature.url || "")} · ${feature.enabled === false ? "Hidden" : "Visible"}</small>
+    </div><div class="actions">
+      <button type="button" class="mini" onclick="editNavigationFeature('${esc(feature.id)}')">Edit</button>
+      <button type="button" class="mini delete" onclick="deleteNavigationFeature('${esc(feature.id)}')">Delete</button>
+    </div></article>`).join("") + "</div>";
+}
+async function loadNavigationFeatures() {
+  const list = $("#navigationFeatureList");
+  if (list) list.innerHTML = '<p class="muted">Navigation loading...</p>';
+  try {
+    const data = await api("/api/navigation-features");
+    navigationFeatures = Array.isArray(data.features) ? data.features : [];
+    renderNavigationFeatures(); msg("#navigationMsg", "");
+  } catch (error) { if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+}
+window.editNavigationFeature = id => {
+  const feature = navigationFeatures.find(item => String(item.id) === String(id));
+  if (!feature) return;
+  $("#navigationFeatureId").value = feature.id || "";
+  $("#navigationTitleBn").value = feature.title_bn || "";
+  $("#navigationTitleEn").value = feature.title_en || "";
+  $("#navigationDescriptionBn").value = feature.description_bn || "";
+  $("#navigationDescriptionEn").value = feature.description_en || "";
+  $("#navigationUrl").value = feature.url || "";
+  $("#navigationEnabled").checked = feature.enabled !== false;
+  $("#navigationEditorTitle").textContent = "Edit Navigation Feature";
+  $("#navigationSaveBtn").textContent = "Update Feature";
+  $("#navigationTitleBn").focus();
+};
+window.deleteNavigationFeature = async id => {
+  const feature = navigationFeatures.find(item => String(item.id) === String(id));
+  if (!feature || !confirm('"' + (feature.title_bn || feature.title_en) + '" Delete করবেন?')) return;
+  const next = navigationFeatures.filter(item => String(item.id) !== String(id));
+  try {
+    const result = await api("/api/navigation-features", { method:"PUT", body:JSON.stringify({features:next}) });
+    navigationFeatures = Array.isArray(result.features) ? result.features : next;
+    renderNavigationFeatures(); msg("#navigationMsg", "Feature Delete হয়েছে।");
+  } catch (error) { msg("#navigationMsg", "Delete Error: " + error.message); }
+};
+$("#navigationFeatureForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!isMainAdmin()) { msg("#navigationMsg", "শুধু Main Admin Navigation পরিচালনা করতে পারবেন।"); return; }
+  const id = $("#navigationFeatureId").value || (crypto.randomUUID ? crypto.randomUUID() : "nav-" + Date.now());
+  const feature = { id, title_bn:$("#navigationTitleBn").value.trim(), title_en:$("#navigationTitleEn").value.trim(),
+    description_bn:$("#navigationDescriptionBn").value.trim(), description_en:$("#navigationDescriptionEn").value.trim(),
+    url:$("#navigationUrl").value.trim(), enabled:$("#navigationEnabled").checked };
+  if (!feature.title_bn || !feature.description_bn || !feature.url) { msg("#navigationMsg", "বাংলা নাম, বাংলা বিবরণ ও Website Link দিন।"); return; }
+  const index = navigationFeatures.findIndex(item => String(item.id) === String(id));
+  const next = [...navigationFeatures]; if (index >= 0) next[index] = feature; else next.push(feature);
+  const button = $("#navigationSaveBtn"); if (button) button.disabled = true;
+  msg("#navigationMsg", "Saving...");
+  try {
+    const result = await api("/api/navigation-features", { method:"PUT", body:JSON.stringify({features:next}) });
+    navigationFeatures = Array.isArray(result.features) ? result.features : next;
+    renderNavigationFeatures(); resetNavigationFeatureForm();
+    msg("#navigationMsg", "Navigation Feature Website-এ আপডেট হয়েছে।");
+  } catch (error) { msg("#navigationMsg", "Save Error: " + error.message); }
+  finally { if (button) button.disabled = false; }
+});
+$("#navigationReloadBtn")?.addEventListener("click", loadNavigationFeatures);
+$("#navigationResetBtn")?.addEventListener("click", resetNavigationFeatureForm);
 
 /* START */
 
