@@ -1919,6 +1919,8 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     const user = await auth(req, env);
     const status = url.searchParams.get("status");
     const newsOnly = url.searchParams.get("news") === "1";
+    const requestedType = String(url.searchParams.get("content_type") || "").trim().toLowerCase();
+    const validType = ["article","news","post","job"].includes(requestedType) ? requestedType : "";
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 150);
 
     let rows;
@@ -1952,6 +1954,7 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     }
 
     let posts = (rows.results || []).map(cleanPost);
+    if (validType) posts = posts.filter(p => String(p.post_type || (p.is_news ? "news" : "article")) === validType);
 
     if (q) {
       const term = q.toLocaleLowerCase();
@@ -2498,13 +2501,13 @@ if (!["writer", "reader", "other"].includes(accountType)) {
     for (const item of data.features) {
       const id = String(item.id || randomId()).trim().slice(0, 80);
       const titleBn = String(item.title_bn || "").trim().slice(0, 100);
-      const titleEn = String(item.title_en || titleBn).trim().slice(0, 100);
-      const descriptionBn = String(item.description_bn || "").trim().slice(0, 500);
-      const descriptionEn = String(item.description_en || descriptionBn).trim().slice(0, 500);
+      const titleEn = String(item.title_en || "").trim().slice(0, 100);
+      const descriptionBn = "";
+      const descriptionEn = "";
       const href = String(item.url || "").trim().slice(0, 500);
       const enabled = item.enabled !== false;
-      if (!titleBn || !descriptionBn || !href) return json({ error: "প্রতিটি Header Feature-এর বাংলা নাম, বিবরণ ও Link দিতে হবে।" }, 400);
-      if (!/^(\/|#|https:\/\/)/i.test(href) || /^\/\//.test(href) || /[\r\n]/.test(href)) return json({ error: "Feature Link অবশ্যই নিরাপদ relative path, anchor অথবা HTTPS URL হতে হবে।" }, 400);
+      if (!titleBn && !titleEn) return json({ error: "প্রতিটি Main Feature-এর বাংলা অথবা English নাম দিন।" }, 400);
+      if (href && (!/^(\/|#|https:\/\/)/i.test(href) || /^\/\//.test(href) || /[\r\n]/.test(href))) return json({ error: "Feature Link সঠিক নয়।" }, 400);
       if (ids.has(id)) return json({ error: "একই Feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
       ids.add(id);
       const rawSubs = Array.isArray(item.subfeatures) ? item.subfeatures : [];
@@ -2514,12 +2517,11 @@ if (!["writer", "reader", "other"].includes(accountType)) {
       for (const sub of rawSubs) {
         const subId = String(sub.id || randomId()).trim().slice(0, 80);
         const subBn = String(sub.title_bn || "").trim().slice(0, 100);
-        const subEn = String(sub.title_en || subBn).trim().slice(0, 100);
-        const subDescBn = String(sub.description_bn || "").trim().slice(0, 300);
-        const subDescEn = String(sub.description_en || subDescBn).trim().slice(0, 300);
-        const subUrl = String(sub.url || "").trim().slice(0, 500);
-        if (!subBn || !subDescBn || !subUrl) return json({ error: "প্রতিটি Sub-feature-এর বাংলা নাম, বিবরণ ও Link দিন।" }, 400);
-        if (!/^(\/|#|https:\/\/)/i.test(subUrl) || /^\/\//.test(subUrl) || /[\r\n]/.test(subUrl)) return json({ error: "Sub-feature Link অবশ্যই নিরাপদ relative path, anchor অথবা HTTPS URL হতে হবে।" }, 400);
+        const subEn = String(sub.title_en || "").trim().slice(0, 100);
+        const subDescBn = "";
+        const subDescEn = "";
+        const subUrl = "";
+        if (!subBn && !subEn) return json({ error: "প্রতিটি Category অথবা Sub-category-এর বাংলা অথবা English নাম দিন।" }, 400);
         if (subIds.has(subId)) return json({ error: "একই Sub-feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
         subIds.add(subId);
         subfeatures.push({ id: subId, title_bn: subBn, title_en: subEn, description_bn: subDescBn, description_en: subDescEn, url: subUrl, enabled: sub.enabled !== false });
