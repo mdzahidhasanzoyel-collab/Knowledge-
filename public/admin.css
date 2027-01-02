@@ -360,3 +360,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* E-Book Library admin */
 #ebooksPage input[type="file"]{display:block;width:100%;min-height:46px;padding:10px;border:1px dashed #9bc8aa;border-radius:9px;background:#fff;color:#405b49}
 #ebookUploadBtn:disabled{opacity:.6;cursor:wait}
+
+
+/* Unified content-management navigation group.
+   Existing pages and permissions remain independent; this only organizes the admin UI. */
+.admin-nav-group{margin:2px 0 5px}
+.admin-nav-group-toggle{position:relative}
+.admin-nav-group-toggle .group-chevron{width:15px;margin-left:auto;transition:transform .18s ease}
+.admin-nav-group.is-collapsed .group-chevron{transform:rotate(-90deg)}
+.admin-nav-group-items{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
+.admin-nav-group-items>.nav{padding:10px 10px 10px 28px;font-size:13px;margin:1px 0}
+.admin-nav-group.is-collapsed .admin-nav-group-items{grid-template-rows:0fr;overflow:hidden}
+.admin-nav-group.is-collapsed .admin-nav-group-items>.nav{min-height:0;padding-top:0;padding-bottom:0;margin:0;overflow:hidden}
+.admin-nav-group-toggle.active{background:#eaf7ef;color:#126b48}
+@media(max-width:900px){
+  .admin-nav-group-items>.nav{padding-left:26px}
+}
