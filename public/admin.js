@@ -2879,86 +2879,78 @@ $("#footerForm")?.addEventListener("submit", async event => {
 });
 $("#footerReloadBtn")?.addEventListener("click", loadFooterSettings);
 
-/* WEBSITE NAVIGATION FEATURE MANAGEMENT */
+/* WEBSITE HEADER NAVIGATION FEATURE MANAGEMENT — website header only */
 let navigationFeatures = [];
+function navigationSubfeaturesToText(items) {
+  return (Array.isArray(items) ? items : []).map(item => [
+    item.title_bn || "", item.title_en || "", item.url || "",
+    item.description_bn || "", item.description_en || ""
+  ].join(" | ")).join("\n");
+}
+function navigationSubfeaturesFromText(value) {
+  return String(value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.split("|").map(part => part.trim());
+    if (parts.length < 4 || !parts[0] || !parts[2] || !parts[3]) throw new Error("Sub-feature-এর প্রতিটি লাইনে বাংলা নাম | English name | Link | বাংলা বিবরণ | English description দিন।");
+    return { id: "sub-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)),
+      title_bn: parts[0], title_en: parts[1] || parts[0], url: parts[2], description_bn: parts[3], description_en: parts[4] || parts[3], enabled: true };
+  });
+}
 function resetNavigationFeatureForm() {
   $("#navigationFeatureForm")?.reset();
   if ($("#navigationFeatureId")) $("#navigationFeatureId").value = "";
   if ($("#navigationEnabled")) $("#navigationEnabled").checked = true;
-  if ($("#navigationEditorTitle")) $("#navigationEditorTitle").textContent = "Add Navigation Feature";
-  if ($("#navigationSaveBtn")) $("#navigationSaveBtn").textContent = "Save Feature";
+  if ($("#navigationEditorTitle")) $("#navigationEditorTitle").textContent = "Add Header Feature";
+  if ($("#navigationSaveBtn")) $("#navigationSaveBtn").innerHTML = '<i data-lucide="save"></i> Save Feature';
+  if (window.lucide) lucide.createIcons();
 }
 function renderNavigationFeatures() {
-  const list = $("#navigationFeatureList");
+  const list = $("#navigationFeatureList"), count = $("#navigationFeatureCount");
+  if (count) count.textContent = navigationFeatures.length + " items";
   if (!list) return;
-  if (!navigationFeatures.length) {
-    list.innerHTML = '<p class="muted">কোনো Navigation Feature নেই। নিচের Form থেকে নতুন Feature যোগ করুন।</p>';
-    return;
-  }
-  list.innerHTML = '<div class="navigation-feature-list">' + navigationFeatures.map(feature => `
-    <article class="navigation-feature-row"><div class="navigation-feature-copy">
-      <strong>${esc(feature.title_bn || feature.title_en)}</strong><p>${esc(feature.description_bn || "")}</p>
-      <small>${esc(feature.url || "")} · ${feature.enabled === false ? "Hidden" : "Visible"}</small>
-    </div><div class="actions">
-      <button type="button" class="mini" onclick="editNavigationFeature('${esc(feature.id)}')">Edit</button>
-      <button type="button" class="mini delete" onclick="deleteNavigationFeature('${esc(feature.id)}')">Delete</button>
-    </div></article>`).join("") + "</div>";
+  if (!navigationFeatures.length) { list.innerHTML = '<p class="muted">কোনো Header Feature নেই। Form থেকে নতুন Feature যোগ করুন।</p>'; return; }
+  list.innerHTML = '<div class="navigation-feature-list">' + navigationFeatures.map((feature,index) => {
+    const subs = Array.isArray(feature.subfeatures) ? feature.subfeatures.filter(x=>x.enabled!==false) : [];
+    return '<article class="navigation-feature-row"><div class="navigation-order">'+String(index+1).padStart(2,"0")+'</div><div class="navigation-feature-copy"><strong>'+esc(feature.title_bn||feature.title_en)+'</strong><p>'+esc(feature.description_bn||"")+'</p><small>'+esc(feature.url||"")+'</small><div class="navigation-meta"><span>'+subs.length+' Sub-feature</span><span class="'+(feature.enabled===false?'is-hidden':'is-visible')+'">'+(feature.enabled===false?'Hidden':'Live on website')+'</span></div>'+(subs.length?'<ul class="navigation-sub-preview">'+subs.map(s=>'<li>'+esc(s.title_bn||s.title_en)+'</li>').join("")+'</ul>':'')+'</div><div class="actions"><button type="button" class="mini" onclick="editNavigationFeature(\''+esc(feature.id)+'\')"><i data-lucide="pencil"></i> Edit</button><button type="button" class="mini delete" onclick="deleteNavigationFeature(\''+esc(feature.id)+'\')"><i data-lucide="trash-2"></i></button></div></article>';
+  }).join("") + "</div>";
+  if (window.lucide) lucide.createIcons({root:list});
 }
 async function loadNavigationFeatures() {
   const list = $("#navigationFeatureList");
-  if (list) list.innerHTML = '<p class="muted">Navigation loading...</p>';
-  try {
-    const data = await api("/api/navigation-features");
-    navigationFeatures = Array.isArray(data.features) ? data.features : [];
-    renderNavigationFeatures(); msg("#navigationMsg", "");
-  } catch (error) { if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+  if (list) list.innerHTML = '<p class="muted">Header Features loading...</p>';
+  try { const data = await api("/api/navigation-features"); navigationFeatures = Array.isArray(data.features) ? data.features : []; renderNavigationFeatures(); msg("#navigationMsg", ""); }
+  catch (error) { if (list) list.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
 }
 window.editNavigationFeature = id => {
-  const feature = navigationFeatures.find(item => String(item.id) === String(id));
-  if (!feature) return;
-  $("#navigationFeatureId").value = feature.id || "";
-  $("#navigationTitleBn").value = feature.title_bn || "";
-  $("#navigationTitleEn").value = feature.title_en || "";
-  $("#navigationDescriptionBn").value = feature.description_bn || "";
-  $("#navigationDescriptionEn").value = feature.description_en || "";
-  $("#navigationUrl").value = feature.url || "";
-  $("#navigationEnabled").checked = feature.enabled !== false;
-  $("#navigationEditorTitle").textContent = "Edit Navigation Feature";
-  $("#navigationSaveBtn").textContent = "Update Feature";
-  $("#navigationTitleBn").focus();
+  const feature = navigationFeatures.find(item => String(item.id) === String(id)); if (!feature) return;
+  $("#navigationFeatureId").value = feature.id || ""; $("#navigationTitleBn").value = feature.title_bn || "";
+  $("#navigationTitleEn").value = feature.title_en || ""; $("#navigationDescriptionBn").value = feature.description_bn || "";
+  $("#navigationDescriptionEn").value = feature.description_en || ""; $("#navigationUrl").value = feature.url || "";
+  $("#navigationEnabled").checked = feature.enabled !== false; $("#navigationSubfeatures").value = navigationSubfeaturesToText(feature.subfeatures);
+  $("#navigationEditorTitle").textContent = "Edit Header Feature"; $("#navigationSaveBtn").innerHTML = '<i data-lucide="save"></i> Update Feature';
+  if (window.lucide) lucide.createIcons(); $("#navigationTitleBn").focus();
 };
 window.deleteNavigationFeature = async id => {
   const feature = navigationFeatures.find(item => String(item.id) === String(id));
-  if (!feature || !confirm('"' + (feature.title_bn || feature.title_en) + '" Delete করবেন?')) return;
+  if (!feature || !confirm('"' + (feature.title_bn || feature.title_en) + '" Header Feature Delete করবেন?')) return;
   const next = navigationFeatures.filter(item => String(item.id) !== String(id));
-  try {
-    const result = await api("/api/navigation-features", { method:"PUT", body:JSON.stringify({features:next}) });
-    navigationFeatures = Array.isArray(result.features) ? result.features : next;
-    renderNavigationFeatures(); msg("#navigationMsg", "Feature Delete হয়েছে।");
-  } catch (error) { msg("#navigationMsg", "Delete Error: " + error.message); }
+  try { const result = await api("/api/navigation-features", {method:"PUT",body:JSON.stringify({features:next})}); navigationFeatures=Array.isArray(result.features)?result.features:next; renderNavigationFeatures(); msg("#navigationMsg","Feature Delete হয়েছে এবং Website Header আপডেট হয়েছে।"); }
+  catch (error) { msg("#navigationMsg","Delete Error: "+error.message); }
 };
 $("#navigationFeatureForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-  if (!isMainAdmin()) { msg("#navigationMsg", "শুধু Main Admin Navigation পরিচালনা করতে পারবেন।"); return; }
-  const id = $("#navigationFeatureId").value || (crypto.randomUUID ? crypto.randomUUID() : "nav-" + Date.now());
-  const feature = { id, title_bn:$("#navigationTitleBn").value.trim(), title_en:$("#navigationTitleEn").value.trim(),
-    description_bn:$("#navigationDescriptionBn").value.trim(), description_en:$("#navigationDescriptionEn").value.trim(),
-    url:$("#navigationUrl").value.trim(), enabled:$("#navigationEnabled").checked };
-  if (!feature.title_bn || !feature.description_bn || !feature.url) { msg("#navigationMsg", "বাংলা নাম, বাংলা বিবরণ ও Website Link দিন।"); return; }
-  const index = navigationFeatures.findIndex(item => String(item.id) === String(id));
-  const next = [...navigationFeatures]; if (index >= 0) next[index] = feature; else next.push(feature);
-  const button = $("#navigationSaveBtn"); if (button) button.disabled = true;
-  msg("#navigationMsg", "Saving...");
-  try {
-    const result = await api("/api/navigation-features", { method:"PUT", body:JSON.stringify({features:next}) });
-    navigationFeatures = Array.isArray(result.features) ? result.features : next;
-    renderNavigationFeatures(); resetNavigationFeatureForm();
-    msg("#navigationMsg", "Navigation Feature Website-এ আপডেট হয়েছে।");
-  } catch (error) { msg("#navigationMsg", "Save Error: " + error.message); }
-  finally { if (button) button.disabled = false; }
+  if (!isMainAdmin()) { msg("#navigationMsg","শুধু Main Admin Header Navigation পরিচালনা করতে পারবেন।"); return; }
+  let subfeatures; try { subfeatures=navigationSubfeaturesFromText($("#navigationSubfeatures").value); } catch(error) { msg("#navigationMsg",error.message); return; }
+  const id=$("#navigationFeatureId").value || (crypto.randomUUID?crypto.randomUUID():"nav-"+Date.now());
+  const feature={id,title_bn:$("#navigationTitleBn").value.trim(),title_en:$("#navigationTitleEn").value.trim(),description_bn:$("#navigationDescriptionBn").value.trim(),description_en:$("#navigationDescriptionEn").value.trim(),url:$("#navigationUrl").value.trim(),enabled:$("#navigationEnabled").checked,subfeatures};
+  if(!feature.title_bn||!feature.description_bn||!feature.url){msg("#navigationMsg","বাংলা নাম, বাংলা Hover Details ও Main Feature Link দিন।");return;}
+  const index=navigationFeatures.findIndex(item=>String(item.id)===String(id)),next=[...navigationFeatures];
+  if(index>=0)next[index]=feature;else next.push(feature);
+  const button=$("#navigationSaveBtn");if(button)button.disabled=true;msg("#navigationMsg","Saving Header Feature...");
+  try { const result=await api("/api/navigation-features",{method:"PUT",body:JSON.stringify({features:next})});navigationFeatures=Array.isArray(result.features)?result.features:next;renderNavigationFeatures();resetNavigationFeatureForm();msg("#navigationMsg","Header Feature ও Sub-features Website-এ আপডেট হয়েছে।"); }
+  catch(error){msg("#navigationMsg","Save Error: "+error.message);} finally{if(button)button.disabled=false;}
 });
-$("#navigationReloadBtn")?.addEventListener("click", loadNavigationFeatures);
-$("#navigationResetBtn")?.addEventListener("click", resetNavigationFeatureForm);
+$("#navigationReloadBtn")?.addEventListener("click",loadNavigationFeatures);
+$("#navigationResetBtn")?.addEventListener("click",resetNavigationFeatureForm);
 
 /* START */
 
