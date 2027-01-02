@@ -2524,7 +2524,11 @@ if (!["writer", "reader", "other"].includes(accountType)) {
         if (!subBn && !subEn) return json({ error: "প্রতিটি Category অথবা Sub-category-এর বাংলা অথবা English নাম দিন।" }, 400);
         if (subIds.has(subId)) return json({ error: "একই Sub-feature ID একাধিকবার ব্যবহার করা যাবে না।" }, 400);
         subIds.add(subId);
-        subfeatures.push({ id: subId, title_bn: subBn, title_en: subEn, description_bn: subDescBn, description_en: subDescEn, url: subUrl, enabled: sub.enabled !== false });
+        const rawChildren = Array.isArray(sub.subfeatures) ? sub.subfeatures : [];
+        if (rawChildren.length > 30) return json({ error: "প্রতি Category-তে সর্বোচ্চ ৩০টি Sub-category যোগ করা যাবে।" }, 400);
+        const children = rawChildren.map(child => ({ id: String(child.id || randomId()).trim().slice(0, 80), title_bn: String(child.title_bn || "").trim().slice(0, 100), title_en: String(child.title_en || "").trim().slice(0, 100), description_bn: "", description_en: "", url: "", enabled: child.enabled !== false }));
+        if (children.some(child => !child.title_bn && !child.title_en)) return json({ error: "প্রতিটি Sub-category-এর বাংলা অথবা English নাম দিন।" }, 400);
+        subfeatures.push({ id: subId, title_bn: subBn, title_en: subEn, description_bn: subDescBn, description_en: subDescEn, url: subUrl, enabled: sub.enabled !== false, subfeatures: children });
       }
       features.push({ id, title_bn: titleBn, title_en: titleEn, description_bn: descriptionBn, description_en: descriptionEn, url: href, enabled, subfeatures });
     }
