@@ -85,7 +85,16 @@ class MainActivity : android.app.Activity() {
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setOnTouchListener { touchedView, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN,
+                    android.view.MotionEvent.ACTION_MOVE -> touchedView.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> touchedView.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -103,7 +112,7 @@ class MainActivity : android.app.Activity() {
                     firstPageLoaded = true
                     if (url?.startsWith("https://readon.zoyelogy.net/") == true) {
                         view?.evaluateJavascript(
-                            "(function(){document.documentElement.classList.add('readon-native-app');var id='readon-android-scroll-fix';if(!document.getElementById(id)){var st=document.createElement('style');st.id=id;st.textContent='html.readon-native-app{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:visible!important}html.readon-native-app body{display:block!important;height:auto!important;min-height:100vh!important;margin:0!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;position:relative!important}';document.head.appendChild(st);}if(window.__readonAppScriptLoading||window.__READON_NATIVE_APP__)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;s.onerror=function(){window.__readonAppScriptLoading=false;};document.head.appendChild(s);})();",
+                            "(function(){document.documentElement.classList.add('readon-native-app');var id='readon-android-scroll-fix';if(!document.getElementById(id)){var st=document.createElement('style');st.id=id;st.textContent='html.readon-native-app{display:block!important;height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y!important}html.readon-native-app body{display:flow-root!important;height:auto!important;min-height:100vh!important;margin:0!important;overflow:visible!important;touch-action:pan-y!important;position:static!important}html.readon-native-app body>*{touch-action:pan-y!important}';document.head.appendChild(st);}if(window.__readonAppScriptLoading||window.__READON_NATIVE_APP__)return;window.__readonAppScriptLoading=true;var s=document.createElement('script');s.src='/native-app.js?v=' + Date.now();s.async=true;s.onerror=function(){window.__readonAppScriptLoading=false;};document.head.appendChild(s);})();",
                             null
                         )
                         waitForNativeAppReady()
