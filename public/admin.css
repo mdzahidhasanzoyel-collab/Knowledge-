@@ -74,6 +74,13 @@ button{touch-action:manipulation}
 .mini{border:1px solid #e2ebe5;background:white;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:11px;white-space:nowrap}
 .mini.delete{color:#b34b4b}
 
+.navigation-feature-list{display:grid;gap:10px}
+.navigation-feature-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfdfb}
+.navigation-feature-copy{min-width:0}
+.navigation-feature-copy strong{display:block;color:var(--black);font-size:14px}
+.navigation-feature-copy p{margin:5px 0;color:var(--muted);font-size:12px;line-height:1.6}
+.navigation-feature-copy small{color:var(--green);font-size:11px;overflow-wrap:anywhere}
+@media(max-width:700px){.navigation-feature-row{align-items:flex-start;flex-direction:column}}
 .editor-form .two{display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .editor-form textarea{resize:vertical;line-height:1.7;min-height:120px}
 .form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;flex-wrap:wrap}
