@@ -2890,9 +2890,9 @@ function navigationSubfeaturesToText(items) {
 function navigationSubfeaturesFromText(value) {
   return String(value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
     const parts = line.split("|").map(part => part.trim());
-    if (parts.length < 4 || !parts[0] || !parts[2] || !parts[3]) throw new Error("Sub-feature-এর প্রতিটি লাইনে বাংলা নাম | English name | Link | বাংলা বিবরণ | English description দিন।");
+    if (parts.length < 2 || !parts[0]) throw new Error("Sub-feature-এর বাংলা নাম দিন।");
     return { id: "sub-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)),
-      title_bn: parts[0], title_en: parts[1] || parts[0], url: parts[2], description_bn: parts[3], description_en: parts[4] || parts[3], enabled: true };
+      title_bn: parts[0], title_en: parts[1] || parts[0], url: parts[2] || "", description_bn: parts[3] || "", description_en: parts[4] || parts[3] || "", enabled: true };
   });
 }
 function resetNavigationFeatureForm() {
@@ -2942,7 +2942,7 @@ $("#navigationFeatureForm")?.addEventListener("submit", async event => {
   let subfeatures; try { subfeatures=navigationSubfeaturesFromText($("#navigationSubfeatures").value); } catch(error) { msg("#navigationMsg",error.message); return; }
   const id=$("#navigationFeatureId").value || (crypto.randomUUID?crypto.randomUUID():"nav-"+Date.now());
   const feature={id,title_bn:$("#navigationTitleBn").value.trim(),title_en:$("#navigationTitleEn").value.trim(),description_bn:$("#navigationDescriptionBn").value.trim(),description_en:$("#navigationDescriptionEn").value.trim(),url:$("#navigationUrl").value.trim(),enabled:$("#navigationEnabled").checked,subfeatures};
-  if(!feature.title_bn||!feature.description_bn||!feature.url){msg("#navigationMsg","বাংলা নাম, বাংলা Hover Details ও Main Feature Link দিন।");return;}
+  if(!feature.title_bn||!feature.url){msg("#navigationMsg","বাংলা নাম ও Main Feature Link দিন।");return;}
   const index=navigationFeatures.findIndex(item=>String(item.id)===String(id)),next=[...navigationFeatures];
   if(index>=0)next[index]=feature;else next.push(feature);
   const button=$("#navigationSaveBtn");if(button)button.disabled=true;msg("#navigationMsg","Saving Header Feature...");
