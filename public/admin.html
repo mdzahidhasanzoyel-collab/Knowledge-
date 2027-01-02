@@ -155,19 +155,28 @@
 
     <nav class="sidebar-nav" aria-label="Admin navigation">
       <button class="nav active" data-page="dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></button>
-      <button class="nav" data-page="posts"><i data-lucide="files"></i><span>All Posts</span></button>
-      <button class="nav" data-page="news"><i data-lucide="newspaper"></i><span>News Portal</span></button>
-      <button class="nav" data-page="editor"><i data-lucide="square-pen"></i><span>Write Article</span></button>
+
+      <div class="admin-nav-group" id="contentManagementGroup">
+        <button class="nav admin-nav-group-toggle" type="button" id="contentManagementToggle" aria-expanded="true" aria-controls="contentManagementItems">
+          <i data-lucide="folder-kanban"></i><span>Content Management</span><i class="group-chevron" data-lucide="chevron-down"></i>
+        </button>
+        <div class="admin-nav-group-items" id="contentManagementItems">
+          <button class="nav" data-page="posts"><i data-lucide="files"></i><span>All Posts</span></button>
+          <button class="nav" data-page="news"><i data-lucide="newspaper"></i><span>News Portal</span></button>
+          <button class="nav" data-page="editor"><i data-lucide="square-pen"></i><span>Write Article</span></button>
+          <button class="nav" data-page="hero"><i data-lucide="images"></i><span>Hero Image Slider</span></button>
+          <button class="nav" data-page="ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></button>
+          <button class="nav" data-page="services"><i data-lucide="briefcase-business"></i><span>Our Services</span></button>
+          <button class="nav" data-page="user-submissions" id="userSubmissionsNav"><i data-lucide="inbox"></i><span>User Submissions</span></button>
+        </div>
+      </div>
+
       <button class="nav" data-page="profile"><i data-lucide="user-round-cog"></i><span>My Writer Profile</span></button>
-      <button class="nav" data-page="hero"><i data-lucide="images"></i><span>Hero Image Slider</span></button>
-      <button class="nav" data-page="ebooks"><i data-lucide="book-open"></i><span>E-Book Library</span></button>
-      <button class="nav" data-page="services"><i data-lucide="briefcase-business"></i><span>Our Services</span></button>
       <button class="nav" data-page="footer"><i data-lucide="panel-bottom"></i><span>Footer Management</span></button>
       <button class="nav" data-page="chat"><i data-lucide="messages-square"></i><span>Live Chat</span></button>
       <button class="nav" data-page="comments"><i data-lucide="message-square"></i><span>Comments</span></button>
       <button class="nav" data-page="reviews"><i data-lucide="star"></i><span>Reviews</span></button>
       <button class="nav" data-page="users"><i data-lucide="users"></i><span>Users & Roles</span></button>
-      <button class="nav" data-page="user-submissions" id="userSubmissionsNav"><i data-lucide="inbox"></i><span>User Submissions</span></button>
       <button class="nav" data-page="registration-requests" id="registrationRequestsNav"><i data-lucide="user-check"></i><span>Registration Requests</span></button>
       <a class="nav" href="/" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>View Website</span></a>
     </nav>
