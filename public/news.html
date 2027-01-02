@@ -81,7 +81,7 @@ html[data-theme="dark"] .media{background:#1a3023}
 </main>
 <script>
 "use strict";
-const grid=document.getElementById("newsGrid"),count=document.getElementById("newsCount");
+const grid=document.getElementById("newsGrid"),count=document.getElementById("newsCount"),params=new URLSearchParams(location.search),wantedCategory=params.get("category")||"",wantedSubcategory=params.get("subcategory")||"";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function englishMode(){try{return decodeURIComponent(document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("googtrans="))?.split("=").slice(1).join("=")||"").includes("/bn/en")}catch{return false}}
 function dateLabel(v){if(!v)return "";const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleDateString(englishMode()?"en-US":"bn-BD",{year:"numeric",month:"long",day:"numeric"});}
@@ -91,7 +91,7 @@ try{
 const r=await fetch("/api/posts?news=1",{cache:"no-store"});
 if(!r.ok)throw Error("সংবাদ লোড করা যায়নি।");
 const d=await r.json();
-const posts=Array.isArray(d.posts)?d.posts.filter(p=>p.is_news===1||p.is_news===true||p.is_news==="1"):[];
+let posts=Array.isArray(d.posts)?d.posts.filter(p=>p.is_news===1||p.is_news===true||p.is_news==="1"):[];if(wantedCategory)posts=posts.filter(p=>String(p.category||"").toLowerCase()===wantedCategory.toLowerCase());if(wantedSubcategory)posts=posts.filter(p=>String(p.tags||"").toLowerCase().includes(wantedSubcategory.toLowerCase()));
 count.lastElementChild.textContent=posts.length.toLocaleString(document.documentElement.lang==="en"?"en-US":"bn-BD")+"টি প্রকাশনা";
 if(!posts.length){grid.innerHTML='<div class="empty"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"></path></svg></span><span data-bn="এখনো কোনো সংবাদ নির্বাচন করে প্রকাশ করা হয়নি।" data-en="No selected news has been published yet.">এখনো কোনো সংবাদ নির্বাচন করে প্রকাশ করা হয়নি।</span></div>';return;}
 grid.innerHTML=posts.map(p=>{
