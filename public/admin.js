@@ -1068,6 +1068,15 @@ function go(page) {
 
 /* NAVIGATION */
 
+const contentManagementGroup = $("#contentManagementGroup");
+const contentManagementToggle = $("#contentManagementToggle");
+if (contentManagementGroup && contentManagementToggle) {
+  contentManagementToggle.addEventListener("click", () => {
+    const collapsed = contentManagementGroup.classList.toggle("is-collapsed");
+    contentManagementToggle.setAttribute("aria-expanded", String(!collapsed));
+  });
+}
+
 document.querySelectorAll(".nav[data-page]").forEach(b => {
   b.onclick = () => go(b.dataset.page);
 });
