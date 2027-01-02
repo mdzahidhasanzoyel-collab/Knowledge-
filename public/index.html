@@ -412,40 +412,46 @@ footer a:not(.brand){color:var(--readon-green)!important}
 <body>
 
 <header class="topbar">
-  <a class="brand" href="/">
-    <span class="brand-mark">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 7v14"/>
-        <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
-      </svg>
-    </span>
-    <span>ReadOn<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
-  </a>
-  <div class="header-search" role="search"><i data-lucide="search"></i><input id="searchInput" type="search" placeholder="ReadOn-এ খুঁজুন..." aria-label="Search ReadOn"></div>
+  <div class="topbar-main">
+    <a class="brand" href="/">
+      <span class="brand-mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 7v14"/>
+          <path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1z"/>
+        </svg>
+      </span>
+      <span>ReadOn<small>জ্ঞান • গল্প • অনুপ্রেরণা</small></span>
+    </a>
 
-  <nav id="primaryNav">
-    <a href="#home" data-bn="হোম" data-en="Home">হোম</a>
-    <a href="#latest" data-bn="সর্বশেষ" data-en="Latest">সর্বশেষ</a>
-    <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services">আমাদের সেবা</a>
-    <a href="#ebooks" data-bn="ই-বুক" data-en="E-Books">ই-বুক</a>
-    <a href="/news.html">News Portal</a>
-    <a href="/?section=job">Job</a>
-    <a href="/mistry-lagbe/">Mistry Lagbe</a>
-    <a href="#writers" data-bn="লেখক" data-en="Writers">লেখক</a>
-    <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About">আমাদের সম্পর্কে</a>
-    <button type="button" class="registration-link" id="showRegistrationBtn">
-      <i data-lucide="user-plus"></i>
-      <span data-bn="নিবন্ধন" data-en="Registration">নিবন্ধন</span>
-    </button>
-  </nav>
+    <div class="header-search" role="search">
+      <i data-lucide="search"></i>
+      <input id="searchInput" type="search" placeholder="ReadOn-এ খুঁজুন..." aria-label="Search ReadOn">
+    </div>
 
-  <div class="head-actions">
-    <div id="readonNotificationMount"></div>
-    <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Switch to dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.003.803.401Z"></path></svg></button>
-    <button id="langBtn" class="lang-btn">English</button>
-    <a class="admin-link" href="/admin.html"><i data-lucide="shield-check"></i> Admin</a>
-    <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="primaryNav" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="head-actions">
+      <div id="readonNotificationMount"></div>
+      <button type="button" id="themeToggleBtn" class="theme-toggle" aria-label="Switch to dark mode" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.003.803.401Z"></path></svg></button>
+      <button id="langBtn" class="lang-btn">English</button>
+      <a class="admin-link" href="/admin.html"><i data-lucide="shield-check"></i> Admin</a>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle navigation menu" aria-controls="primaryNav" aria-expanded="false" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button type="button" class="registration-link" id="showRegistrationBtn" aria-label="Create account" title="Create account">
+        <i data-lucide="user-plus"></i>
+        <span data-bn="নিবন্ধন" data-en="Registration">নিবন্ধন</span>
+      </button>
+    </div>
   </div>
+
+  <nav id="primaryNav" aria-label="Main navigation">
+    <a href="#home" data-bn="হোম" data-en="Home"><span>হোম</span><span class="nav-description">ReadOn-এর মূল পাতায় ফিরে যান।</span></a>
+    <a href="#latest" data-bn="সর্বশেষ" data-en="Latest"><span>সর্বশেষ</span><span class="nav-description">নতুন প্রকাশিত লেখা ও আপডেট দেখুন।</span></a>
+    <a href="#services" data-bn="আমাদের সেবা" data-en="Our Services"><span>আমাদের সেবা</span><span class="nav-description">ReadOn-এর সেবা ও সুবিধাগুলো দেখুন।</span></a>
+    <a href="#ebooks" data-bn="ই-বুক" data-en="E-Books"><span>ই-বুক</span><span class="nav-description">ই-বুক পড়ুন ও ডাউনলোড করুন।</span></a>
+    <a href="/news.html"><span>News Portal</span><span class="nav-description">সর্বশেষ সংবাদ ও গুরুত্বপূর্ণ আপডেট পড়ুন।</span></a>
+    <a href="/?section=job"><span>Job</span><span class="nav-description">চাকরি ও ক্যারিয়ার সম্পর্কিত তথ্য দেখুন।</span></a>
+    <a href="/mistry-lagbe/"><span>Mistry Lagbe</span><span class="nav-description">সার্ভিস ও কাজের প্রয়োজনীয় তথ্য দেখুন।</span></a>
+    <a href="#writers" data-bn="লেখক" data-en="Writers"><span>লেখক</span><span class="nav-description">লেখক ও তাঁদের প্রকাশিত লেখা দেখুন।</span></a>
+    <a href="#about" data-bn="আমাদের সম্পর্কে" data-en="About"><span>আমাদের সম্পর্কে</span><span class="nav-description">ReadOn সম্পর্কে আরও জানুন।</span></a>
+  </nav>
 </header>
 
 <!-- PUBLIC REGISTRATION MODAL -->
@@ -664,6 +670,102 @@ footer a:not(.brand){color:var(--readon-green)!important}
 .readon-footer-bottom a{color:#8de0b1!important;text-decoration:none}
 @media(max-width:760px){.readon-footer{padding:36px 20px 18px}.readon-footer .readon-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}.readon-footer-brand{grid-column:1/-1}.readon-footer-bottom{margin-top:26px;flex-direction:column;gap:9px}}
 @media(max-width:390px){.readon-footer .readon-footer-main{grid-template-columns:1fr}.readon-footer-brand{grid-column:auto}}
+
+/* ReadOn refreshed two-row header: presentation only */
+.topbar{
+  height:auto!important;min-height:0!important;padding:0 clamp(18px,4vw,64px)!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  justify-content:initial!important;gap:0!important;position:sticky!important;top:0!important;
+  z-index:1000!important;background:rgba(255,255,255,.97)!important;
+  backdrop-filter:blur(14px);box-shadow:0 5px 22px rgba(16,23,19,.045)!important;
+}
+.topbar-main{
+  min-height:82px;width:100%;display:flex;align-items:center;gap:clamp(14px,2.2vw,34px);
+}
+.topbar .brand{flex:0 0 auto;white-space:nowrap}
+.topbar .header-search{
+  flex:1 1 520px!important;width:auto!important;max-width:760px!important;min-width:180px!important;
+  height:48px!important;margin:0 auto!important;padding:0 17px!important;border-radius:12px!important;
+  background:#f7faf8!important;border:1.5px solid #d5e3d9!important;
+}
+.topbar .header-search input{font-size:15px!important}
+.topbar .head-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:11px!important;flex:0 0 auto!important}
+.topbar .menu-btn{
+  display:grid!important;place-items:center!important;width:42px!important;height:42px!important;
+  min-width:42px!important;border:1px solid #dce8df!important;border-radius:11px!important;
+  background:#f7faf8!important;color:#174d35!important;cursor:pointer!important;
+}
+.topbar .menu-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.topbar .registration-link{
+  width:42px!important;height:42px!important;min-width:42px!important;padding:0!important;
+  border-radius:11px!important;gap:0!important;font-size:0!important;
+}
+.topbar .registration-link i,.topbar .registration-link svg{width:20px!important;height:20px!important}
+.topbar .registration-link span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.topbar nav#primaryNav{
+  position:relative!important;inset:auto!important;width:100%!important;min-height:50px!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:row!important;
+  flex-wrap:wrap!important;gap:clamp(18px,2.4vw,38px)!important;
+  padding:0 0 11px!important;margin:0!important;background:transparent!important;
+  border-top:1px solid #edf2ee!important;overflow:visible!important;max-height:none!important;
+  font-size:14px!important;font-weight:700!important;
+}
+.topbar nav#primaryNav>a{
+  position:relative!important;display:inline-flex!important;align-items:center!important;
+  min-height:39px!important;padding:8px 1px!important;color:#23352a!important;
+  font-size:14px!important;font-weight:700!important;white-space:nowrap!important;
+}
+.topbar nav#primaryNav>a:hover,.topbar nav#primaryNav>a:focus-visible{color:#16845b!important}
+.topbar nav#primaryNav .nav-description{
+  display:block!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+  position:absolute!important;top:calc(100% + 1px)!important;left:50%!important;z-index:1200!important;
+  width:max-content!important;max-width:min(280px,80vw)!important;padding:11px 14px!important;
+  transform:translate(-50%,-5px)!important;background:#fff!important;color:#53645a!important;
+  border:1px solid #e2ebe4!important;border-radius:0 0 9px 9px!important;
+  box-shadow:0 12px 24px rgba(16,23,19,.09)!important;
+  font-size:13px!important;font-weight:500!important;line-height:1.55!important;white-space:normal!important;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s ease!important;
+}
+.topbar nav#primaryNav>a:hover .nav-description,
+.topbar nav#primaryNav>a:focus-visible .nav-description{
+  visibility:visible!important;opacity:1!important;pointer-events:auto!important;transform:translate(-50%,0)!important;
+}
+@media(min-width:801px){
+  .topbar:has(.menu-btn[aria-expanded="true"]) nav#primaryNav{display:none!important}
+}
+@media(max-width:800px){
+  .topbar{padding:0 15px!important}
+  .topbar-main{min-height:70px!important;gap:9px!important}
+  .topbar .brand{gap:7px!important;max-width:31%!important;font-size:20px!important}
+  .topbar .brand small{font-size:9px!important}
+  .topbar .header-search{flex:1 1 auto!important;min-width:70px!important;max-width:none!important;height:40px!important;margin:0!important;padding:0 10px!important}
+  .topbar .header-search input{font-size:12px!important}
+  .topbar .header-search input::placeholder{font-size:11px!important}
+  .topbar .head-actions{gap:6px!important}
+  .topbar .theme-toggle,.topbar .lang-btn,.topbar .admin-link{display:none!important}
+  .topbar .menu-btn,.topbar .registration-link{width:38px!important;height:38px!important;min-width:38px!important}
+  .topbar nav#primaryNav{
+    display:none!important;position:absolute!important;top:100%!important;left:0!important;right:0!important;
+    width:100%!important;max-height:calc(100dvh - 70px)!important;overflow-y:auto!important;
+    align-items:stretch!important;justify-content:flex-start!important;flex-direction:column!important;
+    flex-wrap:nowrap!important;gap:2px!important;padding:12px 20px 18px!important;
+    background:#fff!important;border-top:1px solid #e5eee7!important;
+    box-shadow:0 14px 25px rgba(16,23,19,.10)!important;
+  }
+  .topbar nav#primaryNav.open{display:flex!important}
+  .topbar nav#primaryNav>a{display:flex!important;justify-content:flex-start!important;min-height:42px!important;padding:8px 4px!important}
+  .topbar nav#primaryNav .nav-description{display:none!important}
+}
+@media(max-width:420px){
+  .topbar{padding:0 10px!important}
+  .topbar-main{gap:6px!important}
+  .topbar .brand{font-size:18px!important;max-width:28%!important}
+  .topbar .brand small{font-size:8px!important}
+  .topbar .header-search{padding:0 7px!important}
+  .topbar .header-search input::placeholder{font-size:10px!important}
+  .topbar .head-actions{gap:4px!important}
+}
+
 </style>
 <script>
 (async function(){
